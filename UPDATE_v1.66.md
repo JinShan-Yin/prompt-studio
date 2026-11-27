@@ -14,7 +14,7 @@
 ## 二、登录页（`public/login.html`）
 
 1. **布局**：单列居中 = 品牌区（卡片外）→ 400px 卡片 → 页脚；背景从纯色改为极弱浅灰径向渐变（`radial-gradient(1400px 900px at 50% 30%, #fff 0%, #f8f9fb 55%, #eef0f4 100%)`），卡片 18px 圆角 + 多层柔和阴影。
-2. **品牌**：由「logo 与 AI Workbench 同行 baseline」改为**纵向堆叠**——`logo.png`（40px，移动端 32px，`mix-blend-mode: multiply`）作主标题居中；`AI Workbench` 作**大写品牌标签**副标题（14px / 700 / `text-transform:uppercase` / `letter-spacing:.10em` / `color:#0c479b`，取 logo「迅」字核心像素 (12,71,155)；`font-family` 显式 `"Segoe UI"`，避免 Windows 上被微软雅黑拉丁字形接管），位于 logo 正下方；移动端 12px / `.08em`。
+2. **品牌**：由「logo 与 AI Workbench 同行 baseline」改为**纵向堆叠**——`logo.png`（40px，移动端 32px，`mix-blend-mode: multiply`）作主标题居中；`AI Workbench` 作**大写品牌标签**副标题（14px / 700 / `text-transform:uppercase` / `letter-spacing:.10em` / `color:#0c479b`，取 logo「迅」字核心像素 (12,71,155)；`opacity:.8`，白底合成色约 (61,108,175)；`font-family` 显式 `"Segoe UI"`，避免 Windows 上被微软雅黑拉丁字形接管），位于 logo 正下方；移动端 12px / `.08em`。
    正文 body 字体栈同步改为 `system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", …`，中文仍回落雅黑。
 3. **密码眼睛**：新增 `#toggle-password`，内含 `#eye-open` / `#eye-off` 两个线性 SVG；点击切换 `input.type` 与图标，同步 `aria-label`（显示密码 / 隐藏密码）与 `aria-pressed`；按钮 `type="button"`，不触发提交。
 4. **选项行**：`.form-options` Flex 两端对齐；左侧原生 `checkbox`「记住我」（`accent-color` 品牌色），右侧「忘记密码？」文字链接按钮。

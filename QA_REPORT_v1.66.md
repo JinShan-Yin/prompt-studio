@@ -1,6 +1,6 @@
 # QA 报告 · v1.66.0（登录页重构 + 移除默认密码提醒）
 
-> 生成：2026-11-27｜更新：2026-11-28（副标题改为 14px/700 大写品牌标签、logo 同色 #0c479b，四项测试复跑通过）｜环境：Windows + Node 24 + Edge headless（像素验收）
+> 生成：2026-11-27｜更新：2026-11-28（副标题改为 14px/700 大写品牌标签、logo 同色 `#0c479b`、`opacity:.8`，四项测试复跑通过）｜环境：Windows + Node 24 + Edge headless（像素验收）
 
 ## 一、结论
 
@@ -12,7 +12,7 @@
 | 文案守卫 `node scripts/qa-wording.mjs` | 白名单外 **0 条** |
 | API 路由 | **84 条**（启动日志；无新增/删除） |
 | 生产健康 | `/api/health` = `1.66.0` / `db_ok` / `mode=lan`（用户双击 vbs 启动的持久实例） |
-| 最终复跑 | **2026-11-28 00:27** 全量执行：冒烟 150/150、DOM 146/146、事件 113、文案 0；之后按产品要求调整副标题字体（14px/700 大写 + `#0c479b`）并再次复跑，四项仍全绿；生产 `/api/auth/config.version=1.66.0`，`/login.html` 含 `#toggle-password` / `.login-brand-sub` / `#remember-me` / `#forgot-password` 且无 `#pwd-panel` |
+| 最终复跑 | **2026-11-28 00:27** 全量执行：冒烟 150/150、DOM 146/146、事件 113、文案 0；之后按产品要求两次调整副标题（14px/700 大写 + `#0c479b`，再叠加 `opacity:.8`）并每次复跑，四项始终全绿；生产 `/api/auth/config.version=1.66.0`，`/login.html` 含 `#toggle-password` / `.login-brand-sub` / `#remember-me` / `#forgot-password` 且无 `#pwd-panel` |
 
 本版新增断言：冒烟 +8（remember Cookie 时效 ×2、字段移除 ×2、建号/重置文案 ×2、默认密码直登 ×2）；DOM 登录页段整体重写（新增 18 条、移除 11 条旧断言，总数 139 → 146）。
 
@@ -23,7 +23,7 @@
 | 需求 | 实现 | 验证方式 |
 |---|---|---|
 | logo 居中作主标题 | `header.login-brand`（flex column / center），`img` 40px（移动端 32px） | DOM 断言 + 截图量测：logo 中心 639.5 vs 页心 640 |
-| 副标题「AI WORKBENCH」（大写品牌标签，logo 同色，正下方） | `.login-brand-sub` 14px/700/`uppercase`/`#0c479b`/`letter-spacing .10em`，字体显式 `"Segoe UI"`（body 字体栈也把 system-ui/Segoe UI 排在雅黑之前） | DOM 断言 CSS 规则 + 像素核心色 `(12,71,155)`、墨迹宽 121px；logo 底 262 → 副标题顶 275 |
+| 副标题「AI WORKBENCH」（大写品牌标签，logo 同色，80% 不透明度，正下方） | `.login-brand-sub` 14px/700/`uppercase`/`#0c479b`/`letter-spacing .10em`/`opacity:.8`，字体显式 `"Segoe UI"`（body 字体栈也把 system-ui/Segoe UI 排在雅黑之前） | DOM 断言 CSS 规则 + 像素核心色 `(60,107,174)`（白底合成）、墨迹宽 121px；logo 底 262 → 副标题顶 275 |
 | 极简居中卡片 + 柔和悬浮阴影 + 极弱径向渐变 | `.login-card` 400px/18px/多层阴影；body 径向渐变 | 截图：卡片 441–838（398px，含 1px 边框）、卡片中心 639.5；阴影下方像素 `(231,232,235)` 明显暗于背景 `(248,249,251)`；背景角落 `(241–248)` vs 中心 `(251)` |
 | 密码眼睛 SVG + type 切换 | `#toggle-password` + `#eye-open/#eye-off`，`toggleAttribute('hidden')` | DOM：两次点击 `password → text → password`，`aria-pressed` / `aria-label` / 图标可见性全部断言 |
 | 记住我（原生 checkbox） | `.remember` + `accent-color` | DOM：勾选登录后 `localStorage` 写入；新 JSDOM 预置 localStorage 后回填 + 勾选 |
@@ -50,7 +50,7 @@
 | 卡片中心 / 宽度 | 640 / 400 | **639.5**（偏 0.5px）/ 398px（去掉 1px 边框） |
 | logo 中心 x | 640 | **639.5** |
 | 副标题中心 x | 640 | **639.0**（偏 1px，字母右边界视觉补偿） |
-| 副标题核心色 | `#0c479b` | **(12,71,155)** |
+| 副标题核心色 | `#0c479b` @ `opacity:.8` → ≈(61,108,175) | **(60,107,174)**（白底合成） |
 | 副标题墨迹宽 / 字高 | — / ≈10px | 121px / 10px（14px 大写） |
 | logo 底 → 副标题顶 | ≈10px（CSS gap） | 13px（含字形内边距） |
 | 按钮 | 宽 338 / 高 46 / `#4d6bfe` | 338 × 46 / **(77,107,254)** |

@@ -122,7 +122,7 @@ curl.exe -s http://127.0.0.1:3100/api/health
 
 ### 3.8 V1.66.0 登录页重构 + 移除默认密码提醒
 
-- **登录页**（`public/login.html` 重写）：品牌区仍在卡片外，改为**纵向堆叠**——`logo.png`（40px，`mix-blend-mode: multiply`）作主标题居中，`AI WORKBENCH` 作**大写品牌标签**副标题（14px/700/`letter-spacing:.10em`/`#0c479b` 取 logo「迅」字核心像素 (12,71,155)，`font-family` 显式 `"Segoe UI"`；移动端 12px / `.08em`）；body 字体栈改为 `system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", …`（避免 Windows 上拉丁字形被雅黑接管）；背景 `radial-gradient(1400px 900px at 50% 30%, #fff → #f8f9fb → #eef0f4)`；卡片 400px / 18px 圆角 / 多层柔和阴影。
+- **登录页**（`public/login.html` 重写）：品牌区仍在卡片外，改为**纵向堆叠**——`logo.png`（40px，`mix-blend-mode: multiply`）作主标题居中，`AI WORKBENCH` 作**大写品牌标签**副标题（14px/700/`letter-spacing:.10em`/`#0c479b` 取 logo「迅」字核心像素 (12,71,155)、`opacity:.8`，`font-family` 显式 `"Segoe UI"`；移动端 12px / `.08em`）；body 字体栈改为 `system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", …`（避免 Windows 上拉丁字形被雅黑接管）；背景 `radial-gradient(1400px 900px at 50% 30%, #fff → #f8f9fb → #eef0f4)`；卡片 400px / 18px 圆角 / 多层柔和阴影。
 - **密码眼睛**：按钮 `#toggle-password` 内含 `#eye-open` / `#eye-off` 两个线性 SVG（stroke 1.6），点击切 `input.type` 并 `toggleAttribute('hidden')`（不用 `svg.hidden` 属性，SVGElement 无该 IDL）；同步 `aria-label`（显示/隐藏密码）与 `aria-pressed`。
 - **选项行**：`.form-options` Flex `space-between`；「记住我」原生 checkbox + `accent-color`；「忘记密码？」`button.link-forgot`（无自助重置，只 `setMsg('忘记密码请联系管理员重置','info')`）。
 - **记住我**：`localStorage.nr_remember_username` 回填账号并自动勾选（try/catch 降级）；登录请求带 `remember`；后端在 `regenerate` 后设 `req.session.cookie.maxAge = 30 天`（未勾选 2 小时）。**不保存密码**；MemoryStore 下服务重启仍要重登。
