@@ -1,14 +1,14 @@
-# 核心 API 参考（v1.65.0）
+# 核心 API 参考（v1.66.0）
 
 > 完整路由以 `server.js` 启动日志为准（共 **84 条**）。所有 `/api` 请求默认要求登录会话（白名单除外），并校验 `Host` / `Origin`。`/vendor/*`（marked / DOMPurify 本地库）为公开静态资源，不要求登录。
 
 ## 鉴权 / 探活 / 配置
 
-- `POST /api/auth/login` `{username,password}`
+- `POST /api/auth/login` `{username,password,remember?}`（v1.66：`remember:true` 会话 Cookie 30 天，缺省 2 小时；响应 `user` 不再含 `need_change_password`）
 - `POST /api/auth/register`（局域网模式默认关闭，返回 `REGISTER_DISABLED`）
 - `POST /api/auth/logout`
-- `GET /api/auth/me` → 含 `features`、`trial_count`、`trial_limit`、`status`
-- `POST /api/auth/change-password` `{old_password,new_password}`
+- `GET /api/auth/me` → 含 `features`、`trial_count`、`trial_limit`、`status`（v1.66 起无 `need_change_password`）
+- `POST /api/auth/change-password` `{old_password,new_password}`（仍保留兼容；登录不再强制改密）
 - `GET /api/auth/config`（公开）→ `{register_enabled,lan_mode,version,kb_max_file_mb}`
 - `GET /api/health`（公开）→ `{status,version,uptime_s,db_ok,mode,port}`
 

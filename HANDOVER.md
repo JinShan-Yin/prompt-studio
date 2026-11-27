@@ -9,15 +9,15 @@
 
 ## 0. 一句话现状
 
-项目是 **NewRock AI Workbench v1.65.1**，单机 Node.js + Express 5 + SQLite，生产服务跑在 `http://127.0.0.1:3100`（LAN 模式）。V1.65.1 已完成并通过冒烟 142/142 + 页面全按钮回归 139/139（事件处理函数 113 个）；路由 84 条。备份策略不变（每日 10:00 / 保留 7 份 / 启动前快照关闭）。
+项目是 **NewRock AI Workbench v1.66.0**，单机 Node.js + Express 5 + SQLite，生产服务跑在 `http://127.0.0.1:3100`（LAN 模式）。V1.66.0 已完成并通过冒烟 **150/150** + 页面全按钮回归 **146/146**（事件处理函数 113 个）；路由 84 条。备份策略不变（每日 10:00 / 保留 7 份 / 启动前快照关闭）。
 
-> 生产 3100 自 2026-11-26 20:33 起由桌面双击 `autostart/start-newrock-silent.vbs` 拉起的**持久进程**提供，与会话解耦；v1.65.1 的静态改动 Ctrl+F5 即生效，`/api/health` 版本号需重启（再次双击同一个 vbs，端口自愈会替换旧实例）后才变为 `1.65.1`。
+> **进程管理（2026-11-27 实测，务必看 §1-1）**：本机 DSH 沙箱会杀掉命令结束时仍存活的子进程——agent 用 `wscript` / `Start-Process` / `ShellExecute` 拉起的 node 都会在工具调用返回后被终止（曾在同一命令内 health 正常、下一次调用即掉线）。因此 **持久生产进程只能由用户在本机双击 `autostart/start-newrock-silent.vbs` 启动**；agent 可用后台作业临时托管（会话结束即停）。
 
 ---
 
 ## 1. 接手前必须知道的 6 件事
 
-1. **生产服务不要随意重启**：3100 若以**管理员权限**运行，普通 shell 的 `taskkill` 会报「拒绝访问」；UAC 提权重启（`autostart\restart-newrock-elevated.bat` 或管理员 PowerShell 跑 `restart-newrock.ps1`）可用，但**提权 PowerShell 退出后其子进程可能被连带终止**（2026-11-26 20:27 实测如此），所以重启后必须复核 `/api/health`，掉线就重新拉起。**重启的正确顺序**（2026-11-26 21:46 实测）：只双击 `autostart\start-newrock-silent.vbs` **不会**替换已在跑的实例——旧进程占着 3100，新进程静默退出且 `logs/service.log` 不出现新 banner（曾因此「以为重启了」却仍是旧版本 70 分钟）。可靠做法：① `cmd /c "netstat -ano | findstr :3100"` 找监听 PID → `Stop-Process -Id <PID> -Force`；② `wscript.exe autostart\start-newrock-silent.vbs`；③ 轮询 `/api/health` 确认版本变化。wscript 拉起的 node 会脱离当前 shell（跨工具调用存活），无需 UAC；`restart-newrock-elevated.bat` 仍可用但其子进程可能随提权窗口退出被连带终止。前端静态改动 Ctrl+F5；`server.js` 改动必须重启。日志写入 `logs/service.log` / `logs/restart-elevated.log`。
+1. **生产服务不要随意重启**：3100 若以**管理员权限**运行，普通 shell 的 `taskkill` 会报「拒绝访问」；UAC 提权重启（`autostart\restart-newrock-elevated.bat` 或管理员 PowerShell 跑 `restart-newrock.ps1`）可用，但**提权 PowerShell 退出后其子进程可能被连带终止**（2026-11-26 20:27 实测如此），所以重启后必须复核 `/api/health`，掉线就重新拉起。**重启的正确顺序**（2026-11-26 21:46 实测）：只双击 `autostart\start-newrock-silent.vbs` **不会**替换已在跑的实例——旧进程占着 3100，新进程静默退出且 `logs/service.log` 不出现新 banner（曾因此「以为重启了」却仍是旧版本 70 分钟）。可靠做法：① `cmd /c "netstat -ano | findstr :3100"` 找监听 PID → `Stop-Process -Id <PID> -Force`；② 由**用户在本机双击** `autostart\start-newrock-silent.vbs`（或 `wscript.exe autostart\start-newrock-silent.vbs`，见下条限制）；③ 轮询 `/api/health` 确认版本变化。**2026-11-27 新限制**：agent 通过工具调用拉起的任何子进程（`wscript` / `Start-Process` / `ShellExecute` / `.NET Process.Start`）都会在命令返回后被沙箱终止，进程内 health 正常、下一次调用即掉线；因此 agent 只能起「后台作业」临时托管（会话结束即停），持久实例必须由用户双击启动。前端静态改动 Ctrl+F5；`server.js` 改动必须重启。日志写入 `logs/service.log` / `logs/restart-elevated.log`。
 2. **生产库是 `data/newrock.db`**，禁止用于测试。V1.63.1 起**启动前快照默认关闭**；如需在结构迁移前备份，先手动「立即备份」，或临时设 `BACKUP_STARTUP_ENABLED=true`。
 3. **QA 必须隔离**：端口 3101 + `NEWROCK_DATA_DIR=.qa-test/data`；测试结束停进程并清理。生产库当前为 4 用户、2 模型配置、2 公司、3 项目、43 知识条目、3 提交（未被本轮测试触碰）。
 4. **Git**：本轮改动以 `git status -sb` 为准；提交前确认。**不要提交** `.env`、`data/`、`logs/`、`.session-headers.jsonl`、`.qa-test/`。
@@ -32,15 +32,15 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | `1.65.1`（package.json / 启动日志 / `/api/health`） |
-| 入口 | `server.js`（约 5.2k 行） |
+| 版本 | `1.66.0`（package.json / 启动日志 / `/api/health`） |
+| 入口 | `server.js`（约 5.3k 行） |
 | 前端 | `public/index.html`（约 7.2k 行，单文件原生 HTML/CSS/JS） |
 | 数据库 | `data/newrock.db`（SQLite + WAL） |
 | 主密钥 / 会话密钥 | `data/.vault-key` / `data/.session-secret` |
 | 路由数 | **84 条** `/api` |
 | 生产 URL | http://127.0.0.1:3100 |
-| 冒烟 | `node scripts/smoke-v1.65.mjs`（142 项，临时目录，零依赖） |
-| 页面回归 | `.qa-test\run-dom.ps1`（jsdom，139 项；依赖已装在 `.qa-test`，仓库依赖未变） |
+| 冒烟 | `node scripts/smoke-v1.65.mjs`（**150 项**，临时目录，零依赖） |
+| 页面回归 | `.qa-test\run-dom.ps1`（jsdom，**146 项**；依赖已装在 `.qa-test`，仓库依赖未变） |
 | 文案守卫 | `node scripts/qa-wording.mjs`（白名单外不得出现「快照」） |
 
 启动：
@@ -49,7 +49,7 @@
 cd D:\prompt-studio
 npm start        # = node server.js
 curl.exe -s http://127.0.0.1:3100/api/health
-# 期望 version=1.65.1 / db_ok / mode=lan
+# 期望 version=1.66.0 / db_ok / mode=lan
 ```
 
 > 不要改这两个「3000」：`EVAL_KB_MAX=3000`、关闭超时 `3000`。
@@ -120,15 +120,27 @@ curl.exe -s http://127.0.0.1:3100/api/health
 
 ---
 
+### 3.8 V1.66.0 登录页重构 + 移除默认密码提醒
+
+- **登录页**（`public/login.html` 重写）：品牌区仍在卡片外，改为**纵向堆叠**——`logo.png`（40px，`mix-blend-mode: multiply`）作主标题居中，`AI Workbench` 作副标题（13px/400/`#5f83c0`/`letter-spacing:.18em`，`text-indent` 补偿字距）；背景 `radial-gradient(1400px 900px at 50% 30%, #fff → #f8f9fb → #eef0f4)`；卡片 400px / 18px 圆角 / 多层柔和阴影。
+- **密码眼睛**：按钮 `#toggle-password` 内含 `#eye-open` / `#eye-off` 两个线性 SVG（stroke 1.6），点击切 `input.type` 并 `toggleAttribute('hidden')`（不用 `svg.hidden` 属性，SVGElement 无该 IDL）；同步 `aria-label`（显示/隐藏密码）与 `aria-pressed`。
+- **选项行**：`.form-options` Flex `space-between`；「记住我」原生 checkbox + `accent-color`；「忘记密码？」`button.link-forgot`（无自助重置，只 `setMsg('忘记密码请联系管理员重置','info')`）。
+- **记住我**：`localStorage.nr_remember_username` 回填账号并自动勾选（try/catch 降级）；登录请求带 `remember`；后端在 `regenerate` 后设 `req.session.cookie.maxAge = 30 天`（未勾选 2 小时）。**不保存密码**；MemoryStore 下服务重启仍要重登。
+- **移除默认密码提醒**：删除 `#pwd-panel` / `.pwd-tip` / `#pwd-*` / `afterLogin` 改密分支；`server.js` 的 `publicUser()` 与 `toAdminUserRow()` 不再返回 `need_change_password`；建号 / 重置密码写 0，提示语改为「账号已创建」「密码已重置为 123456，该账号在线会话已失效」；种子日志去掉「首次登录需修改密码」。**列保留、不 DROP；`/api/auth/change-password` 保留兼容。**
+- **测试**：冒烟 142 → **150**（新增 remember Cookie 时效、字段移除、建号/重置文案、默认密码直登）；DOM 139 → **146**（登录页段整体重写：新增 18 条、移除 11 条旧断言——直进、眼睛两态、忘记密码、品牌纵排、副标题规格、阴影、记住我回填）。
+- **版本**：`1.65.1 → 1.66.0`；**无表结构变更、无新依赖、路由仍 84 条**。
+
+---
+
 ## 4. 代码地图
 
 ```
 server.js                    后端：路由、DB/迁移、权限、加密、备份、LLM、评测、回收站、用量
 public/index.html            前端全部 UI/JS
-public/login.html            登录/注册/首登改密
+public/login.html            登录/注册（v1.66 极简卡片：logo 主标题、眼睛、记住我、忘记密码）
 lib/markdownChunker.js       Markdown 切片
 public/vendor/               marked 9.1.6 / DOMPurify 3.0.6 本地库（v1.65 起唯一加载源）
-scripts/smoke-v1.65.mjs      后端 142 项冒烟
+scripts/smoke-v1.65.mjs      后端 150 项冒烟
 scripts/smoke-v1.64.mjs      历史冒烟（保留参考）
 scripts/smoke-v1.63.mjs      历史冒烟（保留参考）
 scripts/qa-button-inventory.mjs  页面事件清单（113 个）
@@ -139,6 +151,8 @@ autostart/                   Windows/Linux 自启脚本
 data/                        数据库、密钥、备份（不要提交）
 logs/                        运行日志
 Readme.md                    权威文档
+UPDATE_v1.66.md              V1.66 升级说明（登录页重构 + 移除默认密码提醒）
+QA_REPORT_v1.66.md           V1.66 回归记录（150 冒烟 / 146 DOM / 像素量测）
 UPDATE_v1.65.md              V1.65 升级说明（登录页/项目树为 V1.65.1，见 UPDATE_v1.65.1.md）
 QA_REPORT_v1.65.md           V1.65 回归记录
 UPDATE_v1.65.1.md            V1.65.1 升级说明（登录页改版 + 首页树默认收起）
@@ -183,20 +197,20 @@ API_REFERENCE.md             API 精简参考（以 server.js 实际路由为准
 
 ```powershell
 node scripts/smoke-v1.65.mjs
-# 期望 RESULT pass=142 fail=0（临时目录 data/tmp/smoke165-*）
+# 期望 RESULT pass=150 fail=0（临时目录 data/tmp/smoke165-*）
 ```
 
 ### 6.2 页面全按钮回归（DOM 级）
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .qa-test\run-dom.ps1
-# 期望 RESULT pass=139 fail=0
+# 期望 RESULT pass=146 fail=0
 ```
 
 - 环境：3101 + `.qa-test/data` 全新库；`.qa-test` 内 mock LLM 3301；jsdom 执行真实页面脚本。
-- 覆盖：登录/首登改密、四个 Tab、侧边栏全部菜单、系统管理六面板、备份策略与清理、模型配置、回收站（含批量清理/保留期）、用量（含导出/阈值告警/明细导出）、审计（分页+筛选）、提交记录备注编辑、只读编辑器级联校验、本地 vendor 加载、退出；末尾校验清单内 113 个事件处理函数全部已定义。
+- 覆盖：登录（默认密码直进 / 眼睛切换 / 记住我回填 / 忘记密码提示 / 品牌纵排 / 注册入口）、四个 Tab、侧边栏全部菜单、系统管理六面板、备份策略与清理、模型配置、回收站（含批量清理/保留期）、用量（含导出/阈值告警/明细导出）、审计（分页+筛选）、提交记录备注编辑、只读编辑器级联校验、本地 vendor 加载、退出；末尾校验清单内 113 个事件处理函数全部已定义。
 - 文案守卫：`node scripts/qa-wording.mjs` 期望「白名单外 0 条」。
-- **真实浏览器 E2E 不可用**：本机系统策略拒绝 Edge 的命名管道/IPC（mojo 0x5），Playwright/Edge 启动即崩溃；如需像素级回归，换一台不受限的机器或用真实浏览器人工抽查。
+- **真实浏览器 E2E 不可用**：本机系统策略拒绝 Edge 的命名管道/IPC（mojo 0x5），沙箱内 Playwright/Edge 启动即崩溃；**加宽沙箱权限可跑 `msedge --headless=new --screenshot`**（2026-11-27 实测：v1.66 登录页像素验收即用此方式，见 `QA_REPORT_v1.66.md`），但窗口有最小宽度约 500px，390px 视口截图会被裁剪。
 
 ### 6.3 隔离 QA（人工）
 
@@ -226,10 +240,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .qa-test\run-dom.ps1
 17. **审计日志不提供导出**；用量明细导出单次上限 5 万行（`max_rows` 可调至 10 万）。
 18. **`audit-logs` 的 `limit` 上限为 200**：旧调用若传 1000 会被归一为 200，改用 `page/page_size` 翻页。
 19. **文案口径守卫**：用户可见文案不得再出现「快照」，改「提交记录」；备份域「启动前快照」保留。改完文案先跑 `node scripts/qa-wording.mjs`。
+20. **默认密码不再提醒（v1.66.0 产品决定）**：所有账号用默认密码可直接登录，不强制也不提示改密；`need_change_password` 列保留但写入 0、接口不再返回（历史值 1 无消费者）。安全前提仍是「仅可信内网、未做 HTTPS」。
+21. **「记住我」30 天受 MemoryStore 限制**：会话存进程内存，服务重启后失效；且只对勾选后新发起的登录生效，不保存密码（仅 `localStorage` 存账号）。
 
 ---
 
-## 8. V1.66 候选（未开始）
+## 8. V1.67 候选（未开始）
 
 - 知识库大文档自动分块（前端按标题/段落分片 → 顺序调用 `parse-markdown` → 去重 → 预览 → 批量入库；LLM 模式加上限与串行化；是否引入 `kb_parse_jobs` 另议）。
 - 审计日志导出（CSV）与按 `action` 下拉筛选。
@@ -264,16 +280,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .qa-test\run-dom.ps1
 
 ## 11. 提交清单
 
-V1.64.0 已提交（`94c7806`）；V1.65.0 已提交并推送（`04ff8d1`，origin/main 已同步）。V1.65.1 改动尚未提交，确认后再 commit：
+V1.64.0 已提交（`94c7806`）；V1.65.0 已推送（`04ff8d1`）；V1.65.1 已推送（`b49c138` + `2a50644`）。**V1.66.0 改动尚未提交**，确认后再 commit / push：
 
 ```
-feat(v1.65): 审计日志分页/时间/用户/关键词筛选 + 3 索引，用量逐条明细导出
-feat(v1.65): 提交记录版本备注可编辑（update-remark + 列表内编辑 + Warn 审计）
-fix(v1.65): 共享只读项目编辑器正文被不透明底色遮挡（改 10% 半透明 + 虚线）
-fix(v1.65): 首登慢——marked/DOMPurify 改本地 vendor、/vendor/ 免登录、日志时间戳
-fix(v1.65): 文案口径统一为「提交记录」，删除提示改为「已删除」
-test(v1.65): 142 项冒烟 + 123 项 DOM 回归 + 113 个事件处理函数 + 文案守卫
-docs(v1.65): README/UPDATE/QA/HANDOVER/API_REFERENCE 同步
+feat(v1.66): 登录页重构（logo 主标题 + 浅蓝副标题 / 眼睛图标 / 记住我 30 天 / 忘记密码提示）
+feat(v1.66): 移除默认密码改密提醒（前后端去掉 need_change_password 门禁与置 1）
+test(v1.66): 150 项冒烟 + 146 项 DOM 回归 + 113 个事件处理函数 + 文案守卫
+docs(v1.66): README/HANDOVER/UPDATE/QA_REPORT/API_REFERENCE 同步
 ```
 
 历史提交：
