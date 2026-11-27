@@ -9,14 +9,14 @@
   :root {
     --brand: #4d6bfe;
     --brand-hover: #3b5bdb;
-    --border: #e6e8ec;
+    --brand-soft: #5f83c0;
+    --border: rgba(15, 23, 42, .06);
     --text: #0f172a;
     --text-secondary: #6b7280;
     --muted: #94a3b8;
-    --bg: #fbfcfd;
     --field-bg: #f4f5f7;
     --danger: #ef4444;
-    --radius: 16px;
+    --radius: 18px;
   }
   * { box-sizing: border-box; }
   html, body { min-height: 100%; }
@@ -27,54 +27,57 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0;
     padding: 48px 24px 40px;
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
-    background: var(--bg);
+    /* V1.66：极其微弱的浅灰径向渐变，中心近白、四周略灰 */
+    background: radial-gradient(1400px 900px at 50% 30%, #ffffff 0%, #f8f9fb 55%, #eef0f4 100%);
+    background-attachment: fixed;
     color: var(--text);
     -webkit-font-smoothing: antialiased;
   }
 
-  /* 品牌区：在卡片之外；logo 与产品名同一行，按 baseline 对齐后整体居中。
-     logo 图为紧裁图（文字底边贴图片底边），故 baseline 对齐 = 与 logo 内文字底部齐平。
-     字号按 logo 内大写字母高度换算：图片高 1827px、大写高 538px（0.2944H），
-     H=44px → cap 12.95px → font-size 18px（Segoe UI cap≈0.72em）。 */
+  /* V1.66 品牌区：卡片之外，纵向排列——logo 图标居中作主标题，产品名作副标题正下方。
+     logo 为紧裁图（图标在上、NEWROCK 迅时字标在下），mix-blend-mode 去白底。 */
   .login-brand {
     display: flex;
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: center;
-    gap: 16px;
-    margin-bottom: 26px;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 24px;
   }
   .login-brand img {
-    height: 44px;
+    height: 40px;
     width: auto;
     display: block;
     mix-blend-mode: multiply;
   }
-  .login-brand-name {
-    font-size: 18px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    color: #0c479b;
+  .login-brand-sub {
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: .18em;
+    text-indent: .18em; /* 补偿 letter-spacing 末尾空隙，使字形视觉居中 */
+    color: var(--brand-soft);
     white-space: nowrap;
   }
 
-  /* 卡片：只有表单，不含任何品牌元素/图片 */
+  /* 卡片：只有表单，不含任何品牌元素/图片；柔和悬浮阴影 */
   .login-card {
     width: 400px;
     max-width: 100%;
     background: #fff;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 32px 28px 26px;
-    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    padding: 34px 30px 28px;
+    box-shadow:
+      0 24px 60px -24px rgba(15, 23, 42, .20),
+      0 6px 18px -8px rgba(15, 23, 42, .08);
   }
 
   .msg { min-height: 20px; margin: 0 0 12px; font-size: 13px; line-height: 1.5; }
   .msg.error { color: var(--danger); }
   .msg.ok { color: #16a34a; }
+  .msg.info { color: #64748b; }
 
   .panel { display: none; }
   .panel.active { display: block; }
@@ -82,7 +85,7 @@
   .field { margin-bottom: 14px; }
   .field input {
     width: 100%;
-    height: 44px;
+    height: 46px;
     padding: 0 14px;
     border: 1px solid transparent;
     border-radius: 10px;
@@ -108,10 +111,72 @@
     border: 0;
   }
 
+  /* 密码框 + 极简线性 SVG 眼睛按钮 */
+  .field-password { position: relative; }
+  .field-password input { padding-right: 48px; }
+  .eye-toggle {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    transform: translateY(-50%);
+    width: 38px;
+    height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #94a3b8;
+    cursor: pointer;
+    transition: color .18s ease, background .18s ease;
+  }
+  .eye-toggle:hover { color: #475569; background: rgba(15, 23, 42, .04); }
+  .eye-toggle:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+  .eye-toggle svg { width: 20px; height: 20px; display: block; }
+  .eye-toggle svg[hidden] { display: none; }
+
+  /* 选项行：两端对齐（原生复选框 + 文字链接） */
+  .form-options {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 4px 0 18px;
+  }
+  .remember {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #475569;
+    cursor: pointer;
+    user-select: none;
+  }
+  .remember input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--brand);
+    cursor: pointer;
+  }
+  .link-forgot {
+    border: 0;
+    background: none;
+    padding: 0;
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: color .18s ease;
+  }
+  .link-forgot:hover { color: var(--brand); text-decoration: underline; }
+  .link-forgot:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 2px; }
+
   .btn-primary {
     width: 100%;
-    height: 44px;
-    margin-top: 6px;
+    height: 46px;
     border: none;
     border-radius: 10px;
     background: var(--brand);
@@ -124,37 +189,12 @@
   .btn-primary:hover { background: var(--brand-hover); box-shadow: 0 6px 16px rgba(77, 107, 254, .22); }
   .btn-primary:active { transform: scale(.995); }
   .btn-primary:disabled { opacity: .65; cursor: not-allowed; box-shadow: none; }
-  .btn-text {
-    display: block;
-    width: 100%;
-    margin-top: 10px;
-    padding: 8px 0;
-    border: none;
-    background: transparent;
-    color: var(--text-secondary);
-    font-size: 13px;
-    cursor: pointer;
-    transition: color .18s ease;
-  }
-  .btn-text:hover { color: var(--text); }
 
   .hint { font-size: 12px; color: var(--muted); line-height: 1.7; margin: 14px 0 0; text-align: center; }
   .hint-bottom { margin: 18px 0 0; }
   .link-row { margin-top: 16px; text-align: center; font-size: 13px; color: var(--text-secondary); }
   .link-row a { color: var(--brand); text-decoration: none; cursor: pointer; }
   .link-row a:hover { text-decoration: underline; }
-
-  .pwd-tip {
-    display: none;
-    margin: 0 0 16px;
-    padding: 12px 14px;
-    border-radius: 10px;
-    background: #fff7ed;
-    border: 1px solid #fed7aa;
-    color: #9a3412;
-    font-size: 13px;
-    line-height: 1.6;
-  }
 
   .login-foot {
     margin-top: 22px;
@@ -165,22 +205,22 @@
 
   @media (max-width: 520px) {
     body { padding: 32px 16px 28px; justify-content: flex-start; }
-    .login-brand { margin-bottom: 20px; gap: 12px; }
-    .login-brand img { height: 30px; }
-    .login-brand-name { font-size: 12px; }
-    .login-card { width: 100%; padding: 26px 20px 22px; border-radius: 14px; }
+    .login-brand { gap: 8px; margin-bottom: 20px; }
+    .login-brand img { height: 32px; }
+    .login-brand-sub { font-size: 11px; letter-spacing: .14em; text-indent: .14em; }
+    .login-card { width: 100%; padding: 28px 20px 24px; border-radius: 14px; }
   }
 </style>
 </head>
 <body>
-  <!-- 品牌区：卡片之外 -->
+  <!-- 品牌区：卡片之外，logo 作主标题，产品名作副标题 -->
   <header class="login-brand">
     <img src="/logo.png" alt="NEWROCK 迅时" onerror="this.style.display='none'" />
-    <span class="login-brand-name">AI Workbench</span>
+    <span class="login-brand-sub">AI Workbench</span>
   </header>
 
   <main class="login-card">
-    <div id="msg" class="msg"></div>
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
 
     <div id="login-panel" class="panel active">
       <form id="login-form" autocomplete="on">
@@ -188,9 +228,28 @@
           <label class="sr-only" for="login-username">手机号 / 邮箱</label>
           <input id="login-username" type="text" name="username" placeholder="请输入手机号或邮箱" autocomplete="username" />
         </div>
-        <div class="field">
+        <div class="field field-password">
           <label class="sr-only" for="login-password">密码</label>
           <input id="login-password" type="password" name="password" placeholder="请输入密码" autocomplete="current-password" />
+          <button id="toggle-password" class="eye-toggle" type="button" aria-label="显示密码" aria-pressed="false" aria-controls="login-password">
+            <svg id="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            <svg id="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" hidden>
+              <path d="M2.5 12S6 5.5 12 5.5c1.63 0 3.06.47 4.27 1.18" />
+              <path d="M21.5 12S18 18.5 12 18.5c-1.63 0-3.06-.47-4.27-1.18" />
+              <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+              <path d="M3 3l18 18" />
+            </svg>
+          </button>
+        </div>
+        <div class="form-options">
+          <label class="remember" for="remember-me">
+            <input id="remember-me" type="checkbox" />
+            <span>记住我</span>
+          </label>
+          <button id="forgot-password" class="link-forgot" type="button">忘记密码？</button>
         </div>
         <button id="login-submit" class="btn-primary" type="submit">登 录</button>
         <p class="hint hint-bottom" id="register-closed-hint" style="display:none;">如需创建账号，请联系管理员</p>
@@ -217,47 +276,64 @@
         <div class="link-row">已有账号？<a id="back-to-login" role="button" tabindex="0">登录</a></div>
       </form>
     </div>
-
-    <div id="pwd-panel" class="panel">
-      <div class="pwd-tip" id="pwd-tip">检测到你正在使用默认密码，为了账号安全，请立即修改密码（也可稍后再说）。</div>
-      <form id="pwd-form">
-        <div class="field">
-          <label class="sr-only" for="pwd-old">原密码</label>
-          <input id="pwd-old" type="password" placeholder="请输入当前密码" autocomplete="current-password" />
-        </div>
-        <div class="field">
-          <label class="sr-only" for="pwd-new">新密码</label>
-          <input id="pwd-new" type="password" placeholder="至少 6 位新密码" autocomplete="new-password" />
-        </div>
-        <div class="field">
-          <label class="sr-only" for="pwd-confirm">确认新密码</label>
-          <input id="pwd-confirm" type="password" placeholder="请再次输入新密码" autocomplete="new-password" />
-        </div>
-        <button id="pwd-submit" class="btn-primary" type="submit">保存新密码并进入</button>
-        <button id="pwd-skip" class="btn-text" type="button">稍后再说，直接进入</button>
-      </form>
-    </div>
   </main>
 
   <footer class="login-foot">AI Workbench · 仅限本机或局域网内访问</footer>
 
 <script>
 (function () {
+  var REMEMBER_KEY = 'nr_remember_username';
   var msgEl = document.getElementById('msg');
+  var usernameInput = document.getElementById('login-username');
+  var passwordInput = document.getElementById('login-password');
+  var rememberInput = document.getElementById('remember-me');
   var panels = {
     login: document.getElementById('login-panel'),
-    register: document.getElementById('register-panel'),
-    pwd: document.getElementById('pwd-panel')
+    register: document.getElementById('register-panel')
   };
   function setMsg(text, type) {
     msgEl.textContent = text || '';
     msgEl.className = 'msg' + (type ? ' ' + type : '');
   }
+  function savedUsername() {
+    try { return window.localStorage.getItem(REMEMBER_KEY) || ''; } catch (e) { return ''; }
+  }
+  function saveUsername(name, remember) {
+    try {
+      if (remember && name) window.localStorage.setItem(REMEMBER_KEY, name);
+      else window.localStorage.removeItem(REMEMBER_KEY);
+    } catch (e) { /* 隐私模式/存储被禁：静默降级 */ }
+  }
   function showPanel(name) {
     Object.keys(panels).forEach(function (key) { panels[key].classList.toggle('active', key === name); });
-    if (name === 'login') document.getElementById('login-username').focus();
+    if (name === 'login') {
+      if (savedUsername() && usernameInput.value) passwordInput.focus();
+      else usernameInput.focus();
+    }
     if (name === 'register') document.getElementById('reg-username').focus();
   }
+
+  /* V1.66：密码明文/密文切换（眼睛 ↔ 带斜杠的眼睛） */
+  var eyeToggle = document.getElementById('toggle-password');
+  var eyeOpen = document.getElementById('eye-open');
+  var eyeOff = document.getElementById('eye-off');
+  if (eyeToggle && eyeOpen && eyeOff) {
+    eyeToggle.addEventListener('click', function () {
+      var reveal = passwordInput.type === 'password';
+      passwordInput.type = reveal ? 'text' : 'password';
+      if (reveal) {
+        eyeOpen.setAttribute('hidden', '');
+        eyeOff.removeAttribute('hidden');
+      } else {
+        eyeOpen.removeAttribute('hidden');
+        eyeOff.setAttribute('hidden', '');
+      }
+      eyeToggle.setAttribute('aria-label', reveal ? '隐藏密码' : '显示密码');
+      eyeToggle.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+      passwordInput.focus();
+    });
+  }
+
   var registerLink = document.getElementById('register-link');
   if (registerLink) {
     registerLink.addEventListener('click', function () { setMsg(''); showPanel('register'); });
@@ -272,6 +348,13 @@
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMsg(''); showPanel('login'); }
     });
   }
+
+  /* V1.66：无自助重置，忘记密码只提示联系管理员（不暴露默认密码） */
+  var forgotBtn = document.getElementById('forgot-password');
+  if (forgotBtn) {
+    forgotBtn.addEventListener('click', function () { setMsg('忘记密码请联系管理员重置', 'info'); });
+  }
+
   function isPhoneOrEmail(value) {
     return /^(1[3-9]\d{9}|[^\s@]+@[^\s@]+\.[^\s@]+)$/.test(String(value || '').trim());
   }
@@ -281,34 +364,30 @@
     try { data = await res.json(); } catch (e) { data = null; }
     return { status: res.status, data: data || {} };
   }
-  var pendingUser = null;
   function enterApp() { window.location.href = '/'; }
-  function afterLogin(data) {
-    pendingUser = data.user || {};
-    if (Number(pendingUser.need_change_password) === 1) {
-      showPanel('pwd');
-      document.getElementById('pwd-old').value = '';
-      document.getElementById('pwd-tip').style.display = 'block';
-      setMsg('登录成功，请修改默认密码', 'ok');
-    } else {
-      enterApp();
-    }
+
+  /* V1.66：默认密码登录不再拦截改密（need_change_password 已从接口移除） */
+  function afterLogin(data, username) {
+    saveUsername(username, !!rememberInput.checked);
+    enterApp();
   }
+
   document.getElementById('login-form').addEventListener('submit', async function (e) {
     e.preventDefault();
-    var username = document.getElementById('login-username').value.trim();
-    var password = document.getElementById('login-password').value;
+    var username = usernameInput.value.trim();
+    var password = passwordInput.value;
     if (!isPhoneOrEmail(username) && username !== 'admin') return setMsg('请输入正确的手机号或邮箱', 'error');
     if (!password) return setMsg('请输入密码', 'error');
     var btn = document.getElementById('login-submit');
     btn.disabled = true; btn.textContent = '登录中...';
     try {
-      var ret = await postJson('/api/auth/login', { username: username, password: password });
-      if (ret.status === 200 && ret.data.success) { setMsg('登录成功', 'ok'); afterLogin(ret.data); }
+      var ret = await postJson('/api/auth/login', { username: username, password: password, remember: !!rememberInput.checked });
+      if (ret.status === 200 && ret.data.success) { setMsg('登录成功', 'ok'); afterLogin(ret.data, username); }
       else setMsg(ret.data.error || '登录失败', 'error');
     } catch (err) { setMsg('网络异常：' + err.message, 'error'); }
     finally { btn.disabled = false; btn.textContent = '登 录'; }
   });
+
   document.getElementById('register-form').addEventListener('submit', async function (e) {
     e.preventDefault();
     var username = document.getElementById('reg-username').value.trim();
@@ -321,29 +400,12 @@
     btn.disabled = true; btn.textContent = '注册中...';
     try {
       var ret = await postJson('/api/auth/register', { username: username, password: password });
-      if (ret.status === 200 && ret.data.success) { setMsg('注册成功，正在进入...', 'ok'); afterLogin(ret.data); }
+      if (ret.status === 200 && ret.data.success) { setMsg('注册成功，正在进入...', 'ok'); afterLogin(ret.data, username); }
       else setMsg(ret.data.error || '注册失败', 'error');
     } catch (err) { setMsg('网络异常：' + err.message, 'error'); }
     finally { btn.disabled = false; btn.textContent = '注 册'; }
   });
-  document.getElementById('pwd-form').addEventListener('submit', async function (e) {
-    e.preventDefault();
-    var oldPassword = document.getElementById('pwd-old').value;
-    var newPassword = document.getElementById('pwd-new').value;
-    var confirm = document.getElementById('pwd-confirm').value;
-    if (!oldPassword) return setMsg('请输入原密码', 'error');
-    if (newPassword.length < 6) return setMsg('新密码至少 6 位', 'error');
-    if (newPassword !== confirm) return setMsg('两次输入的新密码不一致', 'error');
-    var btn = document.getElementById('pwd-submit');
-    btn.disabled = true; btn.textContent = '保存中...';
-    try {
-      var ret = await postJson('/api/auth/change-password', { old_password: oldPassword, new_password: newPassword });
-      if (ret.status === 200 && ret.data.success) { setMsg('密码已修改，正在进入...', 'ok'); enterApp(); }
-      else setMsg(ret.data.error || '修改失败', 'error');
-    } catch (err) { setMsg('网络异常：' + err.message, 'error'); }
-    finally { btn.disabled = false; btn.textContent = '保存新密码并进入'; }
-  });
-  document.getElementById('pwd-skip').addEventListener('click', enterApp);
+
   // 已登录用户访问 login.html 直接进入
   fetch('/api/auth/me').then(function (r) { return r.json(); }).then(function (d) { if (d && d.success) window.location.href = '/'; }).catch(function () {});
   // V1.62：按服务端配置决定是否显示注册入口（局域网模式默认关闭）
@@ -362,9 +424,17 @@
       if (entryOpen) entryOpen.style.display = 'block';
     }
     var foot = document.querySelector('.login-foot');
-    if (foot) foot.textContent = 'AI Workbench v' + (data.version || '1.65.1') + (data.lan_mode ? ' · 局域网模式' : ' · 仅限本机访问');
+    if (foot) foot.textContent = 'AI Workbench v' + (data.version || '1.66.0') + (data.lan_mode ? ' · 局域网模式' : ' · 仅限本机访问');
   }).catch(function () {});
+
+  // V1.66：记住我——回填账号并聚焦密码框
+  var remembered = savedUsername();
+  if (remembered) {
+    usernameInput.value = remembered;
+    rememberInput.checked = true;
+  }
   showPanel('login');
+  if (remembered) passwordInput.focus();
 })();
 </script>
 </body>

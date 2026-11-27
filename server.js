@@ -40,7 +40,7 @@ import { parseMarkdownChunks } from './lib/markdownChunker.js'; // v1.61：本�
 // 一、常量与运行环境
 // ============================================================
 
-const APP_VERSION = '1.65.1';
+const APP_VERSION = '1.66.0';
 const PORT = Number(process.env.PORT) || 3100;
 /** V1.63：知识库单文件上传上限（MB），前端通过 /api/auth/config 读取 */
 const KB_MAX_FILE_MB = Math.max(1, Math.min(200, Number(process.env.KB_MAX_FILE_MB) || 20));
@@ -646,8 +646,8 @@ function initDb() {
     const userCount = database.prepare('SELECT COUNT(*) c FROM users').get().c;
     if (userCount === 0) {
       database.prepare('INSERT INTO users (id, username, password_hash, role, team_id, need_change_password, trial_count, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        .run('user-admin', 'admin', bcrypt.hashSync(ADMIN_DEFAULT_PASSWORD, 10), 'superadmin', '', 1, 0, new Date().toISOString());
-      console.log('[v5] 已创建默认超管 admin / newrock123（首次登录需修改密码）');
+        .run('user-admin', 'admin', bcrypt.hashSync(ADMIN_DEFAULT_PASSWORD, 10), 'superadmin', '', 0, 0, new Date().toISOString());
+      console.log('[v5] 已创建默认超管 admin / newrock123');
     }
 
     const addColumnIfMissing = (table, column, definition) => {
@@ -1748,12 +1748,15 @@ const registeredRoutes = [];
 // 内网单机系统，重启后重新登录即可；不引入任何第三方会话存储包
 // V1.62：会话密钥持久化（不再硬编码），cookie 名与 logout 清理保持一致
 const SESSION_SECRET = resolveSessionSecret();
+/** V1.66：勾选「记住我」的会话有效期（30 天）；未勾选保持 2 小时 */
+const SESSION_COOKIE_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+const REMEMBER_ME_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 app.use(session({
   name: 'newrock.sid',
   secret: SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
-  cookie: { maxAge: 2 * 60 * 60 * 1000, httpOnly: true, sameSite: 'lax' }
+  cookie: { maxAge: SESSION_COOKIE_MAX_AGE_MS, httpOnly: true, sameSite: 'lax' }
 }));
 // 为每个请求建立用户上下文（供 chatCompletion 试用扣减/模型路由使用；并记录审计 IP）
 app.use((req, res, next) => {
@@ -1811,7 +1814,6 @@ function publicUser(user) {
     username: user.username,
     role: user.role,
     team_id: user.team_id || '',
-    need_change_password: Number(user.need_change_password) || 0,
     trial_count: Number(user.trial_count) || 0,
     trial_limit: TRIAL_LIMIT,
     status: user.status || 'active',
@@ -2104,6 +2106,8 @@ route(['POST'], '/api/auth/login', async (req, res) => {
   const body = req.body || {};
   const username = typeof body.username === 'string' ? body.username.trim() : '';
   const password = typeof body.password === 'string' ? body.password : '';
+  /** V1.66：记住我——勾选后会话延长到 30 天；未勾选维持 2 小时 */
+  const remember = body.remember === true || body.remember === 1 || body.remember === '1' || body.remember === 'true';
   if (!username || !password) return sendJson(res, 400, { success: false, error: '请输入账号和密码' });
   const failKey = loginAttemptKey(req, username);
   const failState = getLoginFailureState(failKey);
@@ -2128,6 +2132,7 @@ route(['POST'], '/api/auth/login', async (req, res) => {
     req.session.userId = user.id;
     req.session.role = user.role;
     req.session.sv = Number(user.session_version) || 1;
+    req.session.cookie.maxAge = remember ? REMEMBER_ME_MAX_AGE_MS : SESSION_COOKIE_MAX_AGE_MS;
     req.session.save((err) => {
       if (err) return sendJson(res, 500, { success: false, error: '会话保存失败，请重试' });
       logAction(user.id, 'login', 'user', user.id, `role=${user.role}`);
@@ -2211,7 +2216,6 @@ function toAdminUserRow(row, teamNames) {
     role: row.role,
     team_id: row.team_id || '',
     team_name: teamNames.get(row.team_id || '') || '',
-    need_change_password: Number(row.need_change_password) || 0,
     trial_count: Number(row.trial_count) || 0,
     created_at: row.created_at || '',
     last_login_at: row.last_login_at || '',
@@ -2261,13 +2265,13 @@ route(['POST'], '/api/admin/users/create', async (req, res) => {
   }
   const id = 'user-' + crypto.randomUUID().split('-')[0];
   try {
-    db.prepare('INSERT INTO users (id, username, password_hash, role, team_id, need_change_password, trial_count, created_at, status, session_version, last_login_at) VALUES (?, ?, ?, ?, ?, 1, 0, ?, ?, 1, \'\')')
+    db.prepare('INSERT INTO users (id, username, password_hash, role, team_id, need_change_password, trial_count, created_at, status, session_version, last_login_at) VALUES (?, ?, ?, ?, ?, 0, 0, ?, ?, 1, \'\')')
       .run(id, username, bcrypt.hashSync(password, 10), role, teamId, new Date().toISOString(), 'active');
   } catch (e) {
     return sendJson(res, 409, { success: false, error: '创建失败：账号已存在' });
   }
   logAction(admin.id, 'admin_create_user', 'user', id, `username=${username} role=${role} team=${teamId}`);
-  return sendJson(res, 200, { success: true, id, message: '账号已创建，首次登录需修改密码' });
+  return sendJson(res, 200, { success: true, id, message: '账号已创建' });
 });
 
 /** V1.62：个人功能权限（三态：true/false 覆盖，缺省=跟随角色） */
@@ -2455,10 +2459,10 @@ route(['POST'], '/api/admin/users/reset-password', async (req, res) => {
   if (admin.role === 'superadmin' && target.role === 'superadmin' && target.id !== admin.id) {
     return sendJson(res, 403, { success: false, error: '不能重置其他超管密码' });
   }
-  db.prepare('UPDATE users SET password_hash = ?, need_change_password = 1, session_version = COALESCE(session_version, 1) + 1 WHERE id = ?')
+  db.prepare('UPDATE users SET password_hash = ?, need_change_password = 0, session_version = COALESCE(session_version, 1) + 1 WHERE id = ?')
     .run(bcrypt.hashSync('123456', 10), target.id);
   logAction(admin.id, 'admin_reset_password', 'user', target.id, 'reset to 123456');
-  sendJson(res, 200, { success: true, message: '密码已重置为 123456，该账号在线会话已失效，下次登录需修改密码' });
+  sendJson(res, 200, { success: true, message: '密码已重置为 123456，该账号在线会话已失效' });
 });
 
 route(['POST'], '/api/admin/users/assign-team', async (req, res) => {

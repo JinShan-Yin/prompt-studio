@@ -105,14 +105,14 @@ function makeClient(port) {
     try { json = JSON.parse(text); } catch (e) { json = text; }
     const rawCookies = res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie')].filter(Boolean);
     const cookie = rawCookies.map(function (c) { return c.split(';')[0]; }).join('; ');
-    return { status: res.status, body: json, cookie: cookie };
+    return { status: res.status, body: json, cookie: cookie, setCookie: rawCookies };
   }
   return { request: request, base: base, port: port };
 }
 
-async function login(client, username, password) {
-  const res = await client.request('/api/auth/login', { method: 'POST', body: { username: username, password: password } });
-  return { status: res.status, body: res.body, cookie: res.cookie };
+async function login(client, username, password, remember) {
+  const res = await client.request('/api/auth/login', { method: 'POST', body: { username: username, password: password, remember: remember === true } });
+  return { status: res.status, body: res.body, cookie: res.cookie, setCookie: res.setCookie };
 }
 
 /** 本地 mock LLM：固定返回 <speak> 与 usage，供用量统计/对话链路测试 */
@@ -162,8 +162,24 @@ async function main() {
   ok('局域网：注册关闭', (await c.request('/api/auth/config')).body.data.register_enabled === false);
 
   // ---------- 3) 登录与基础数据 ----------
+  const plainLogin = await login(c, 'admin', 'newrock123');
+  ok('管理员登录', plainLogin.status === 200, JSON.stringify(plainLogin.body));
+  ok('V1.66 登录响应不再返回 need_change_password', plainLogin.body.user && plainLogin.body.user.need_change_password === undefined, JSON.stringify(plainLogin.body.user));
+  const cookieExpiry = function (list) {
+    for (const item of list || []) {
+      const m = /Expires=([^;]+)/i.exec(item);
+      if (m) return Date.parse(m[1]);
+    }
+    return NaN;
+  };
+  const plainExpiry = cookieExpiry(plainLogin.setCookie);
+  ok('V1.66 未勾选记住我：会话 Cookie 约 2 小时', Math.abs(plainExpiry - (Date.now() + 2 * 3600 * 1000)) < 10 * 60 * 1000, String(plainLogin.setCookie));
+  const rememberLogin = await login(c, 'admin', 'newrock123', true);
+  const rememberExpiry = cookieExpiry(rememberLogin.setCookie);
+  ok('V1.66 勾选记住我：会话 Cookie 约 30 天', rememberLogin.status === 200 && Math.abs(rememberExpiry - (Date.now() + 30 * 24 * 3600 * 1000)) < 24 * 3600 * 1000, JSON.stringify(rememberLogin.setCookie));
+  const rememberMe = await c.request('/api/auth/me', { cookie: rememberLogin.cookie });
+  ok('V1.66 记住我会话可用且无改密标记', rememberMe.status === 200 && rememberMe.body.user.need_change_password === undefined, JSON.stringify(rememberMe.body));
   const adminLogin = await login(c, 'admin', 'newrock123');
-  ok('管理员登录', adminLogin.status === 200, JSON.stringify(adminLogin.body));
   const adminCookie = adminLogin.cookie;
   const me = await c.request('/api/auth/me', { cookie: adminCookie });
   ok('me 返回超管权限', me.status === 200 && me.body.user.role === 'superadmin');
@@ -213,6 +229,7 @@ async function main() {
   const u4 = await createUser('13800000014', 'user', '');
   const u5 = await createUser('13800000015', 'user', teamBId);
   ok('创建 5 个测试账号', [u1, u2, u3, u4, u5].every(function (x) { return x.status === 200 && x.body.id; }), JSON.stringify([u1.body, u2.body, u3.body, u4.body, u5.body]));
+  ok('V1.66 建号提示不再要求首次登录改密', u1.body.message === '账号已创建' && String(u1.body.message).indexOf('首次登录') < 0, JSON.stringify(u1.body.message));
   const u1Id = u1.body.id;
   const u2Id = u2.body.id;
   const u3Id = u3.body.id;
@@ -585,6 +602,17 @@ async function main() {
   ok('V1.65 提交记录 404 文案口径', missingDetail.status === 404
     && String(missingDetail.body.error || '').indexOf('提交记录') >= 0
     && String(missingDetail.body.error || '').indexOf('快照') < 0, JSON.stringify(missingDetail.body));
+
+  // ---------- 17) V1.66：默认密码登录不再提醒改密 ----------
+  const resetUser = await createUser('13800000017', 'user', '');
+  const resetUserRes = await c.request('/api/admin/users/reset-password', { method: 'POST', cookie: adminCookie, body: { user_id: resetUser.body.id } });
+  ok('V1.66 重置密码提示不再要求改密', resetUserRes.status === 200
+    && String(resetUserRes.body.message || '').indexOf('123456') >= 0
+    && String(resetUserRes.body.message || '').indexOf('修改密码') < 0, JSON.stringify(resetUserRes.body.message));
+  const resetUserLogin = await login(c, '13800000017', '123456');
+  ok('V1.66 默认密码登录直接可用', resetUserLogin.status === 200 && resetUserLogin.body.success === true, JSON.stringify(resetUserLogin.body));
+  const resetUserMe = await c.request('/api/auth/me', { cookie: resetUserLogin.cookie });
+  ok('V1.66 重置后无需改密即可访问', resetUserMe.status === 200 && resetUserMe.body.user.need_change_password === undefined, JSON.stringify(resetUserMe.body));
 
   console.log('');
   console.log('RESULT pass=' + pass + ' fail=' + fail);
