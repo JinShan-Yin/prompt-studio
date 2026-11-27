@@ -280,13 +280,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .qa-test\run-dom.ps1
 
 ## 11. 提交清单
 
-V1.64.0 已提交（`94c7806`）；V1.65.0 已推送（`04ff8d1`）；V1.65.1 已推送（`b49c138` + `2a50644`）。**V1.66.0 改动尚未提交**，确认后再 commit / push：
+V1.64.0 已提交（`94c7806`）；V1.65.0 已推送（`04ff8d1`）；V1.65.1 已推送（`b49c138` + `2a50644`）。**V1.66.0 已提交、尚未 push**（等确认）：`928085e`（feat + 冒烟 150）、`f534ffc`（docs），以及本次哈希记录提交（docs）。
+
+实际提交信息：
 
 ```
-feat(v1.66): 登录页重构（logo 主标题 + 浅蓝副标题 / 眼睛图标 / 记住我 30 天 / 忘记密码提示）
-feat(v1.66): 移除默认密码改密提醒（前后端去掉 need_change_password 门禁与置 1）
-test(v1.66): 150 项冒烟 + 146 项 DOM 回归 + 113 个事件处理函数 + 文案守卫
-docs(v1.66): README/HANDOVER/UPDATE/QA_REPORT/API_REFERENCE 同步
+feat(v1.66): 登录页重构 + 移除默认密码改密提醒
+docs(v1.66): 文档同步并新增升级说明与 QA 报告
 ```
 
 历史提交：
