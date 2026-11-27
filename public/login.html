@@ -9,7 +9,8 @@
   :root {
     --brand: #4d6bfe;
     --brand-hover: #3b5bdb;
-    --brand-soft: #5f83c0;
+    /* V1.66：副标题取 logo「迅」字核心像素 (12,71,155) */
+    --brand-ink: #0c479b;
     --border: rgba(15, 23, 42, .06);
     --text: #0f172a;
     --text-secondary: #6b7280;
@@ -28,7 +29,7 @@
     align-items: center;
     justify-content: center;
     padding: 48px 24px 40px;
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
     /* V1.66：极其微弱的浅灰径向渐变，中心近白、四周略灰 */
     background: radial-gradient(1400px 900px at 50% 30%, #ffffff 0%, #f8f9fb 55%, #eef0f4 100%);
     background-attachment: fixed;
@@ -51,13 +52,17 @@
     display: block;
     mix-blend-mode: multiply;
   }
+  /* V1.66：副标题 = logo 同色的大写品牌标签（14px/700/.10em），
+     字体显式走 Segoe UI，避免 Windows 上被微软雅黑拉丁字形接管。 */
   .login-brand-sub {
-    font-size: 13px;
-    font-weight: 400;
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 700;
     line-height: 1;
-    letter-spacing: .18em;
-    text-indent: .18em; /* 补偿 letter-spacing 末尾空隙，使字形视觉居中 */
-    color: var(--brand-soft);
+    letter-spacing: .10em;
+    text-indent: .10em; /* 补偿 letter-spacing 末尾空隙，使字形视觉居中 */
+    text-transform: uppercase;
+    color: var(--brand-ink);
     white-space: nowrap;
   }
 
@@ -207,7 +212,7 @@
     body { padding: 32px 16px 28px; justify-content: flex-start; }
     .login-brand { gap: 8px; margin-bottom: 20px; }
     .login-brand img { height: 32px; }
-    .login-brand-sub { font-size: 11px; letter-spacing: .14em; text-indent: .14em; }
+    .login-brand-sub { font-size: 12px; letter-spacing: .08em; text-indent: .08em; }
     .login-card { width: 100%; padding: 28px 20px 24px; border-radius: 14px; }
   }
 </style>
