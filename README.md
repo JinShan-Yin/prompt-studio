@@ -1,9 +1,10 @@
-# NewRock AI Workbench v1.74.0
+# NewRock AI Workbench v1.75.0
 
-企业级**提示词协作与 AI 资产管理平台**。纯 Node.js（Express 5）+ 原生前端构建，用于集中管理 AI 智能体的提示词、知识库、多模型路由与提交记录。数据通过 SQLite 本地存储；默认仅监听本机 `127.0.0.1:3100`，开启 `LAN_ACCESS` 后可让局域网内设备访问。
+企业级**提示词协作与资产管理平台**。纯 Node.js（Express 5）+ 原生前端构建，用于集中管理提示词、知识库与提交记录。数据通过 SQLite 本地存储；默认仅监听本机 `127.0.0.1:3100`，开启 `LAN_ACCESS` 后可让局域网内设备访问。
 
-> **版本说明**：当前代码为 **v1.74.0（减法批次 7）**——彻底删除「公共 Key 免费试用」与公共 Key 兜底，只保留「本人私有 Key / 超管 `.env` 兜底」两条路：普通用户无私有 Key 直接 403，并删除 `users.trial_count`、`TRIAL_EXHAUSTED` 与前端试用状态条。
-> `package.json`、启动日志与 `/api/health` 统一为 `1.74.0`；各版完整说明见 `docs/versions/`。
+> **版本说明**：当前代码为 **v1.75.0（减法批次 8）**——彻底删除「AI 润色」及其 LLM 路由链路，同时下线三个零消费接口（`/api/ai/polish`、`/api/auth/change-password`、`/api/prompt/assemble`）并清理死代码。
+> `package.json`、启动日志与 `/api/health` 统一为 `1.75.0`；各版完整说明见 `docs/versions/`。
+
 
 ---
 
@@ -35,14 +36,14 @@
 - bcrypt 密码哈希；**无自助注册**（v1.73 删除注册接口与登录页注册入口）；默认密码可直接登录，不做改密提醒。
 - 数据按 `user_id` 做行级隔离：普通用户仅见本人数据，超管可见全部。
 - ~~审计日志（黑匣子）~~：**v1.70.0 已彻底移除**（表、接口、面板、写日志调用全部删除）；历史审计仅存 `data/backups/manual/v1.70-export/audit_logs_*.csv` 与数据库备份。
-- 每个普通账号必须配置自己的模型 Key；v1.74 起不再提供公共 Key 试用与兜底。
+- 模型配置中心仅用于保存/测试 Key；v1.75 起已无 AI 生成类功能调用它，普通用户不再需要配置 Key 才能使用工作台。
 
 ### 提示词工程
 
 - 客户/行业 → 项目的两级树，支持置顶、搜索、多选批量删除、项目克隆（含知识库）。
 - **单层系统提示词编辑**（v1.60 起由原 L0/L1/L3 扁平化而来）。
 - **双层镜像编辑器**：底层 mirror div 着色、上层透明 textarea 输入，绝不使用 contenteditable；实时字符数与 Token 估算（`字符数 × 0.6`，50ms 防抖）。
-- AI 润色：卡片右上角入口，整段系统提示词交给大模型精简改写，保留业务语义与结构。
+- ~~AI 润色~~：v1.75.0 已彻底移除（前端入口、`/api/ai/polish`、`chatCompletion` 路由与限流全部删除）。
 - ~~模板库~~：前端入口已于 v1.63 移除，后端 `/api/templates*` 于 **v1.70.0 删除**，`prompt_templates` 表已于 **v1.71.0 删除**。
 - 本地草稿：按项目写入 `localStorage`，切换项目自动恢复。
 - 提交时可填写版本备注，并支持 `Ctrl/Cmd + S` 快捷提交。
@@ -58,7 +59,7 @@
 
 ### 提交记录
 
-- 提交（保存组装后的完整提示词 + 原始 layers + 语境替换结果 + 版本备注）；**版本备注可在列表内直接编辑**（v1.65，留空即清除）。
+- 提交（保存组装后的完整提示词 + 原始 layers + 版本备注）；**版本备注可在列表内直接编辑**（v1.65，留空即清除）。
 - 前端分页（20 条/页）、跨页多选、批量删除、版本备注展示。
 - 预览：只读弹窗展示提交记录正文，`Esc` 关闭。
 - 对比：纯原生行级 LCS 算法，左旧右新双栏 Diff，超大文本自动退化为整段对比防卡死。
@@ -67,11 +68,11 @@
 - 项目级 ZIP 导出：`manifest.json` + 每条提交记录一个 `.txt`。
 - 导出接口：`GET /api/gate/export`（v1.67 起不再校验评测结果，所有提交记录均可导出；仍带 `no-store` 防缓存）。
 
-### 多模型路由
+### 模型配置（保留，暂无业务消费方）
 
 - 模型配置中心（**v1.70.0 起只保留 DeepSeek**）：模型名（默认 `deepseek-chat`）、温度、API Key、激活开关；`provider` / 显示名称不再入库（v1.73 删列），`base_url` 仍可由接口覆盖（走 SSRF 校验）。
 - API Key 使用 **AES-256-GCM** 加密后落库（密钥在 `data/.vault-key`），前端只返回掩码（前 3 + 后 4）。
-- 连通性测试（20s 超时）、单用户单活模型；普通用户无私有 Key 直接 403，超管可用 `.env` 兜底。
+- 连通性测试（20s 超时）、单用户单活模型；普通用户可用自己的 Key 测试，超管无 Key 时可用 `.env` 兜底。
 - `.env` 的 `DEEPSEEK_API_KEY` 作为「无激活模型」时的兜底，v1.73 起不再提供页面改写入口，直接编辑 `.env` 后重启生效。
 - 安全限制：非本机 Base URL 必须 HTTPS、禁止内网/链路本地地址；`.env` 真实 Key 只允许发送给 `api.deepseek.com`，自定义端点必须自带 Key。
 
@@ -107,7 +108,7 @@
 
 ---
 
-## 版本演进（v1.61 → v1.74）
+## 版本演进（v1.61 → v1.75）
 
 只保留结论；每版完整说明与回归记录见 `docs/versions/`。
 
@@ -127,6 +128,7 @@
 | **v1.72.0** | **减法批次 5** | 知识库简化为纯文本（仅 .md/.txt、一文件一条、≤64KB）；删 `kb_item_versions` 与 3 个遗留列、4 条接口、3 个解析依赖；前端删解析面板/导入弹窗/冲突检测 |
 | **v1.73.0** | **减法批次 6** | 账号管理只留建号/重置；备份只留「立即备份」；删团队/角色/禁用/踢人/删号/移交、注册、JSON 备份导入导出、`.env` Key 入口、语境变量、公共参考只读；删 `teams`/`app_settings` 与 11 列、`cors` 依赖与 vendor 库 |
 | **v1.74.0** | **减法批次 7** | 删除公共 Key 免费试用与兜底：只留本人私有 Key / 超管 `.env`；删 `users.trial_count`、`TRIAL_EXHAUSTED`、前端试用状态条与 8 处死代码 |
+| **v1.75.0** | **减法批次 8** | 删 AI 润色全链路（按钮/`polishLayer`/`/api/ai/polish`/`chatCompletion`/限流）；删 `auth/change-password`、`prompt/assemble` 两个零消费接口；删 `p-limit` 依赖与 15 处死代码/陈旧注释 |
 
 ---
 
@@ -134,10 +136,10 @@
 
 | 层 | 技术 |
 |---|---|
-| 前端 | 原生 HTML / CSS / JavaScript（单文件 `public/index.html`，无框架）；marked + DOMPurify 做 Markdown 安全渲染 |
+| 前端 | 原生 HTML / CSS / JavaScript（单文件 `public/index.html`，无框架、无第三方库） |
 | 后端 | Node.js（ESM）+ Express 5 + express-session（内存会话） |
 | 数据库 | SQLite（better-sqlite3）+ WAL 模式 |
-| 依赖总数 | **6 个**：express、express-session、better-sqlite3、bcryptjs、dotenv、p-limit |
+| 依赖总数 | **5 个**：express、express-session、better-sqlite3、bcryptjs、dotenv |
 | 运行环境 | Node.js 20+（实测 24.21），npm 10+；better-sqlite3 为原生模块，首次安装需可用的编译环境或预编译二进制 |
 
 ---
@@ -187,12 +189,10 @@ curl -I http://127.0.0.1:3100/               # 未登录 302 到登录页
 
 ```
 .
-├── server.js                  # 主入口：路由、中间件、DB 初始化、LLM 路由、启动逻辑（约 2.3k 行）
+├── server.js                  # 主入口：路由、中间件、DB 初始化、模型测试、启动逻辑（约 2.1k 行）
 ├── package.json
 ├── .env.example               # 环境变量模板
-├── lib/
 ├── scripts/                   # 零依赖 QA 脚本：smoke-v1.65.mjs / qa-wording.mjs / qa-button-inventory.mjs
-│   └── legacy/                # v1.70 起归档的历史冒烟（smoke-v1.62/63/64，无代码引用）
 ├── public/
 │   ├── index.html             # 主工作台（单文件，内嵌 CSS/HTML/JS）
 │   ├── login.html             # 登录（极简卡片：logo 主标题、眼睛图标、记住我）
@@ -200,8 +200,7 @@ curl -I http://127.0.0.1:3100/               # 未登录 302 到登录页
 ├── data/                      # SQLite 数据库、备份与加密密钥（git 忽略）
 │   ├── newrock.db             # 业务库（WAL：newrock.db-wal / -shm）
 │   ├── .vault-key             # 模型 Key 加密主密钥（0600，迁移时务必保留）
-│   ├── backup-v1.60/          # v1.60 结构迁移前的文件级备份
-│   └── backup-before-import-*.json  # 每次备份导入前的安全快照
+│   └── backups/               # 手动备份 auto/ 与迁移留档 manual/
 ├── logs/                      # Windows 自启运行日志 service.log；Linux 脚本日志 newrock.log
 ├── autostart/                 # systemd / supervisord / Windows 任务计划 / 通用启动脚本
 └── node_modules/
@@ -241,9 +240,9 @@ SESSION_SECRET=
 
 ### API Key 与模型
 
-- 系统级 `.env` Key 作为兜底：v1.73 起无页面入口，直接编辑 `.env` 的 `DEEPSEEK_API_KEY` 后重启。
+- 系统级 `.env` Key 作为测试兜底：v1.73 起无页面入口，直接编辑 `.env` 的 `DEEPSEEK_API_KEY` 后重启。
 - 普通用户可在模型配置中心保存自己的模型与 Key；Key 加密落库，页面只显示掩码。
-- 普通用户没有私有 Key 时直接返回 403，必须在「模型配置中心」配置自己的 Key；v1.74 起不再有公共 Key 兜底或试用额度。
+- v1.75 起没有 AI 生成功能（润色已删除），保存 Key 不再是使用工作台的前提。
 - 自定义/第三方 Base URL 必须自带 API Key，禁止回退系统 `.env` Key。
 
 ---
@@ -318,17 +317,16 @@ bash autostart/start-newrock.sh stop
 
 ## API 概览
 
-服务启动时注册 **37 条** `/api` 路由（启动日志会逐条打印）。主要分组：
+服务启动时注册 **34 条** `/api` 路由（启动日志会逐条打印）。主要分组：
 
 | 分组 | 代表端点 |
 |---|---|
-| 鉴权 / 探活 | `POST /api/auth/login`、`/logout`、`/register`、`/change-password`；`GET /api/auth/me`、`/api/auth/config`、`/api/health` |
+| 鉴权 / 探活 | `POST /api/auth/login`、`/logout`；`GET /api/auth/me`、`/api/auth/config`、`/api/health` |
 | 账号 / 备份 | `GET /api/admin/users`、`POST /api/admin/users/create`、`POST /api/admin/users/reset-password`、`POST /api/admin/backups/run`（均仅超管） |
 | 知识库 | `POST /api/kb/import`（一文件一条，≤64KB）、`/update`、`/delete`；`GET /api/kb/list`（搜 title/content）、`/export` |
-| 提示词 / 快照 | `POST /api/prompt/assemble`、`/api/snapshots/create`、`/delete`、`/update-remark`（v1.65）；`GET /api/snapshots/list`、`/detail`、`/api/gate/export` |
-| 客户 / 项目 | `GET/POST /api/companies*`（无 delete）、`/api/projects*`、`POST /api/projects/clone`（支持 `target_company_id` / `copy_mode`）、`/api/projects/pin`、`/api/companies/pin`、`GET /api/projects/transfer/candidates`、`POST /api/projects/transfer` |
-| 模型 / 设置 / 润色 | `GET/POST /api/settings/api-key`、`GET /api/models`、`POST /api/models/save`、`/delete`、`/test`（仅 DeepSeek）、`POST /api/ai/polish` |
-| 备份 | `GET /api/backup/export`、`POST /api/backup/import`、`GET /api/admin/backups`、`POST /api/admin/backups/run`、`POST /api/admin/backups/prune` |
+| 提示词 / 快照 | `POST /api/snapshots/create`、`/delete`、`/update-remark`（v1.65）；`GET /api/snapshots/list`、`/detail`、`/api/gate/export` |
+| 客户 / 项目 | `GET/POST /api/companies*`（无 delete）、`/api/projects*`、`POST /api/projects/clone`（支持 `target_company_id` / `copy_mode`）、`/api/projects/pin`、`/api/companies/pin` |
+| 模型 | `GET /api/models`、`POST /api/models/save`、`/delete`、`/test`（仅 DeepSeek） |
 
 > `API_REFERENCE.md` 为精简版；完整路由、参数与返回结构以 `server.js` 与启动日志为准。
 
@@ -338,12 +336,12 @@ bash autostart/start-newrock.sh stop
 
 - **最小暴露面**：默认只监听 `127.0.0.1`；`LAN_ACCESS=true` 时监听 `0.0.0.0`，但 `Host` / `Origin` 白名单只放行回环与 RFC1918 / IPv6 ULA / 链路本地，任意域名仍 403（防 DNS rebinding）。
 - **会话保护**：`express-session` HttpOnly + SameSite=Lax Cookie（名 `newrock.sid`），未登录接口 401、页面 302；会话密钥来自 `SESSION_SECRET` 或持久化的 `data/.session-secret`，不再硬编码。未勾选「记住我」时 Cookie 2 小时有效；勾选后延长到 30 天（v1.66.0）。
-- **登录限流**：同一 IP + 账号 10 分钟内失败 10 次即 429；账号被禁用后无法登录，已登录会话立即失效。
-- **密码安全**：bcrypt 哈希存储，不保存明文；登录/改密/重置均走统一校验。
-- **数据隔离**：业务查询按 `user_id` + 角色过滤；公共项目只读；越权返回 403、不存在返回 404。
+- **登录限流**：同一 IP + 账号 10 分钟内失败 10 次即 429；重置密码后旧会话立即失效。
+- **密码安全**：bcrypt 哈希存储，不保存明文；登录/重置均走统一校验（v1.75 起删除了无 UI 的改密接口）。
+- **数据隔离**：业务查询按 `user_id` + 角色过滤；越权返回 403、不存在返回 404。
 - **密钥加密**：模型 API Key 使用 AES-256-GCM 加密落库，`data/.vault-key` 权限 0600；前端只展示掩码，保存时留空或含 `*` 表示保持原值。
 - **防 SSRF / Key 外泄**：非本机 Base URL 必须 HTTPS，禁止内网/链路本地地址；`.env` 真实 Key 只允许注入 `api.deepseek.com`。
-- **防 XSS**：Markdown 先 `marked.parse` 再 `DOMPurify.sanitize`，失败降级纯文本；动态 HTML 统一 `escapeHtml`。
+- **防 XSS**：动态 HTML 统一 `escapeHtml`；v1.73 起不再内置 Markdown 渲染库，正文按纯文本处理。
 - **删除不可恢复**：v1.69 起公司/项目/知识条目/提交记录为物理删除 + 级联；v1.70 起 `audit_logs` 表已 DROP，不再记录操作审计（如需追溯请依赖数据库备份）。
 - **响应头**：`X-Frame-Options: DENY`、`Content-Security-Policy: frame-ancestors 'none'`、`X-Content-Type-Options: nosniff`。
 
@@ -351,7 +349,7 @@ bash autostart/start-newrock.sh stop
 
 ## 二次开发约定
 
-1. **前端纯原生**：不引入 UI 框架；`public/vendor/` 存放本地离线副本（v1.65 起 marked / DOMPurify 只从本地加载，不再引用 CDN）。
+1. **前端纯原生**：不引入 UI 框架，也不引入任何第三方前端库（`public/vendor/` 已于 v1.73 删除）。
 2. **禁止 contenteditable**：编辑器依赖「底层 mirror div + 上层透明 textarea」；修改高度/滚动/赋值时必须同步 mirror（`refreshEditor` / `syncEditorHeight` / `syncEditorGutter` / `syncEditorScroll`），程序赋值要使用原生 `value` setter 并派发 `input` 事件。
 3. **弹窗挂 body**：全屏弹窗/Portal 菜单必须挂在 `document.body`，避免被祖先 `overflow: hidden` 裁剪。
 4. **SQL 必须带归属过滤**：所有业务查询带 `user_id` 或角色判断，新增接口同样遵守。
@@ -362,10 +360,10 @@ bash autostart/start-newrock.sh stop
 ## 已知限制
 
 1. **评测/对话/模板/语境已彻底移除（v1.67→v1.71）**：前端入口、后端接口、`eval_runs` / `prompt_templates` 表与 `snapshots.eval_*` 列全部删除；不要恢复。`/api/gate/export` 不校验评测、导出头不含评测分。
-2. **变量/语境配置与模板库已移除**：前端不再有「插入变量」、语境卡片、变量高亮、模板应用入口；后端 `/api/context/*`、`/api/templates*` 已于 **v1.70 删除**，仅 `applyContextReplace` 等内部函数保留（提交/导出使用）。
+2. **变量/语境配置与模板库已移除**：前端不再有「插入变量」、语境卡片、变量高亮、模板应用入口；后端 `/api/context/*`、`/api/templates*` 已于 **v1.70 删除**，语境替换逻辑也随 v1.73 清理完毕。
 3. **全量备份中的模型 Key 依赖本机主密钥**：`model_configs.api_key` 由 `data/.vault-key` 加密；跨机恢复时需同时复制该文件，否则导入后这些 Key 无法解密（界面会提示，需重新填写）。
-4. **会话为内存存储**：重启服务后需重新登录；禁用 / 踢下线 / 重置密码通过 `session_version` 立即失效。
-5. **删除账号分两种**：无业务数据可直接删除；有数据时超管可选择强制删除（业务数据移交给当前超管 / 连同数据彻底删除，v1.69 起为物理删除不可恢复）。
+4. **会话为内存存储**：重启服务后需重新登录；重置密码通过 `session_version` 立即失效。
+5. **账号不可禁用/删除**：v1.73 起只有「新建账号」与「重置密码」。
 6. **删除不可恢复（v1.69.0 产品决定）**：回收站已删除，公司/项目/知识条目/提交记录删除即物理删除并级联清理，没有撤销入口；重要数据请先备份或导出。
 7. **未做 HTTPS**：局域网仍为 HTTP 明文，仅用于可信内网。
 8. **真实浏览器自动化受本机限制**：受限沙箱下本机系统策略拒绝 Edge 的命名管道/IPC；在 `danger-full-access` 策略下 Edge headless 可正常启动（v1.67.1 起用于列宽像素实测）。常规回归仍用 jsdom DOM 级回归；像素级 UI 建议人工抽查。
@@ -398,7 +396,7 @@ taskkill /PID <PID> /F
 会话使用 `express-session` 内存存储，不持久化；这是预期行为。
 
 **Q：大模型报 401 / 无可用 Key？**
-超管可编辑 `.env` 的 `DEEPSEEK_API_KEY` 作为系统兜底；普通用户必须在「模型配置中心」保存自己的 Key，v1.74 起无公共 Key 试用。
+v1.75 起工作台已没有 AI 生成功能（润色已删除）；「模型配置中心」只用于保存/测试自己的 Key。超管也可编辑 `.env` 的 `DEEPSEEK_API_KEY` 作为测试兜底。
 
 **Q：备份怎么恢复？**
 v1.73 起只有手动 `.db` 备份：停服 → 用 `data/backups/auto/*.db`（或 `manual/pre-v1.73-*.db`）覆盖 `data/newrock.db`，删掉 `-wal`/`-shm` → 重启。JSON 导入/导出已下线。
@@ -406,14 +404,14 @@ v1.73 起只有手动 `.db` 备份：停服 → 用 `data/backups/auto/*.db`（�
 **Q：局域网内其他电脑打不开？**
 1) 确认 `.env` 有 `LAN_ACCESS=true` 且已重启；2) 启动日志应出现 `[server] [LAN] 局域网访问: http://...`；3) 以管理员运行 `autostart/open-lan-firewall.ps1` 放行 3100；4) 用 `http://<本机局域网IP>:3100` 访问，不要用 `127.0.0.1`。若仍失败，检查是否处于「公用网络」配置文件或路由隔离。
 
-**Q：忘记密码 / 账号被禁用怎么办？**
-超管在「系统管理 → 账号管理 → 重置密码」重置为 `123456`；v1.73 起无「禁用/启用」概念。
+**Q：忘记密码怎么办？**
+超管在「系统管理 → 账号管理 → 重置密码」重置为 `123456`；v1.73 起无「禁用/启用」概念，v1.75 起也没有自助改密接口。
 
 **Q：置顶为什么换浏览器还在？**
 v1.62 起置顶存储于数据库 `project_pins`，按用户独立保存，不再依赖 localStorage。
 
 **Q：以前提示词里的 `{{变量}}` 现在怎么办？**
-2026-11-25 起已移除「插入变量」与「语境配置」界面及前端高亮/提示，直接写具体内容即可。旧提示词中的 `{{industry}}` 等占位符若仍存在，服务端会按项目遗留 `context_json` 替换（为空时替换为「通用」）；如需完全保留字面量，请手动改为普通文本。
+2026-11-25 起已移除「插入变量」与「语境配置」界面及前端高亮/提示，服务端也不再做占位符替换；直接写具体内容即可。
 
 **Q：开机后服务没有自动启动？**
 - systemd：`systemctl status newrock` 与 `journalctl -u newrock -n 50`（常见为 node 路径或目录权限问题）；
@@ -426,5 +424,4 @@ v1.62 起置顶存储于数据库 `project_pins`，按用户独立保存，不�
 
 - [开机自启详细说明](autostart/README-自启说明.md)
 - [API 参考（精简）](API_REFERENCE.md)
-- [历史版本说明与 QA 记录](docs/versions/)（v1.60 需求 → v1.70 升级说明）
-- [v1.61_update9 端口与自启说明](docs/versions/UPDATE_v1.61_update9.md)
+- [历史版本说明与 QA 记录](docs/versions/)（保留最近 3 版：v1.72 → v1.74）
