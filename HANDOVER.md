@@ -196,6 +196,6 @@ node .qa-test/check-html.mjs                 # 内联脚本 0 error
 | v1.69.0 | `2cda99c` feat + `69caf69` docs + `2f5589f` docs 哈希 | 未 push |
 | v1.70.0 | `6a81911` feat + `f6bfdd5` docs + `7cd1800` docs 哈希 | 未 push |
 | v1.71.0 | `74af786` feat + `65f40e6` docs | 未 push |
-| v1.72.0 | `git log --oneline -3` 可查（feat + docs + docs 哈希） | 未 push |
+| v1.72.0 | `7e8ddb8` feat + `c582514` docs + 本次 docs 哈希提交 | 未 push |
 
 仓库：`https://github.com/JinShan-Yin/prompt-studio`；`main` 领先 origin 二十余次提交，等统一 push。
