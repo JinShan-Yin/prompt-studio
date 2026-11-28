@@ -1,6 +1,6 @@
 # NewRock AI Workbench · 移交记录（给新窗口）
 
-> 生成时间：2026-11-25 22:20（Asia/Shanghai）
+> 生成时间：2026-11-28 10:45（Asia/Shanghai，v1.67.0 更新）
 > 工作区：`D:\prompt-studio`
 > 交接对象：下一个接管本项目的 Agent 窗口
 > 原则：**先读本文件 + `Readme.md` + DSH 工作区记忆；再动代码。**
@@ -9,7 +9,7 @@
 
 ## 0. 一句话现状
 
-项目是 **NewRock AI Workbench v1.66.0**，单机 Node.js + Express 5 + SQLite，生产服务跑在 `http://127.0.0.1:3100`（LAN 模式）。V1.66.0 已完成并通过冒烟 **150/150** + 页面全按钮回归 **146/146**（事件处理函数 113 个）；路由 84 条。备份策略不变（每日 10:00 / 保留 7 份 / 启动前快照关闭）。
+项目是 **NewRock AI Workbench v1.67.0**，单机 Node.js + Express 5 + SQLite，生产服务跑在 `http://127.0.0.1:3100`（LAN 模式）。V1.67.0 已完成并通过冒烟 **150/150** + 页面全按钮回归 **145/145**（事件处理函数 108 个）；路由 84 条。备份策略不变（每日 10:00 / 保留 7 份 / 启动前快照关闭）。
 
 > **进程管理（2026-11-27 实测，务必看 §1-1）**：本机 DSH 沙箱会杀掉命令结束时仍存活的子进程——agent 用 `wscript` / `Start-Process` / `ShellExecute` 拉起的 node 都会在工具调用返回后被终止（曾在同一命令内 health 正常、下一次调用即掉线）。因此 **持久生产进程只能由用户在本机双击 `autostart/start-newrock-silent.vbs` 启动**；agent 可用后台作业临时托管（会话结束即停）。
 
@@ -22,7 +22,7 @@
 3. **QA 必须隔离**：端口 3101 + `NEWROCK_DATA_DIR=.qa-test/data`；测试结束停进程并清理。生产库当前为 4 用户、2 模型配置、2 公司、3 项目、43 知识条目、3 提交（未被本轮测试触碰）。
 4. **Git**：本轮改动以 `git status -sb` 为准；提交前确认。**不要提交** `.env`、`data/`、`logs/`、`.session-headers.jsonl`、`.qa-test/`。
 5. **浏览器自动化受本机限制**：Edge 在本机因命名管道/mojo 被系统拒绝而无法启动（即使完全访问权限），真实浏览器 E2E 跑不了；本轮改用 jsdom DOM 级回归（见 §6）。
-6. **门禁策略按产品决定保持现状**：`/api/snapshots/create` 仍写死 `eval_pass=1 / eval_score=5.0`，`/api/gate/export` 仍放行；评测结果只落库做历史，不拦截提交/导出。
+6. **评测已移除、门禁兼容**：`/api/snapshots/create` 仍写死 `eval_pass=1 / eval_score=5.0` 兼容历史数据；`/api/gate/export` 自 v1.67.0 起**移除评测校验**，一律放行且导出头不含评测分；评测板块前端已删除，后端接口仅兼容（见 §3.9）。
 
 > 数据状态（2026-11-26 03:00）：生产已有真实业务数据（见上一行）；V1.64 改动前备份：`data/backups/manual/pre-v1.64-20261126_0245.db`（含 -wal/-shm）。
 
@@ -32,15 +32,15 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | `1.66.0`（package.json / 启动日志 / `/api/health`） |
+| 版本 | `1.67.0`（package.json / 启动日志 / `/api/health`） |
 | 入口 | `server.js`（约 5.3k 行） |
-| 前端 | `public/index.html`（约 7.2k 行，单文件原生 HTML/CSS/JS） |
+| 前端 | `public/index.html`（约 6.4k 行，单文件原生 HTML/CSS/JS） |
 | 数据库 | `data/newrock.db`（SQLite + WAL） |
 | 主密钥 / 会话密钥 | `data/.vault-key` / `data/.session-secret` |
 | 路由数 | **84 条** `/api` |
 | 生产 URL | http://127.0.0.1:3100 |
 | 冒烟 | `node scripts/smoke-v1.65.mjs`（**150 项**，临时目录，零依赖） |
-| 页面回归 | `.qa-test\run-dom.ps1`（jsdom，**146 项**；依赖已装在 `.qa-test`，仓库依赖未变） |
+| 页面回归 | `.qa-test\run-dom.ps1`（jsdom，**145 项**；依赖已装在 `.qa-test`，仓库依赖未变） |
 | 文案守卫 | `node scripts/qa-wording.mjs`（白名单外不得出现「快照」） |
 
 启动：
@@ -49,7 +49,7 @@
 cd D:\prompt-studio
 npm start        # = node server.js
 curl.exe -s http://127.0.0.1:3100/api/health
-# 期望 version=1.66.0 / db_ok / mode=lan
+# 期望 version=1.67.0 / db_ok / mode=lan
 ```
 
 > 不要改这两个「3000」：`EVAL_KB_MAX=3000`、关闭超时 `3000`。
@@ -132,10 +132,20 @@ curl.exe -s http://127.0.0.1:3100/api/health
 
 ---
 
+### 3.9 V1.67.0 移除评测板块（三 Tab）
+
+- **产品面**：删除「⚖️ 智能体评测」Tab 与整张卡片（多轮对话模拟器、AI 生成测试用例、一键回归、评测历史、评测导出、「填入对话」）；导航收敛为「提示词编辑 / 知识库 / 提交记录」三 Tab，`switchTab` / 功能门禁 / 系统管理「功能权限」同步收敛。
+- **提交记录**：列表移除「评测状态」列；勾选与批量下载不再受 `eval_pass` 限制（所有记录可下载）。
+- **后端**：`/api/eval/*`、`/api/chat/reply`、`eval_runs` 表保留兼容但无 UI 调用方；`/api/gate/export` 删除评测门禁与导出头评测分；提交仍写死 `1 / 5.0`；功能组 4 → 3（矩阵/个人覆盖中的 `eval` 键静默忽略）。
+- **测试**：冒烟仍 **150/150**（兼容接口仍覆盖）；DOM 146 → **145**（删 5 条评测断言、新增 4 条「已移除」断言）；事件处理函数 113 → **108**；`public/index.html` 7246 → 6398 行。
+- **版本**：`1.66.0 → 1.67.0`；**无表结构变更、无新依赖、路由仍 84 条**。
+
+---
+
 ## 4. 代码地图
 
 ```
-server.js                    后端：路由、DB/迁移、权限、加密、备份、LLM、评测、回收站、用量
+server.js                    后端：路由、DB/迁移、权限、加密、备份、LLM、评测（兼容）、回收站、用量
 public/index.html            前端全部 UI/JS
 public/login.html            登录/注册（v1.66 极简卡片：logo 主标题、眼睛、记住我、忘记密码）
 lib/markdownChunker.js       Markdown 切片
@@ -143,7 +153,7 @@ public/vendor/               marked 9.1.6 / DOMPurify 3.0.6 本地库（v1.65 �
 scripts/smoke-v1.65.mjs      后端 150 项冒烟
 scripts/smoke-v1.64.mjs      历史冒烟（保留参考）
 scripts/smoke-v1.63.mjs      历史冒烟（保留参考）
-scripts/qa-button-inventory.mjs  页面事件清单（113 个）
+scripts/qa-button-inventory.mjs  页面事件清单（108 个）
 scripts/qa-wording.mjs       文案守卫（用户可见文案不得出现「快照」）
 scripts/smoke-v1.62.mjs      历史冒烟（保留参考）
 .qa-test/                    QA 产物（已忽略）：dom-e2e.mjs / run-dom.ps1 / e2e.mjs / run-e2e.ps1
@@ -153,6 +163,8 @@ logs/                        运行日志
 Readme.md                    权威文档
 UPDATE_v1.66.md              V1.66 升级说明（登录页重构 + 移除默认密码提醒）
 QA_REPORT_v1.66.md           V1.66 回归记录（150 冒烟 / 146 DOM / 像素量测）
+UPDATE_v1.67.md              V1.67 升级说明（移除评测板块，收敛三 Tab）
+QA_REPORT_v1.67.md           V1.67 回归记录（150 冒烟 / 145 DOM / 108 事件）
 UPDATE_v1.65.md              V1.65 升级说明（登录页/项目树为 V1.65.1，见 UPDATE_v1.65.1.md）
 QA_REPORT_v1.65.md           V1.65 回归记录
 UPDATE_v1.65.1.md            V1.65.1 升级说明（登录页改版 + 首页树默认收起）
@@ -204,24 +216,24 @@ node scripts/smoke-v1.65.mjs
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .qa-test\run-dom.ps1
-# 期望 RESULT pass=146 fail=0
+# 期望 RESULT pass=145 fail=0
 ```
 
 - 环境：3101 + `.qa-test/data` 全新库；`.qa-test` 内 mock LLM 3301；jsdom 执行真实页面脚本。
-- 覆盖：登录（默认密码直进 / 眼睛切换 / 记住我回填 / 忘记密码提示 / 品牌纵排 / 注册入口）、四个 Tab、侧边栏全部菜单、系统管理六面板、备份策略与清理、模型配置、回收站（含批量清理/保留期）、用量（含导出/阈值告警/明细导出）、审计（分页+筛选）、提交记录备注编辑、只读编辑器级联校验、本地 vendor 加载、退出；末尾校验清单内 113 个事件处理函数全部已定义。
+- 覆盖：登录（默认密码直进 / 眼睛切换 / 记住我回填 / 忘记密码提示 / 品牌纵排 / 注册入口）、三个 Tab（评测已移除）、侧边栏全部菜单、系统管理六面板、备份策略与清理、模型配置、回收站（含批量清理/保留期）、用量（含导出/阈值告警/明细导出）、审计（分页+筛选）、提交记录备注编辑、只读编辑器级联校验、本地 vendor 加载、退出；末尾校验清单内 108 个事件处理函数全部已定义。
 - 文案守卫：`node scripts/qa-wording.mjs` 期望「白名单外 0 条」。
 - **真实浏览器 E2E 不可用**：本机系统策略拒绝 Edge 的命名管道/IPC（mojo 0x5），沙箱内 Playwright/Edge 启动即崩溃；**加宽沙箱权限可跑 `msedge --headless=new --screenshot`**（2026-11-27 实测：v1.66 登录页像素验收即用此方式，见 `QA_REPORT_v1.66.md`），但窗口有最小宽度约 500px，390px 视口截图会被裁剪。
 
 ### 6.3 隔离 QA（人工）
 
 - 端口 3101 + 独立 `NEWROCK_DATA_DIR`；不直接复制正在写入的 `-wal`。
-- 手工验收建议：用真实 Key 跑一次 15 题回归 → 提交 → 导出，确认评测历史与用量看板有数据。
+- 手工验收建议：用真实 Key 跑一次 AI 润色 → 提交 → 下载/导出，确认提交记录与用量看板有数据；评测接口仅兼容，无需验证 UI。
 
 ---
 
 ## 7. 已知限制 / 注意事项
 
-1. **发布门禁仍不拦截**：提交写死 1/5.0、导出放行；评测仅历史可追溯（按 V1.63 产品决定）。真实门禁未排期。
+1. **评测板块已移除（v1.67.0）**：提交仍写死 1/5.0，导出放行且不再校验评测；前端评测入口已删除，不要恢复，后端评测接口仅兼容。真实发布门禁未排期。
 2. **模板库前端入口已移除**：后端 `/api/templates*` 与 `prompt_templates` 表保留；不要擅自恢复 UI。
 3. **变量/语境配置 UI 已移除**：后端 `/api/context/*` 与 `applyContextReplace` 仅兼容；不要恢复。
 4. **未做 HTTPS**。
@@ -242,10 +254,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .qa-test\run-dom.ps1
 19. **文案口径守卫**：用户可见文案不得再出现「快照」，改「提交记录」；备份域「启动前快照」保留。改完文案先跑 `node scripts/qa-wording.mjs`。
 20. **默认密码不再提醒（v1.66.0 产品决定）**：所有账号用默认密码可直接登录，不强制也不提示改密；`need_change_password` 列保留但写入 0、接口不再返回（历史值 1 无消费者）。安全前提仍是「仅可信内网、未做 HTTPS」。
 21. **「记住我」30 天受 MemoryStore 限制**：会话存进程内存，服务重启后失效；且只对勾选后新发起的登录生效，不保存密码（仅 `localStorage` 存账号）。
+22. **评测板块已移除（v1.67.0 产品决定）**：不要恢复评测 Tab / 对话模拟器 / 一键回归 / 评测导出 UI；后端 `/api/eval/*`、`/api/chat/reply`、`eval_runs` 仅兼容保留。`public/index.html` 中已无评测相关 DOM/CSS/JS。
 
 ---
 
-## 8. V1.67 候选（未开始）
+## 8. V1.68 候选（未开始；v1.67 已发版：移除评测板块）
 
 - 知识库大文档自动分块（前端按标题/段落分片 → 顺序调用 `parse-markdown` → 去重 → 预览 → 批量入库；LLM 模式加上限与串行化；是否引入 `kb_parse_jobs` 另议）。
 - 审计日志导出（CSV）与按 `action` 下拉筛选。
@@ -256,7 +269,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .qa-test\run-dom.ps1
 
 ## 9. 新窗口接管步骤
 
-1. 读：本文件 → `Readme.md` → `UPDATE_v1.65.md` → `QA_REPORT_v1.65.md` → DSH 工作区记忆。
+1. 读：本文件 → `Readme.md` → `UPDATE_v1.67.md` → `QA_REPORT_v1.67.md` → DSH 工作区记忆。
 2. 查状态：
    ```powershell
    git status -sb
@@ -280,18 +293,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .qa-test\run-dom.ps1
 
 ## 11. 提交清单
 
-V1.64.0 已提交（`94c7806`）；V1.65.0 已推送（`04ff8d1`）；V1.65.1 已推送（`b49c138` + `2a50644`）。**V1.66.0 已提交、尚未 push**（等确认）：`928085e`（feat + 冒烟 150）、`f534ffc`（docs），以及本次哈希记录提交（docs）。
+V1.64.0 已提交（`94c7806`）；V1.65.0 已推送（`04ff8d1`）；V1.65.1 已推送（`b49c138` + `2a50644`）；V1.66.0 已提交、尚未 push（`928085e` + `f534ffc` + 哈希记录 docs）。
+
+**V1.67.0 已提交、尚未 push**（等确认）：`73ef50f`（feat：移除评测板块，三 Tab）+ 本次 docs 提交（Readme/HANDOVER/API_REFERENCE/UPDATE_v1.67/QA_REPORT_v1.67）。
 
 实际提交信息：
 
 ```
-feat(v1.66): 登录页重构 + 移除默认密码改密提醒
-docs(v1.66): 文档同步并新增升级说明与 QA 报告
+feat(v1.67): 移除评测板块，导航收敛为三大 Tab
+docs(v1.67): 文档同步并新增升级说明与 QA 报告
 ```
 
 历史提交：
 
 ```
+feat(v1.66): 登录页重构 + 移除默认密码改密提醒
+docs(v1.66): 文档同步并新增升级说明与 QA 报告
 feat(v1.64): 回收站批量清理/保留期配置/立即清理，用量 CSV 导出与阈值告警
 test(v1.64): 115 项冒烟 + 105 项 DOM 回归 + 109 个事件处理函数
 docs(v1.64): README/UPDATE/QA/HANDOVER/API_REFERENCE

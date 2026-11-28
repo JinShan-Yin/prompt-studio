@@ -1,4 +1,4 @@
-# 核心 API 参考（v1.66.0）
+# 核心 API 参考（v1.67.0）
 
 > 完整路由以 `server.js` 启动日志为准（共 **84 条**）。所有 `/api` 请求默认要求登录会话（白名单除外），并校验 `Host` / `Origin`。`/vendor/*`（marked / DOMPurify 本地库）为公开静态资源，不要求登录。
 
@@ -17,7 +17,7 @@
 - `GET /api/teams`、`POST /api/teams/create`（超管）
 - `GET /api/admin/users` → 含 `status/last_login_at/features/overrides/team_name`
 - `POST /api/admin/users/create` `{username,password,role,team_id}`
-- `POST /api/admin/users/features` `{user_id,overrides:{edit,kb,eval,snapshot}}`（超管目标 403）
+- `POST /api/admin/users/features` `{user_id,overrides:{edit,kb,snapshot}}`（超管目标 403；v1.67 起评测功能组移除，旧 `eval` 键静默忽略）
 - `POST /api/admin/users/status` `{user_id,status:'active'|'disabled'}`
 - `POST /api/admin/users/kick` `{user_id}`
 - `POST /api/admin/users/delete` `{user_id}`（有业务数据返回 409 `USER_HAS_DATA`）
@@ -53,9 +53,11 @@
 - `POST /api/snapshots/create|delete`、`GET /api/snapshots/list|detail`
 - `POST /api/snapshots/update-remark` `{id,remark}`（v1.65；空串=清空，≤200 字，需项目可写）
   → `{success,id,remark}`；越权/只读授权 403；审计动作 `snapshot_remark_update`
-- `GET /api/gate/export?snapshot_id=&format=txt|md`
+- `GET /api/gate/export?snapshot_id=&format=txt|md`（v1.67 起不再校验 `eval_pass`，一律放行；导出头不含评测分）
 
-## 评测 / 对话 / 模型 / 模板 / 备份
+## 评测 / 对话（v1.67 兼容保留，无 UI）/ 模型 / 模板 / 备份
+
+> v1.67.0 移除评测板块：以下评测/对话接口仅向后兼容，前端已无调用方，不参与提交/导出判断。
 
 - `POST /api/eval/run`、`/generate_questions`、`POST|GET /api/eval/runs`、`GET /api/eval/export`
 - `POST /api/chat/reply`

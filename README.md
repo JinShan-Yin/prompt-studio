@@ -1,15 +1,16 @@
-# NewRock AI Workbench v1.66.0
+# NewRock AI Workbench v1.67.0
 
-企业级、多租户的**提示词协作与 AI 资产管理平台**。纯 Node.js（Express 5）+ 原生前端构建，用于集中管理 AI 智能体的提示词、知识库、多模型路由、提交记录与自动化评测。数据通过 SQLite 本地存储；默认仅监听本机 `127.0.0.1:3100`，开启 `LAN_ACCESS` 后可让局域网内设备访问。
+企业级、多租户的**提示词协作与 AI 资产管理平台**。纯 Node.js（Express 5）+ 原生前端构建，用于集中管理 AI 智能体的提示词、知识库、多模型路由与提交记录。数据通过 SQLite 本地存储；默认仅监听本机 `127.0.0.1:3100`，开启 `LAN_ACCESS` 后可让局域网内设备访问。
 
-> **版本说明**：当前代码为 **v1.60 底座 + v1.61 知识库结构化升级 + v1.62（局域网 / 权限框架 / 置顶 / 跨公司克隆 / 个人 Key / 账号治理 / 备份与运维）+ v1.63（评测历史 / 客户级授权 / 回收站 / 知识库分页 / 用量看板 / 所有权移交 / 用户治理 + 顶部精简）+ v1.63.1（备份降噪：每日 10:00 / 保留 7 份 / 关闭启动前快照）+ v1.64（回收站批量治理与保留期配置 / 用量 CSV 导出与阈值告警）+ v1.65（审计日志分页筛选 / 用量逐条明细导出 / 提交记录备注可编辑 / 只读编辑器可见性 / 首登加载提速 / 文案统一为「提交记录」）+ v1.65.1（登录页极简改版：品牌移出卡片、删除登录/注册胶囊标签组；首页项目树默认收起且展开态不被数据刷新重置）+ v1.66.0（登录页重构：logo 主标题 + 浅蓝副标题、密码眼睛图标、记住我 30 天、忘记密码提示；默认密码登录不再提醒改密）**。
-> `package.json`、启动日志与 `/api/health` 统一为 `1.66.0`。
+> **版本说明**：当前代码为 **v1.60 底座 + v1.61 知识库结构化升级 + v1.62（局域网 / 权限框架 / 置顶 / 跨公司克隆 / 个人 Key / 账号治理 / 备份与运维）+ v1.63（评测历史 / 客户级授权 / 回收站 / 知识库分页 / 用量看板 / 所有权移交 / 用户治理 + 顶部精简）+ v1.63.1（备份降噪：每日 10:00 / 保留 7 份 / 关闭启动前快照）+ v1.64（回收站批量治理与保留期配置 / 用量 CSV 导出与阈值告警）+ v1.65（审计日志分页筛选 / 用量逐条明细导出 / 提交记录备注可编辑 / 只读编辑器可见性 / 首登加载提速 / 文案统一为「提交记录」）+ v1.65.1（登录页极简改版：品牌移出卡片、删除登录/注册胶囊标签组；首页项目树默认收起且展开态不被数据刷新重置）+ v1.66.0（登录页重构：logo 主标题 + 浅蓝副标题、密码眼睛图标、记住我 30 天、忘记密码提示；默认密码登录不再提醒改密）+ v1.67.0（产品做减法：移除「智能体评测」板块与多轮对话模拟器，导航收敛为提示词编辑 / 知识库 / 提交记录三大 Tab；后端评测接口仅保留兼容）**。
+> `package.json`、启动日志与 `/api/health` 统一为 `1.67.0`。
 
 ---
 
 ## 目录
 
 - [功能特性](#功能特性)
+- [v1.67.0 更新要点](#v1670-更新要点)
 - [v1.66.0 更新要点](#v1660-更新要点)
 - [v1.65.1 更新要点](#v1651-更新要点)
 - [v1.65 更新要点](#v165-更新要点)
@@ -75,7 +76,7 @@
 - 回滚：把提交记录内容写回当前编辑器（兼容旧三层快照的 L0/L1/L3 合并），并提示需重新提交。
 - 下载：单条 / 批量下载 `.txt` / `.md`，带 BOM；批量逐条延时触发，避免浏览器拦截。
 - 项目级 ZIP 导出：`manifest.json` + 每条提交记录一个 `.txt`。
-- 发布门禁导出接口：`GET /api/gate/export`（校验 `eval_pass`，带 `no-store` 防缓存）。
+- 导出接口：`GET /api/gate/export`（v1.67 起不再校验评测结果，所有提交记录均可导出；仍带 `no-store` 防缓存）。
 
 ### 多模型路由
 
@@ -85,13 +86,10 @@
 - `.env` 的 `DEEPSEEK_API_KEY` 支持页面原子写入、立即生效；仅超管可查看/修改。
 - 安全限制：非本机 Base URL 必须 HTTPS、禁止内网/链路本地地址；`.env` 真实 Key 只允许发送给 `api.deepseek.com`，自定义端点必须自带 Key。
 
-### 评测与对话
+### 兼容保留（无 UI）
 
-- 多轮对话模拟器：用当前系统提示词组装 System Prompt，追加 `<speak>` 语音输出约束，保留最近 12 条历史。
-- AI 生成测试用例：基于知识库（截断 3000 字）生成 15–30 道「刁钻」用例，服务端正则清洗 JSON。
-- 一键回归测试：串行执行「对话 → L1 规则断言 → L2 大模型语义评分」，每轮间隔 500ms，可中止；生成通过/未通过报告与 Bad Case。
-- 评测用例导出：`.txt` / `.md`，带 BOM。
-- 对话与评测均带项目切换竞态守卫，避免旧响应污染新项目。
+- 「智能体评测」板块与多轮对话模拟器已于 **v1.67.0 移除**（产品做减法）：前端不再有评测 Tab、对话模拟器、AI 出题、一键回归、评测历史与评测导出入口。
+- 后端 `/api/eval/*`、`/api/chat/reply` 与 `eval_runs` 表仅保留向后兼容，无 UI 调用方；提交不再关联新评测，导出不再校验评测结果。
 
 ### 备份与迁移
 
@@ -111,6 +109,19 @@
 - 静态资源托管、SPA 回退、`/favicon.ico` 映射品牌 logo。
 - 三套开机自启：systemd、supervisord、Windows 任务计划 + VBS 静默启动（详见 `autostart/`）。
 - 管理员一键重启：双击 `autostart/restart-newrock-elevated.bat`（UAC 点“是”），或运行 `autostart/restart-newrock.ps1`（停旧进程 → 后台启动 → 等待 `/api/health` 并打印版本，日志见 `logs/restart-elevated.log`）。
+
+---
+
+## v1.67.0 更新要点
+
+| 类别 | 内容 |
+|---|---|
+| 移除评测板块 | 删除第 3 个 Tab「⚖️ 智能体评测」及整张卡片：多轮对话模拟器、AI 生成测试用例、一键回归、评测历史、评测用例导出与「填入对话」全部入口移除；`switchTab`、功能门禁与系统管理「功能权限」同步收敛 |
+| 三 Tab 导航 | 产品面收敛为「提示词编辑 / 知识库 / 提交记录」；提交记录列表移除「评测状态」列，不再按 `eval_pass` 禁用勾选与下载（所有提交记录均可批量下载） |
+| 后端兼容 | 评测路由与 `eval_runs` 表保留（无 UI 调用方）；`/api/gate/export` 移除评测门禁与导出头中的评测分；提交仍写死 `eval_pass=1 / eval_score=5.0` 以兼容历史数据 |
+| 功能权限 | 功能组由 4 个降为 3 个（提示词编辑 / 知识库 / 提交记录）；`feature_matrix` 与个人覆盖中的旧 `eval` 键静默忽略 |
+| 测试与规模 | 冒烟 **150/150** 不变（后端兼容层仍覆盖）；DOM 回归 146 → **145**（评测段移除、新增 4 条「已移除」断言）；事件处理函数 113 → **108**；`index.html` 约 7.2k → 6.4k 行 |
+| 兼容性 | **无表结构变更、无新依赖、路由仍 84 条**；导出文件不再含评测分字段 |
 
 ---
 
@@ -181,7 +192,7 @@
 
 | 类别 | 内容 |
 |---|---|
-| 评测历史（不拦截） | `POST/GET /api/eval/runs` 落库评测结果（用例/通过/L1 失败/平均分/提示词哈希），评测页显示最近 5 次；提交关联同版评测 `eval_run_id`，但 `eval_pass=1 / eval_score=5.0` 与导出门禁行为保持不变 |
+| 评测历史（不拦截） | `POST/GET /api/eval/runs` 落库评测结果（用例/通过/L1 失败/平均分/提示词哈希），评测页显示最近 5 次；提交关联同版评测 `eval_run_id`，但 `eval_pass=1 / eval_score=5.0` 与导出门禁行为保持不变（**v1.67.0 起评测页已移除，此能力仅保留后端兼容**） |
 | 只读授权升级 | 新表 `read_grants`：客户级（覆盖该客户后续新项目）或项目级 × 用户 / 团队 / 所有团队；旧 `project_grants` 自动迁入；公司/项目菜单均有「共享只读…」入口 |
 | 回收站 | 项目 / 公司 / 知识条目 / 提交记录软删除，按批次恢复；保留 30 天自动清理；修复删除项目/公司遗留孤儿知识库与提交记录的问题 |
 | 知识库分页 | `/api/kb/list` 支持 `page/page_size/q`；前端 50 条/页 + 服务端搜索；单文件上限 `KB_MAX_FILE_MB`（默认 20MB），超限返回 413 JSON |
@@ -202,7 +213,7 @@
 | 类别 | 内容 |
 |---|---|
 | 局域网访问（P0） | 新增 `LAN_ACCESS` 开关：默认仅本机，开启后监听 `0.0.0.0`；`Host/Origin` 白名单放行 RFC1918 私有网段与 IPv6 ULA/链路本地，仍拒绝任意域名（防 DNS rebinding）。启动日志打印局域网访问 URL |
-| 功能级权限 | `app_settings.feature_matrix` 角色默认矩阵 + `users.feature_overrides` 个人三态覆盖；4 个功能组（提示词编辑 / 知识库 / 评测 / 提交记录）可独立关闭，关闭后前端隐藏入口且后端 403；超管永久全开 |
+| 功能级权限 | `app_settings.feature_matrix` 角色默认矩阵 + `users.feature_overrides` 个人三态覆盖；4 个功能组（提示词编辑 / 知识库 / 评测 / 提交记录）可独立关闭，关闭后前端隐藏入口且后端 403；超管永久全开（**v1.67.0 起评测功能组移除，仅剩 3 组**） |
 | 项目只读授权 | 新增 `project_grants`：管理员可把任意项目只读共享给指定用户，覆盖项目 + 知识库 + 提交记录；所有写接口 403；编辑者/超管不受影响 |
 | 项目置顶 | 置顶改为服务端持久化（`project_pins`，每人一套），只置顶项目并显示所属公司；置顶项从下方树移除，不再重复 |
 | 跨公司克隆 | 克隆弹窗可选目标公司与提交记录复制模式；修复 `structure_mode` 丢失；默认复制最新提交记录，克隆品可直接回滚到原提示词 |
@@ -358,7 +369,7 @@ SESSION_SECRET=
 - **备份目录**：启动前快照 `data/backups/startup/`（默认关闭；开启时保留 3 份）；每日/手动在线备份 `data/backups/auto/`（保留 7 份）；导入前安全备份 `data/backup-before-import-*.json`。
 - **旧库改名**：首次启动若只存在 `data/prompt-studio.db`，会自动改名为 `newrock.db`（含 WAL/SHM），失败则回退旧路径并打印错误。
 - **启动迁移**（全部幂等，失败仅记录日志、不影响启动）：
-  - `snapshots` 补 `eval_pass` / `eval_score` / `remark`；
+  - `snapshots` 补 `eval_pass` / `eval_score` / `remark`（v1.67 起不再有 UI 消费评测字段，仅保留历史数据兼容）；
   - `projects` 补 `context_json` / `is_public` / `public_scope` / `user_id`；
   - `model_configs` 补齐动态路由所需列；
   - 新建 `teams` / `users` / `audit_logs`，业务表补 `user_id`，旧数据归属超管；
@@ -433,7 +444,7 @@ bash autostart/start-newrock.sh stop
 | 知识库 | `POST /api/kb/parse`、`/parse-markdown`、`/extract-text`、`/save`、`/update`、`/delete`；`GET /api/kb/list`、`/export` |
 | 提示词 / 快照 | `POST /api/prompt/assemble`、`/api/snapshots/create`、`/delete`、`/update-remark`（v1.65）；`GET /api/snapshots/list`、`/detail`、`/api/gate/export` |
 | 客户 / 项目 | `GET/POST /api/companies*`、`/api/projects*`、`POST /api/projects/clone`（支持 `target_company_id` / `copy_mode`）、`/api/projects/pin`、`GET /api/projects/grants`（客户级/项目级）、`POST /api/projects/grants/save`、`GET /api/projects/transfer/candidates`、`POST /api/projects/transfer`、`GET /api/projects/export_zip` |
-| 评测 / 对话 | `POST /api/eval/run`、`/generate_questions`、`POST/GET /api/eval/runs`（评测历史）、`GET /api/eval/export`、`POST /api/chat/reply` |
+| 评测 / 对话（v1.67 兼容保留，无 UI） | `POST /api/eval/run`、`/generate_questions`、`POST/GET /api/eval/runs`（评测历史）、`GET /api/eval/export`、`POST /api/chat/reply` |
 | 回收站 | `GET /api/recycle/list`（含 type_counts/batch/next_purge_at）、`POST /api/recycle/restore`、`POST /api/recycle/purge`、`POST /api/recycle/purge-batch`、`GET/POST /api/admin/recycle/settings`、`POST /api/admin/recycle/prune` |
 | 模型 / 设置 | `GET/POST /api/settings/api-key`、`GET /api/models`、`POST /api/models/save`、`/delete`、`/test` |
 | 模板 / 润色 | `GET /api/templates`、`POST /api/templates/save`、`/delete`、`/extract`、`POST /api/ai/polish` |
@@ -470,7 +481,7 @@ bash autostart/start-newrock.sh stop
 
 ## 已知限制
 
-1. **发布门禁按产品决定保持不拦截**：`/api/snapshots/create` 仍写入 `eval_pass=1`、`eval_score=5.0`，`/api/gate/export` 继续放行；V1.63 的评测结果已落库并关联提交（`eval_run_id`），仅用于历史追溯，不参与提交/导出判断。
+1. **评测板块已移除（v1.67.0 产品决定）**：前端「智能体评测 / 多轮对话 / 一键回归 / 评测导出」入口全部删除，不要恢复；后端 `/api/eval/*`、`/api/chat/reply`、`eval_runs` 与 `snapshots.eval_pass/eval_score` 仅保留兼容。提交仍写死 `eval_pass=1 / eval_score=5.0`，`/api/gate/export` 不再校验评测、导出头不再输出评测分。
 2. **变量/语境配置与模板库 UI 已移除**（2026-11-25）：前端不再有「插入变量」、语境卡片、变量高亮、模板应用入口；后端 `/api/context/*`、`/api/templates*` 与 `applyContextReplace` 仅保留兼容。
 3. **全量备份中的模型 Key 依赖本机主密钥**：`model_configs.api_key` 由 `data/.vault-key` 加密；跨机恢复时需同时复制该文件，否则导入后这些 Key 无法解密（界面会提示，需重新填写）。
 4. **会话为内存存储**：重启服务后需重新登录；禁用 / 踢下线 / 重置密码通过 `session_version` 立即失效。
