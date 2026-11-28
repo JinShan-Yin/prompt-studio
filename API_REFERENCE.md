@@ -1,6 +1,6 @@
-# 核心 API 参考（v1.71.0）
+# 核心 API 参考（v1.72.0）
 
-> 完整路由以 `server.js` 启动日志为准（共 **54 条**）。V1.68.0 删 8 条、V1.69.0 删 6 条、V1.70.0 删 16 条接口（见文末「已删除接口」）；V1.71.0 只删数据表与列，**接口数量不变**。所有 `/api` 请求默认要求登录会话（白名单除外），并校验 `Host` / `Origin`。`/vendor/*`（marked / DOMPurify 本地库）为公开静态资源，不要求登录。
+> 完整路由以 `server.js` 启动日志为准（共 **51 条**）。V1.68.0 删 8 条、V1.69.0 删 6 条、V1.70.0 删 16 条、V1.72.0 删 4 条并新增 1 条（见文末「已删除接口」）；V1.71.0 只删数据表与列，**接口数量不变**。所有 `/api` 请求默认要求登录会话（白名单除外），并校验 `Host` / `Origin`。`/vendor/*`（marked / DOMPurify 本地库）为公开静态资源，不要求登录。
 
 ## 鉴权 / 探活 / 配置
 
@@ -9,7 +9,7 @@
 - `POST /api/auth/logout`
 - `GET /api/auth/me` → 含 `trial_count`、`trial_limit`、`status`（v1.66 起无 `need_change_password`，该列已于 v1.71 删除）
 - `POST /api/auth/change-password` `{old_password,new_password}`（仍保留兼容；登录不再强制改密）
-- `GET /api/auth/config`（公开）→ `{register_enabled,lan_mode,version,kb_max_file_mb}`
+- `GET /api/auth/config`（公开）→ `{register_enabled,lan_mode,version}`（v1.72 起不再下发 `kb_max_file_mb`）
 - `GET /api/health`（公开）→ `{status,version,uptime_s,db_ok,mode,port}`
 
 ## 团队 / 用户 / 权限 / 备份（管理）
@@ -36,8 +36,11 @@
 
 ## 知识库 / 快照
 
-- `POST /api/kb/parse`、`/parse-markdown`、`/extract-text`、`/save`、`/delete`（v1.69 物理删除，连带版本记录）、`/update`
-- `GET /api/kb/list?project_id=&page=&page_size=&q=`、`/export?format=txt|md`
+- `POST /api/kb/import` `{project_id,file_name,text}`（v1.72：一文件一条纯文本，标题取文件名；单条正文 ≤64KB，超限 400 `KB_ITEM_TOO_LARGE`「请拆分后再上传」）
+- `POST /api/kb/update` `{id,title,content}`（标题/正文非空，正文同样 ≤64KB；不再产生版本记录）
+- `POST /api/kb/delete` `{id}`（物理删除，不可恢复；重复删除 404）
+- `GET /api/kb/list?project_id=&page=&page_size=&q=` → `{id,title,content}`，`q` 只匹配 title/content
+- `GET /api/kb/export?project_id=&format=txt|md` → 用「标题 + 正文」拼接，带 BOM
 - `POST /api/prompt/assemble`
 - `POST /api/snapshots/create|delete`（v1.69 物理删除，不可恢复）、`GET /api/snapshots/list|detail`
 - `POST /api/snapshots/update-remark` `{id,remark}`（v1.65；空串=清空，≤200 字，需项目可写）
@@ -59,7 +62,7 @@
 - `403 ACCOUNT_DISABLED`：账号被禁用
 - `403 TRIAL_EXHAUSTED`：免费试用额度用完（前端会引导配置个人 Key）
 - `409 USER_HAS_DATA`：账号仍有业务数据，不能删除
-- `413 FILE_TOO_LARGE`：知识库单文件超过 `KB_MAX_FILE_MB`
+- `400 KB_ITEM_TOO_LARGE`：知识库单条正文超过 64KB（v1.72 起取代旧的 413 `FILE_TOO_LARGE` 文件大小限制）
 - `429 LOGIN_LOCKED`：登录失败次数过多
 - v1.69 起删除类接口（公司/项目/知识条目/提交记录）为**物理删除**，无回收站、不可恢复；重复删除返回 404
 
@@ -106,4 +109,15 @@
 > 数据层同步删除：`audit_logs` 表 + 3 个索引（迁移日志 `[v1.70] 已删除审计日志表 audit_logs`）。旧全量备份仍含 `audit_logs` 表时导入会**接受并跳过**。
 >
 > v1.71.0 已把当时的「兼容保留」全部删除：`eval_runs` / `prompt_templates` / `modules` / `module_versions` 四张表与 `snapshots.eval_pass|eval_score|eval_run_id|kb_versions_json|p0_validation_log|exported_at`、`users.need_change_password` 列；旧备份中的这些表/字段同样**接受并跳过**。
+
+## v1.72 已删除接口（现均 404）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/kb/parse` | 调用大模型把文本提取成 Q/A 问答对 |
+| POST | `/api/kb/parse-markdown` | 本地 Markdown 标题切块（`lib/markdownChunker.js` 已删） |
+| POST | `/api/kb/extract-text` | .doc/.docx/.xls/.xlsx/.pdf → 纯文本（mammoth / xlsx / pdf-parse 已卸载） |
+| POST | `/api/kb/save` | Q/A 问答对批量入库 |
+
+> 数据层同步删除：`kb_item_versions` 表、`kb_items.question|answer|structure_mode` 列（迁移日志 `[v1.72] 知识库已简化为纯文本`），`/api/auth/config` 的 `kb_max_file_mb` 字段。旧备份含上述表/字段时导入**接受并跳过**（旧 Q/A 正文不会转写，需从 `data/backups/manual/v1.72-export/*.csv` 补录）。
 

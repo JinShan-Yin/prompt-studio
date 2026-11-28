@@ -1,9 +1,9 @@
-# NewRock AI Workbench v1.71.0
+# NewRock AI Workbench v1.72.0
 
 企业级、多租户的**提示词协作与 AI 资产管理平台**。纯 Node.js（Express 5）+ 原生前端构建，用于集中管理 AI 智能体的提示词、知识库、多模型路由与提交记录。数据通过 SQLite 本地存储；默认仅监听本机 `127.0.0.1:3100`，开启 `LAN_ACCESS` 后可让局域网内设备访问。
 
-> **版本说明**：当前代码为 **v1.71.0（轻量化批次 4）**——在 v1.68→v1.70 三轮减法（功能权限/只读授权/用量看板 → 回收站 → 审计日志与 15 条遗留接口）之后，清掉最后一批零消费结构：删除 `modules` / `module_versions` / `eval_runs` / `prompt_templates` **4 张死表**与 `need_change_password` / `eval_pass` / `eval_score` / `eval_run_id` / `kb_versions_json` / `p0_validation_log` / `exported_at` **7 个遗留列**，备份清单收窄到 6 张业务表。
-> `package.json`、启动日志与 `/api/health` 统一为 `1.71.0`；各版完整说明见 `docs/versions/`。
+> **版本说明**：当前代码为 **v1.72.0（轻量化批次 5）**——在 v1.68→v1.71 四轮减法之后，把知识库从「Q/A 问答对 + 版本表 + 多格式解析」收敛为**纯文本**：一个文件 = 一条记录、原样保存，删掉 `kb_item_versions` 表、`structure_mode` 列与 `question/answer` 列、4 条解析/入库接口和 3 个解析依赖（mammoth / xlsx / pdf-parse，−29.1MB），前端删除解析面板、导入模式弹窗与「冲突检测」。
+> `package.json`、启动日志与 `/api/health` 统一为 `1.72.0`；各版完整说明见 `docs/versions/`。
 
 ---
 
@@ -44,20 +44,18 @@
 - **单层系统提示词编辑**（v1.60 起由原 L0/L1/L3 扁平化而来）。
 - **双层镜像编辑器**：底层 mirror div 着色、上层透明 textarea 输入，绝不使用 contenteditable；实时字符数与 Token 估算（`字符数 × 0.6`，50ms 防抖）。
 - AI 润色：卡片右上角入口，整段系统提示词交给大模型精简改写，保留业务语义与结构。
-- ~~模板库~~：前端入口已于 v1.63 移除，后端 `/api/templates*` 于 **v1.70.0 删除**（`prompt_templates` 表保留在备份范围）。
+- ~~模板库~~：前端入口已于 v1.63 移除，后端 `/api/templates*` 于 **v1.70.0 删除**，`prompt_templates` 表已于 **v1.71.0 删除**。
 - 本地草稿：按项目写入 `localStorage`，切换项目自动恢复。
 - 提交时可填写版本备注，并支持 `Ctrl/Cmd + S` 快捷提交。
 
 ### 知识库
 
-- 导入格式：`.txt` / `.md` / `.markdown` / `.doc` / `.docx` / `.xls` / `.xlsx` / `.pdf`（旧版 `.doc` 为二进制 OLE，仅做文本容错提取，建议先另存为 `.docx`）。
-- 两种入库模式：
-  - **保留原结构（智能分块）**：本地 Markdown 算法，按 `#` ~ `######` 标题切块，单块超过 1500 字符先按段落、再按字符强切；表格自动拆成“子表 + 自然语言描述”（如“中环店的电话是 3100 2002”），不调用大模型。
-  - **提取为 Q/A 问答对**：调用大模型把文本改写为标准问答对。
-- 知识库列表：关键字搜索、冲突检测（同问题不同答案）、Markdown 安全渲染（marked + DOMPurify），表格限高并可横向滚动。
-- 在线编辑：直接编辑原始 Markdown 源码（不做渲染），保存时写入新版本记录。
-- 删除：支持单条与批量；**批量删除严格串行**，避免 SQLite 锁死。
-- 导出：`.txt` / `.md`，带 UTF-8 BOM，Windows 记事本/Excel 打开不乱码。
+- **v1.72.0 起为纯文本知识库**：只接受 `.md` / `.txt`，**一个文件 = 一条记录**，原样保存，不解析、不调大模型、不切块；单条正文上限 **64KB**（超出提示拆分后重传）。
+- 导入：点「📥 导入知识库」直接选文件 → 浏览器读文本 → `POST /api/kb/import`；标题取文件名（去扩展名，≤120 字）。
+- 知识库列表：标题 + 正文前 160 字纯文本预览；关键字搜索匹配标题与正文；分页、跨页勾选、批量删除（串行）、导出菜单保留。
+- 在线编辑：弹窗只有「标题 + 正文」两个字段，保存即覆盖；不再产生版本记录。
+- 删除：单条或批量物理删除，不可恢复。
+- 导出：`.txt` / `.md`，用「标题 + 正文」拼接，带 UTF-8 BOM，Windows 记事本/Excel 打开不乱码。
 
 ### 提交记录
 
@@ -88,12 +86,13 @@
 | v1.69 | 回收站（6 接口 + 12 软删列 + 4 索引 + 保留期配置），删除改为物理删除 + 级联 |
 | v1.70 | 审计日志（`audit_logs` 表 + 3 索引 + 38 处写日志 + 面板）、15 条遗留接口、模板 / 语境 / 对话路由 |
 | v1.71 | `modules` / `module_versions` / `eval_runs` / `prompt_templates` 4 张死表；`need_change_password` 与 `snapshots` 6 个遗留列 |
+| v1.72 | `kb_item_versions` 表；`kb_items` 的 `question` / `answer` / `structure_mode` 列；`/api/kb/parse`、`/parse-markdown`、`/extract-text`、`/save` 4 条接口；mammoth / xlsx / pdf-parse 3 个依赖；前端的解析面板、导入模式弹窗与冲突检测 |
 
 > 仅保留无 UI 的兼容代码：`applyContextReplace` / `readProjectContext`（提交与导出使用）。
 
 ### 备份与迁移
 
-- 备份两档：**业务数据**（6 张：`model_configs` / `companies` / `projects` / `kb_items` / `kb_item_versions` / `snapshots`）与**全量**（额外含 `users` / `teams` / `app_settings` / `project_pins` / `company_pins`）。旧备份中的已删表（`read_grants` / `project_grants` / `llm_usage` / `audit_logs` / `modules` / `module_versions` / `eval_runs` / `prompt_templates`）与已删字段（`deleted_*` / `feature_overrides` / `price_*` / `need_change_password` / `eval_*` / `kb_versions_json` / `p0_validation_log` / `exported_at`）一律**接受并跳过**。
+- 备份两档：**业务数据**（5 张：`model_configs` / `companies` / `projects` / `kb_items` / `snapshots`）与**全量**（额外含 `users` / `teams` / `app_settings` / `project_pins` / `company_pins`）。旧备份中的已删表（`read_grants` / `project_grants` / `llm_usage` / `audit_logs` / `modules` / `module_versions` / `eval_runs` / `prompt_templates` / `kb_item_versions`）与已删字段（`deleted_*` / `feature_overrides` / `price_*` / `need_change_password` / `eval_*` / `kb_versions_json` / `p0_validation_log` / `exported_at` / `question` / `answer` / `structure_mode`）一律**接受并跳过**。
 - 备份导入：按 `version/scope` 分流严格校验（字段白名单、主键、引用完整性、至少 1 个可登录超管）；导入前自动落一份全量安全备份；事务失败自动回滚。
 - 自动备份：**每日 10:00 在线备份一次，保留 7 份**（`BACKUP_AUTO_HOUR` / `BACKUP_AUTO_KEEP` 可调）；**启动前快照默认关闭**（`BACKUP_STARTUP_ENABLED=true` 可临时开启，保留 3 份）；管理面板可查看、手动触发与清理。
 - 数据库自动迁移：旧库改名、补列、多租户升级、各版删列删表，全部幂等（事务内），失败仅记录日志、不影响启动。
@@ -112,7 +111,7 @@
 
 ---
 
-## 版本演进（v1.61 → v1.71）
+## 版本演进（v1.61 → v1.72）
 
 只保留结论；每版完整说明与回归记录见 `docs/versions/`。
 
@@ -128,7 +127,8 @@
 | v1.68.0 | 减法批次 1 | 删功能权限 / 只读授权 / 用量看板（8 接口、3 表、3 列） |
 | v1.69.0 | 减法批次 2 | 删回收站，软删除改物理删除 + 级联（6 接口、12 列、4 索引） |
 | v1.70.0 | 减法批次 3 | 删审计日志与 15 条遗留接口，模型中心只留 DeepSeek |
-| **v1.71.0** | **减法批次 4** | 删 4 张死表（`modules`/`module_versions`/`eval_runs`/`prompt_templates`）与 7 个遗留列；备份清单收窄到 6 张业务表 |
+| v1.71.0 | 减法批次 4 | 删 4 张死表（`modules`/`module_versions`/`eval_runs`/`prompt_templates`）与 7 个遗留列；备份清单收窄到 6 张业务表 |
+| **v1.72.0** | **减法批次 5** | 知识库简化为纯文本（仅 .md/.txt、一文件一条、≤64KB）；删 `kb_item_versions` 与 3 个遗留列、4 条接口、3 个解析依赖；前端删解析面板/导入弹窗/冲突检测 |
 
 ---
 
@@ -139,8 +139,7 @@
 | 前端 | 原生 HTML / CSS / JavaScript（单文件 `public/index.html`，无框架）；marked + DOMPurify 做 Markdown 安全渲染 |
 | 后端 | Node.js（ESM）+ Express 5 + express-session（内存会话） |
 | 数据库 | SQLite（better-sqlite3）+ WAL 模式 |
-| 文档解析 | mammoth（.docx）、xlsx（.xls/.xlsx）、pdf-parse（.pdf） |
-| 其他依赖 | bcryptjs、cors、dotenv、p-limit |
+| 依赖总数 | **7 个**：express、express-session、better-sqlite3、bcryptjs、cors、dotenv、p-limit |
 | 运行环境 | Node.js 20+（实测 24.21），npm 10+；better-sqlite3 为原生模块，首次安装需可用的编译环境或预编译二进制 |
 
 ---
@@ -325,13 +324,13 @@ bash autostart/start-newrock.sh stop
 
 ## API 概览
 
-服务启动时注册 **54 条** `/api` 路由（启动日志会逐条打印）。主要分组：
+服务启动时注册 **51 条** `/api` 路由（启动日志会逐条打印）。主要分组：
 
 | 分组 | 代表端点 |
 |---|---|
 | 鉴权 / 探活 | `POST /api/auth/login`、`/logout`、`/register`、`/change-password`；`GET /api/auth/me`、`/api/auth/config`、`/api/health` |
 | 团队 / 用户 | `GET /api/teams`、`POST /api/teams/create`、`GET /api/admin/users`、`POST /api/admin/users/create`、`/role`、`/status`、`/kick`、`/delete`（支持 `force + data_mode`）、`/reset-password`、`GET /api/admin/backups`、`POST /api/admin/backups/run` |
-| 知识库 | `POST /api/kb/parse`、`/parse-markdown`、`/extract-text`、`/save`、`/update`、`/delete`；`GET /api/kb/list`、`/export` |
+| 知识库 | `POST /api/kb/import`（一文件一条，≤64KB）、`/update`、`/delete`；`GET /api/kb/list`（搜 title/content）、`/export` |
 | 提示词 / 快照 | `POST /api/prompt/assemble`、`/api/snapshots/create`、`/delete`、`/update-remark`（v1.65）；`GET /api/snapshots/list`、`/detail`、`/api/gate/export` |
 | 客户 / 项目 | `GET/POST /api/companies*`（无 delete）、`/api/projects*`、`POST /api/projects/clone`（支持 `target_company_id` / `copy_mode`）、`/api/projects/pin`、`/api/companies/pin`、`GET /api/projects/transfer/candidates`、`POST /api/projects/transfer` |
 | 模型 / 设置 / 润色 | `GET/POST /api/settings/api-key`、`GET /api/models`、`POST /api/models/save`、`/delete`、`/test`（仅 DeepSeek）、`POST /api/ai/polish` |
@@ -376,7 +375,8 @@ bash autostart/start-newrock.sh stop
 6. **删除不可恢复（v1.69.0 产品决定）**：回收站已删除，公司/项目/知识条目/提交记录删除即物理删除并级联清理，没有撤销入口；重要数据请先备份或导出。
 7. **未做 HTTPS**：局域网仍为 HTTP 明文，仅用于可信内网。
 8. **真实浏览器自动化受本机限制**：受限沙箱下本机系统策略拒绝 Edge 的命名管道/IPC；在 `danger-full-access` 策略下 Edge headless 可正常启动（v1.67.1 起用于列宽像素实测）。常规回归仍用 jsdom DOM 级回归；像素级 UI 建议人工抽查。
-9. **知识库大文档仍不自动分块**（v1.65 未做，v1.66 候选）：`/api/kb/parse`（LLM 模式）仍按 500 字切块后**全量并发**，超长文档会占满模型队列并长时间挂起且失败块被静默丢弃；`/api/kb/parse-markdown` 一次接收全文并同步计算，超大文档会短暂阻塞事件循环；右侧「解析文本」仍固定调用 LLM 模式。建议大文档先人工拆分。
+9. **知识库不再解析、不再分块（v1.72.0 产品决定）**：只接受 `.md` / `.txt`，一文件一条、原样保存、单条 ≤64KB；
+   pdf / doc / docx / xls / xlsx 一律拒绝且**不提供兼容层**；旧备份里的 Q/A 文本导入后会留空标题/正文，需要旧内容时用 `data/backups/manual/v1.72-export/*.csv` 手工补录。
 10. **用量看板、功能权限、项目只读授权已移除（v1.68.0 产品决定）**：不要恢复对应 UI/接口/表结构；历史用量 43 条仅存于升级前 CSV 与备份（`data/backups/manual/v1.68-export/`）。
 
 ---
