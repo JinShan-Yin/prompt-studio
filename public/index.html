@@ -972,12 +972,9 @@
     .sysadmin-table { width: 100%; border-collapse: collapse; font-size: 12px; }
     .sysadmin-table th { position: sticky; top: 0; background: #f8fafc; z-index: 1; white-space: nowrap; }
     .sysadmin-table td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
-    .sysadmin-section-title { font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 8px; }
     .sysadmin-hint { font-size: 12px; color: #64748b; line-height: 1.7; }
     .sysadmin-list { display: flex; flex-wrap: wrap; gap: 10px; max-height: 46vh; overflow: auto; }
     .sysadmin-check { display: flex; align-items: center; gap: 6px; font-size: 12px; border: 1px solid #e5e7eb; padding: 6px 10px; border-radius: 999px; }
-    .feature-row { display: flex; align-items: center; gap: 14px; padding: 6px 0; font-size: 13px; }
-    .feature-row > span:first-child { width: 120px; color: #334155; }
     .status-pill { display: inline-flex; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
     .status-active { background: #ecfdf5; color: #16a34a; }
     .status-disabled { background: #fdf3f2; color: #c0392b; }
@@ -1377,16 +1374,6 @@
               <input id="model-temperature" class="form-input" type="number" min="0" max="2" step="0.1" value="0.7" />
             </div>
           </div>
-          <div class="model-form-row">
-            <div class="form-group">
-              <label class="form-label" for="model-price-input">输入单价（元/百万 token）</label>
-              <input id="model-price-input" class="form-input" type="number" min="0" step="0.01" placeholder="0 = 不计成本" />
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="model-price-output">输出单价（元/百万 token）</label>
-              <input id="model-price-output" class="form-input" type="number" min="0" step="0.01" placeholder="0 = 不计成本" />
-            </div>
-          </div>
           <div class="form-group">
             <label class="form-label" for="model-base-url">Base URL</label>
             <input id="model-base-url" class="form-input" type="text" placeholder="https://api.deepseek.com/v1" />
@@ -1445,7 +1432,7 @@
           <label style="display:flex; align-items:center; gap:8px; font-size:13px; padding:4px 0;"><input type="radio" name="clone-copy-mode" value="all" /> 全部提交记录</label>
           <label style="display:flex; align-items:center; gap:8px; font-size:13px; padding:4px 0;"><input type="radio" name="clone-copy-mode" value="none" /> 不复制提交记录</label>
         </div>
-        <div style="font-size:12px; color:#64748b; line-height:1.6;">复制品归你所有，可自由修改；公共参考项目与共享只读项目同样可以克隆。</div>
+        <div style="font-size:12px; color:#64748b; line-height:1.6;">复制品归你所有，可自由修改；公共参考项目同样可以克隆。</div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-link" onclick="closeCloneModal()">取消</button>
@@ -1455,7 +1442,7 @@
   </div>
 
 
-  <!-- V1.62：系统管理面板（用户 / 功能权限 / 项目授权 / 备份运维） -->
+  <!-- V1.62：系统管理面板（用户与团队 / 备份与运维 / 回收站） -->
   <div id="system-admin-modal" class="modal-mask" onclick="if (event.target === this) closeSystemAdmin();">
     <div class="modal-box sysadmin-box">
       <div class="modal-header">
@@ -1465,11 +1452,8 @@
       <div class="modal-body sysadmin-body">
         <div class="sysadmin-tabs">
           <button type="button" class="sysadmin-tab active" data-satab="users" onclick="switchSystemAdminTab('users')">用户与团队</button>
-          <button type="button" class="sysadmin-tab" data-satab="features" onclick="switchSystemAdminTab('features')">功能权限</button>
-          <button type="button" class="sysadmin-tab" data-satab="grants" onclick="switchSystemAdminTab('grants')">项目只读授权</button>
           <button type="button" class="sysadmin-tab" data-satab="backups" onclick="switchSystemAdminTab('backups')">备份与运维</button>
           <button type="button" class="sysadmin-tab" data-satab="recycle" onclick="switchSystemAdminTab('recycle')">♻️ 回收站</button>
-          <button type="button" class="sysadmin-tab" data-satab="usage" onclick="switchSystemAdminTab('usage')">📊 用量看板</button>
         </div>
 
         <div class="sysadmin-pane" data-sapane="users">
@@ -1504,44 +1488,6 @@
               <tbody id="sysadmin-user-tbody"><tr><td colspan="6" style="text-align:center;color:#909399;">加载中...</td></tr></tbody>
             </table>
           </div>
-        </div>
-
-        <div class="sysadmin-pane" data-sapane="features" style="display:none;">
-          <div class="sysadmin-section-title">角色默认功能（新建/未单独配置的账号按此生效；超管永久全开）</div>
-          <div id="feature-matrix-box"></div>
-          <div style="margin-top:10px;"><button type="button" class="btn-plain" onclick="saveFeatureMatrix()">保存角色默认</button><span id="feature-matrix-status" class="sysadmin-status"></span></div>
-          <div class="sysadmin-section-title" style="margin-top:18px;">个人微调（覆盖角色默认；留「跟随角色」即不覆盖）</div>
-          <div class="sysadmin-toolbar">
-            <select id="feature-user-select" class="form-input" style="width: 300px;" onchange="renderUserFeatureEditor()"></select>
-            <button type="button" class="btn-plain" onclick="saveUserFeatures()">保存个人权限</button>
-            <span id="feature-status" class="sysadmin-status"></span>
-          </div>
-          <div id="feature-user-editor"></div>
-        </div>
-
-        <div class="sysadmin-pane" data-sapane="grants" style="display:none;">
-          <div class="sysadmin-toolbar">
-            <label class="form-label" style="margin:0;">客户/行业</label>
-            <select id="grant-company-select" class="form-input" style="width: 280px;" onchange="loadGrantPanelData()"></select>
-            <button type="button" class="btn-link" onclick="loadGrantPanelData()">刷新</button>
-            <span id="grant-status" class="sysadmin-status"></span>
-          </div>
-          <div class="sysadmin-hint" style="margin-bottom:8px;">被授权对象可只读访问范围内的项目提示词、知识库与提交记录；所有写操作会被服务端拒绝。客户级授权对该客户下后续新建项目自动生效。</div>
-          <div class="sysadmin-section-title">授权范围</div>
-          <div class="sysadmin-toolbar">
-            <label class="sysadmin-check"><input type="radio" name="grant-scope" value="company" checked onchange="renderGrantScope()" /> 整个客户/行业下的所有项目</label>
-            <label class="sysadmin-check"><input type="radio" name="grant-scope" value="project" onchange="renderGrantScope()" /> 客户下的指定项目</label>
-          </div>
-          <div id="grant-project-picker" class="sysadmin-list" style="display:none; margin-bottom:8px;"></div>
-          <div class="sysadmin-section-title">授权对象（可多选）</div>
-          <div class="sysadmin-list" id="grant-team-list"></div>
-          <div class="sysadmin-list" id="grant-user-list" style="margin-top:8px;"></div>
-          <div style="margin-top:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-            <button type="button" class="btn-plain" id="grant-save-btn" onclick="saveProjectGrants()">保存只读授权</button>
-            <span class="sysadmin-hint">「所有团队」仅超级管理员可选；团管只能授权本团队成员。</span>
-          </div>
-          <div class="sysadmin-section-title" style="margin-top:16px;">当前生效授权</div>
-          <div id="grant-current-list" class="sysadmin-hint">加载中…</div>
         </div>
 
         <div class="sysadmin-pane" data-sapane="backups" style="display:none;">
@@ -1600,51 +1546,6 @@
             <span id="recycle-page-info" class="sysadmin-hint"></span>
             <button type="button" class="btn-link" id="recycle-next" onclick="goRecyclePage(1)">下一页</button>
             <span class="sysadmin-hint" id="recycle-retention-hint"></span>
-          </div>
-        </div>
-
-        <div class="sysadmin-pane" data-sapane="usage" style="display:none;">
-          <div class="sysadmin-toolbar">
-            <select id="usage-days-select" class="form-input" style="width: 150px;" onchange="loadUsageSummary()">
-              <option value="7">最近 7 天</option>
-              <option value="30" selected>最近 30 天</option>
-              <option value="90">最近 90 天</option>
-              <option value="365">最近 365 天</option>
-            </select>
-            <button type="button" class="btn-plain" onclick="exportUsageCsv()">⬇ 导出 CSV</button>
-            <button type="button" class="btn-plain" id="usage-detail-export-btn" onclick="exportUsageDetailCsv()" title="逐条调用明细（按当前时间范围）">⬇ 导出明细 CSV</button>
-            <label class="sysadmin-check" title="0 = 关闭告警">日 token 阈值
-              <input id="usage-alert-tokens" class="form-input" type="number" min="0" step="1000" style="width:120px;" placeholder="0=关闭" />
-            </label>
-            <label class="sysadmin-check" title="0 = 关闭告警">日成本阈值(元)
-              <input id="usage-alert-cost" class="form-input" type="number" min="0" step="0.01" style="width:110px;" placeholder="0=关闭" />
-            </label>
-            <button type="button" class="btn-plain" id="usage-alert-save" onclick="saveUsageAlerts()">保存阈值</button>
-            <button type="button" class="btn-link" onclick="loadUsageSummary()">刷新</button>
-            <span id="usage-status" class="sysadmin-status"></span>
-          </div>
-          <div id="usage-alert-banner" class="sysadmin-hint" style="display:none; border:1px solid #f0c36d; background:#fff8e6; color:#8a6d3b; border-radius:8px; padding:8px 10px; margin-bottom:10px;"></div>
-          <div id="usage-summary-cards" class="sysadmin-list"></div>
-          <div class="sysadmin-section-title" style="margin-top:14px;">按模型</div>
-          <div class="sysadmin-table-wrap">
-            <table class="table sysadmin-table">
-              <thead><tr><th>模型</th><th>请求</th><th>输入 token</th><th>输出 token</th><th>估算成本(元)</th></tr></thead>
-              <tbody id="usage-model-tbody"></tbody>
-            </table>
-          </div>
-          <div class="sysadmin-section-title" style="margin-top:14px;">按用户</div>
-          <div class="sysadmin-table-wrap">
-            <table class="table sysadmin-table">
-              <thead><tr><th>用户</th><th>请求</th><th>Token</th><th>估算成本(元)</th></tr></thead>
-              <tbody id="usage-user-tbody"></tbody>
-            </table>
-          </div>
-          <div class="sysadmin-section-title" style="margin-top:14px;">按天</div>
-          <div class="sysadmin-table-wrap">
-            <table class="table sysadmin-table">
-              <thead><tr><th>日期</th><th>请求</th><th>Token</th><th>估算成本(元)</th></tr></thead>
-              <tbody id="usage-day-tbody"></tbody>
-            </table>
           </div>
         </div>
       </div>
@@ -1809,7 +1710,6 @@
     let multiSelectMode = false;
     let selectedProjectIds = [];
     let currentUserInfo = null;
-    let currentFeatures = null;
     window.isPublicProject = false;
     window.readOnlyReason = '';
 
@@ -1830,10 +1730,6 @@
     /** 切换 Tab：只控制既有卡片显隐，绝不重建/移动卡片内部 DOM */
     function switchTab(tab) {
       if (!activeProjectId) { showToast('请先选择左侧项目'); return; }
-      if (currentFeatures && currentFeatures[tab] === false && (!currentUserInfo || currentUserInfo.role !== 'superadmin')) {
-        showToast('该功能已被管理员关闭');
-        return;
-      }
       currentTab = tab;
       document.querySelectorAll('#tab-bar .tab-item').forEach((btn) => {
         btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
@@ -1899,33 +1795,7 @@
     }
     window.initTabsAndHeader = initTabsAndHeader;
 
-    /** V1.62：按生效功能隐藏入口（超管永远全开；全部关闭时给出明确提示） */
-    function applyFeatureGate(features) {
-      currentFeatures = features || null;
-      const tabs = ['edit', 'kb', 'snapshot'];
-      let firstEnabled = '';
-      tabs.forEach((key) => {
-        const enabled = !currentFeatures || currentFeatures[key] !== false;
-        if (enabled && !firstEnabled) firstEnabled = key;
-        const btn = document.querySelector('#tab-bar .tab-item[data-tab="' + key + '"]');
-        if (btn) btn.style.display = enabled ? '' : 'none';
-        if (!enabled) {
-          const card = document.querySelector('#main-content .card[data-tab="' + key + '"]');
-          if (card) card.style.display = 'none';
-        }
-      });
-      window.__firstEnabledTab = firstEnabled || 'edit';
-      if (!firstEnabled) {
-        const main = document.getElementById('main-content');
-        if (main) main.style.display = 'none';
-        const empty = document.getElementById('empty-state');
-        if (empty) empty.style.display = '';
-        showToast('管理员未开放任何功能，请联系管理员');
-      }
-    }
-    window.applyFeatureGate = applyFeatureGate;
-
-    /** 顶部登录用户信息 / 退出登录（v1.62：功能门禁 + 管理入口） */
+    /** 顶部登录用户信息 / 退出登录（v1.62：管理入口） */
     async function loadCurrentUser() {
       try {
         const res = await fetch('/api/auth/me');
@@ -1933,7 +1803,6 @@
         const d = await res.json();
         if (!d || !d.success) return;
         currentUserInfo = d.user;
-        applyFeatureGate(d.user.features || null);
         const isManager = ['superadmin', 'teamadmin'].includes(d.user.role);
         const isSuper = d.user.role === 'superadmin';
         // V1.63：统一「系统管理」菜单按角色显示条目
@@ -2109,16 +1978,16 @@
     window.goAuditPage = goAuditPage;
     window.resetAuditFilters = resetAuditFilters;
 
-    /** V1.62：只读模式（公共参考项目 / 共享只读项目共用），以服务端 can_write 为准 */
+    /** V1.62：只读模式（公共参考项目），以服务端 can_write 为准 */
     function setPublicProjectMode(project) {
       const readOnly = !!(project && Number(project.can_write) === 0);
       window.isPublicProject = readOnly;
-      window.readOnlyReason = project && Number(project.is_public) === 1 ? 'public' : (readOnly ? 'shared' : '');
+      window.readOnlyReason = project && Number(project.is_public) === 1 ? 'public' : '';
       document.body.classList.toggle('public-readonly', readOnly);
       const badge = document.getElementById('public-badge');
       if (badge) {
         badge.style.display = readOnly ? 'inline-flex' : 'none';
-        badge.innerText = window.readOnlyReason === 'public' ? '公共参考项目 · 只读' : '共享只读项目 · 只读';
+        badge.innerText = '公共参考项目 · 只读';
       }
       ['val-system'].forEach((id) => {
         const el = document.getElementById(id);
@@ -2129,10 +1998,10 @@
         if (el) el.disabled = readOnly;
       });
     }
-    /** 所有写操作统一前置拦截（公共项目 / 共享只读项目禁止修改） */
+    /** 所有写操作统一前置拦截（公共参考项目禁止修改） */
     function guardPublicProject() {
       if (window.isPublicProject) {
-        showToast(window.readOnlyReason === 'public' ? '无权修改公共项目' : '该项目为共享只读权限，无法修改');
+        showToast('无权修改公共项目');
         return true;
       }
       return false;
@@ -2363,7 +2232,7 @@
       document.getElementById('empty-state').style.display = 'none';
       setTabsEnabled(true);
       setPublicProjectMode(findProjectById(id));
-      switchTab(window.__firstEnabledTab || 'edit');
+      switchTab('edit');
       resetKbSelection();
       renderTree();
       
@@ -3730,7 +3599,6 @@
           <div class="dropdown-item" onclick="openCreateModal('project', '${id}')">➕ 新项目</div>
           <div class="dropdown-item" onclick="enterMultiSelectMode()">☑️ 多选</div>
           <div class="dropdown-item" onclick="openEditModal('company', '${id}', '${targetItem.name}')">✏️ 重命名</div>
-          ${isManager ? `<div class="dropdown-item" onclick="openCompanyGrants('${id}')">🔗 共享只读…</div>` : ''}
           <div class="dropdown-divider"></div>
           <div class="dropdown-item danger" onclick="deleteItem('${id}', 'companies', '${targetItem.name}')">🗑️ 删除</div>
         `;
@@ -3738,7 +3606,6 @@
         menuHtml = `
           <div class="dropdown-item" onclick="togglePin('${id}', ${isPinned ? 'false' : 'true'})">📌 ${isPinned ? '取消置顶' : '置顶'}</div>
           <div class="dropdown-item" onclick="cloneProject('${id}')">📄 克隆项目</div>
-          ${isManager ? `<div class="dropdown-item" onclick="openProjectGrants('${id}')">🔗 共享只读…</div>` : ''}
           ${isManager ? `<div class="dropdown-item" onclick="openProjectTransfer('${id}')">👤 移交所有权…</div>` : ''}
           <div class="dropdown-item" onclick="enterMultiSelectMode()">☑️ 多选</div>
           <div class="dropdown-item" onclick="openEditModal('project', '${id}', '${targetItem.name}')">✏️ 重命名</div>
@@ -4213,10 +4080,6 @@
       const keyEl = document.getElementById('model-api-key');
       const tempEl = document.getElementById('model-temperature');
       const activeEl = document.getElementById('model-is-active');
-      const priceInEl = document.getElementById('model-price-input');
-      const priceOutEl = document.getElementById('model-price-output');
-      if (priceInEl) priceInEl.value = '';
-      if (priceOutEl) priceOutEl.value = '';
       if (providerEl) providerEl.value = 'deepseek';
       if (baseEl) baseEl.value = preset.base_url;
       if (nameEl) nameEl.value = preset.model_name;
@@ -4354,10 +4217,6 @@
       const tempEl = document.getElementById('model-temperature');
       const keyEl = document.getElementById('model-api-key');
       const activeEl = document.getElementById('model-is-active');
-      const priceInEl = document.getElementById('model-price-input');
-      const priceOutEl = document.getElementById('model-price-output');
-      if (priceInEl) priceInEl.value = model.price_input_per_m == null ? '' : String(model.price_input_per_m);
-      if (priceOutEl) priceOutEl.value = model.price_output_per_m == null ? '' : String(model.price_output_per_m);
       if (baseEl) baseEl.value = model.base_url || '';
       if (nameEl) nameEl.value = model.model_name || '';
       if (displayEl) displayEl.value = model.display_name || '';
@@ -4402,10 +4261,6 @@
       if (displayEl && displayEl.value.trim()) payload.display_name = displayEl.value.trim();
       if (keyEl && keyEl.value.trim()) payload.api_key = keyEl.value.trim(); // 空则不带，后端回落 .env
       if (tempEl && tempEl.value !== '') payload.temperature = Number(tempEl.value);
-      const priceInEl = document.getElementById('model-price-input');
-      const priceOutEl = document.getElementById('model-price-output');
-      if (priceInEl && priceInEl.value !== '') payload.price_input_per_m = Number(priceInEl.value);
-      if (priceOutEl && priceOutEl.value !== '') payload.price_output_per_m = Number(priceOutEl.value);
       if (activeEl) payload.is_active = !!activeEl.checked;
       if (editingModelId != null) payload.id = editingModelId;
       return payload;
@@ -4576,8 +4431,6 @@
             model_name: model.model_name,
             display_name: model.display_name,
             temperature: model.temperature,
-            price_input_per_m: model.price_input_per_m,
-            price_output_per_m: model.price_output_per_m,
             is_active: true,
           }),
         });
@@ -5028,13 +4881,13 @@
     window.closeShortcutsModal = closeShortcutsModal;
 
     // ==================== V4.0 阶段三：备份导出 / 导入（全表替换语义） ====================
-    /** V1.62：导出备份（business=业务数据；full=含账号/团队/权限/审计） */
+    /** V1.62：导出备份（business=业务数据；full=含账号/团队/审计） */
     async function exportBackup(scope) {
       const exportScope = scope === 'full' ? 'full' : 'business';
       if (exportScope === 'full') {
         openConfirmModal(
           '导出全量备份（含账号）',
-          '全量备份包含所有账号（bcrypt 哈希）、团队、功能权限、只读授权与审计日志，属于敏感文件，请妥善保管。确认导出？',
+          '全量备份包含所有账号（bcrypt 哈希）、团队与审计日志，属于敏感文件，请妥善保管。确认导出？',
           () => { closeModal(); doExportBackup('full'); }
         );
         return;
@@ -5117,16 +4970,7 @@
     let systemAdminTab = 'users';
     let systemAdminUsers = [];
     let systemAdminTeams = [];
-    let systemAdminMatrix = null;
-    let systemAdminProjects = [];
-    let systemAdminCompanies = [];
-    let grantPreselectProjectId = '';
-    let grantPreselectCompanyId = '';
-    let grantBackendVersion = '';
-    let grantPanel = { company: null, projects: [], teams: [], users: [], grants: { company: [], project: [] } };
-    let grantSelectedProjects = [];
     let recycleState = { page: 1, pageSize: 20, total: 0, retention: 30, counts: {}, nextPurgeAt: '', lastPurgeAt: '' };
-    let usageState = { days: 30 };
 
     function isManagerRole() {
       return !!(currentUserInfo && ['superadmin', 'teamadmin'].includes(currentUserInfo.role));
@@ -5169,11 +5013,8 @@
         pane.style.display = pane.getAttribute('data-sapane') === tab ? '' : 'none';
       });
       if (tab === 'users') loadSystemAdminUsers();
-      else if (tab === 'features') loadFeaturePanel();
-      else if (tab === 'grants') loadGrantPanel();
       else if (tab === 'backups') loadBackupList();
       else if (tab === 'recycle') loadRecycleList();
-      else if (tab === 'usage') loadUsageSummary();
     }
     window.switchSystemAdminTab = switchSystemAdminTab;
 
@@ -5186,7 +5027,6 @@
         systemAdminTeams = results[1] && results[1].success && Array.isArray(results[1].data) ? results[1].data : [];
         renderSystemAdminUsers();
         renderCreateUserOptions();
-        renderFeatureUserSelect();
         if (statusEl) statusEl.innerText = '共 ' + systemAdminUsers.length + ' 个账号';
       } catch (e) {
         if (statusEl) statusEl.innerText = '加载失败：' + (e.message || e);
@@ -5378,377 +5218,6 @@
     }
     window.deleteUserAccount = deleteUserAccount;
 
-    // ---------- 功能权限 ----------
-    async function loadFeaturePanel() {
-      try {
-        const d = await safeFetchJson('/api/admin/features');
-        if (!d || !d.success) { showToast((d && (d.error || d.message)) || '加载功能权限失败'); return; }
-        systemAdminMatrix = d.data.matrix;
-        renderFeatureMatrix(d.data.features);
-        renderFeatureUserSelect();
-        renderUserFeatureEditor();
-      } catch (e) { showToast((e && e.message) || '加载功能权限失败'); }
-    }
-    window.loadFeaturePanel = loadFeaturePanel;
-
-    function renderFeatureMatrix(defs) {
-      const box = document.getElementById('feature-matrix-box');
-      if (!box) return;
-      const features = defs || [
-        { key: 'edit', label: '提示词编辑' }, { key: 'kb', label: '知识库管理' },
-        { key: 'snapshot', label: '提交记录' },
-      ];
-      const roles = [['user', '普通用户'], ['teamadmin', '团队管理员'], ['superadmin', '超级管理员（永久全开）']];
-      box.innerHTML = features.map(function (f) {
-        const cells = roles.map(function (pair) {
-          const role = pair[0], label = pair[1];
-          const checked = role === 'superadmin' ? true : !!(systemAdminMatrix && systemAdminMatrix[role] && systemAdminMatrix[role][f.key]);
-          return '<label style="display:flex;align-items:center;gap:6px;margin-right:16px;">'
-            + '<input type="checkbox" data-role="' + role + '" data-feature="' + f.key + '"'
-            + (checked ? ' checked' : '') + (role === 'superadmin' ? ' disabled' : '')
-            + ' onchange="onMatrixToggle(this)" /> ' + label + '</label>';
-        }).join('');
-        return '<div class="feature-row"><span>' + escapeHtml(f.label) + '</span>' + cells + '</div>';
-      }).join('');
-    }
-    function onMatrixToggle(el) {
-      if (!systemAdminMatrix) systemAdminMatrix = { user: {}, teamadmin: {} };
-      if (!systemAdminMatrix[el.getAttribute('data-role')]) systemAdminMatrix[el.getAttribute('data-role')] = {};
-      systemAdminMatrix[el.getAttribute('data-role')][el.getAttribute('data-feature')] = !!el.checked;
-    }
-    window.onMatrixToggle = onMatrixToggle;
-
-    async function saveFeatureMatrix() {
-      const statusEl = document.getElementById('feature-matrix-status');
-      try {
-        const d = await safeFetchJson('/api/admin/features/matrix', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ matrix: systemAdminMatrix || {} }),
-        });
-        if (d && d.success) {
-          systemAdminMatrix = d.matrix;
-          if (statusEl) statusEl.innerText = '已保存';
-          showToast('角色默认功能已保存');
-          renderFeatureMatrix();
-          renderUserFeatureEditor();
-        } else {
-          showToast((d && (d.error || d.message)) || '保存失败');
-        }
-      } catch (e) { showToast((e && e.message) || '保存失败'); }
-    }
-    window.saveFeatureMatrix = saveFeatureMatrix;
-
-    function renderFeatureUserSelect() {
-      const sel = document.getElementById('feature-user-select');
-      if (!sel) return;
-      const list = systemAdminUsers.filter(function (u) { return u.role !== 'superadmin'; });
-      const prev = sel.value;
-      sel.innerHTML = list.length ? list.map(function (u) {
-        return '<option value="' + u.id + '">' + escapeHtml(u.username) + '（' + roleLabel(u.role) + '）</option>';
-      }).join('') : '<option value="">（无可用账号）</option>';
-      if (prev && list.some(function (u) { return u.id === prev; })) sel.value = prev;
-    }
-    function renderUserFeatureEditor() {
-      const sel = document.getElementById('feature-user-select');
-      const box = document.getElementById('feature-user-editor');
-      if (!sel || !box) return;
-      const user = systemAdminUsers.find(function (u) { return u.id === sel.value; });
-      if (!user) { box.innerHTML = '<div class="sysadmin-hint">请选择账号</div>'; return; }
-      const features = [['edit', '提示词编辑'], ['kb', '知识库管理'], ['snapshot', '提交记录']];
-      box.innerHTML = features.map(function (pair) {
-        const key = pair[0], label = pair[1];
-        const override = user.overrides && typeof user.overrides[key] === 'boolean' ? user.overrides[key] : null;
-        const value = override === null ? 'inherit' : (override ? 'on' : 'off');
-        const roleDefault = systemAdminMatrix && systemAdminMatrix[user.role] ? systemAdminMatrix[user.role][key] : true;
-        return '<div class="feature-row"><span>' + label + '</span>'
-          + '<select class="form-input" style="width:220px;" data-feature="' + key + '" onchange="onUserFeatureChange(this)">'
-          + '<option value="inherit"' + (value === 'inherit' ? ' selected' : '') + '>跟随角色（当前' + (roleDefault ? '开' : '关') + '）</option>'
-          + '<option value="on"' + (value === 'on' ? ' selected' : '') + '>强制开启</option>'
-          + '<option value="off"' + (value === 'off' ? ' selected' : '') + '>强制关闭</option>'
-          + '</select></div>';
-      }).join('');
-    }
-    window.renderUserFeatureEditor = renderUserFeatureEditor;
-
-    function onUserFeatureChange(el) {
-      const sel = document.getElementById('feature-user-select');
-      if (!sel) return;
-      const user = systemAdminUsers.find(function (u) { return u.id === sel.value; });
-      if (!user) return;
-      if (!user.overrides) user.overrides = {};
-      const key = el.getAttribute('data-feature');
-      if (el.value === 'inherit') delete user.overrides[key];
-      else user.overrides[key] = el.value === 'on';
-    }
-    window.onUserFeatureChange = onUserFeatureChange;
-
-    async function saveUserFeatures() {
-      const sel = document.getElementById('feature-user-select');
-      const statusEl = document.getElementById('feature-status');
-      if (!sel || !sel.value) { showToast('请选择账号'); return; }
-      const user = systemAdminUsers.find(function (u) { return u.id === sel.value; });
-      if (!user) return;
-      const overrides = {};
-      ['edit', 'kb', 'snapshot'].forEach(function (key) {
-        if (user.overrides && typeof user.overrides[key] === 'boolean') overrides[key] = user.overrides[key];
-      });
-      try {
-        const d = await safeFetchJson('/api/admin/users/features', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ user_id: user.id, overrides: overrides }),
-        });
-        if (d && d.success) {
-          if (statusEl) statusEl.innerText = '已保存';
-          showToast('个人功能权限已保存');
-          await loadSystemAdminUsers();
-        } else {
-          showToast((d && (d.error || d.message)) || '保存失败');
-        }
-      } catch (e) { showToast((e && e.message) || '保存失败'); }
-    }
-    window.saveUserFeatures = saveUserFeatures;
-
-    // ---------- V1.63：只读授权（客户级 / 项目级 × 用户 / 团队 / 所有团队） ----------
-    function grantScopeValue() {
-      const el = document.querySelector('input[name="grant-scope"]:checked');
-      return el ? el.value : 'company';
-    }
-    function grantTargetLabel(type, id) {
-      if (type === 'all') return '所有团队（全部人员）';
-      if (type === 'team') {
-        const t = (grantPanel.teams || []).find(function (x) { return x.id === id; });
-        return '团队：' + (t ? t.name : id);
-      }
-      const u = (grantPanel.users || []).find(function (x) { return x.id === id; });
-      return '用户：' + (u ? u.username : id);
-    }
-    /** V1.63：服务端版本探测（重启前旧后端没有公司级授权接口，需要给出明确提示而不是一直「加载中」） */
-    function backendSupportsCompanyGrants() {
-      if (!grantBackendVersion) return true;
-      const parts = String(grantBackendVersion).split('.').map(function (n) { return Number(n) || 0; });
-      const major = parts[0] || 0;
-      const minor = parts[1] || 0;
-      return major > 1 || (major === 1 && minor >= 63);
-    }
-    function renderGrantUnavailable(message) {
-      const saveBtn = document.getElementById('grant-save-btn');
-      if (saveBtn) saveBtn.disabled = true;
-      const picker = document.getElementById('grant-project-picker');
-      if (picker) { picker.style.display = 'none'; picker.innerHTML = ''; }
-      ['grant-team-list', 'grant-user-list', 'grant-current-list'].forEach(function (id) {
-        const el = document.getElementById(id);
-        if (el) el.innerHTML = '<div class="sysadmin-hint" style="color:#b45309;">' + escapeHtml(message) + '</div>';
-      });
-    }
-    window.backendSupportsCompanyGrants = backendSupportsCompanyGrants;
-
-    async function loadGrantPanel() {
-      try {
-        try {
-          const health = await safeFetchJson('/api/health');
-          grantBackendVersion = health && health.version ? String(health.version) : '';
-        } catch (e) { grantBackendVersion = ''; }
-        const saveBtn = document.getElementById('grant-save-btn');
-        if (saveBtn) saveBtn.disabled = true;
-        const results = await Promise.all([safeFetchJson('/api/companies'), safeFetchJson('/api/projects')]);
-        systemAdminCompanies = results[0] && results[0].success && Array.isArray(results[0].data) ? results[0].data : [];
-        systemAdminProjects = results[1] && results[1].success && Array.isArray(results[1].data) ? results[1].data : [];
-        const sel = document.getElementById('grant-company-select');
-        if (!sel) return;
-        if (grantPreselectProjectId) {
-          const project = systemAdminProjects.find(function (p) { return p.id === grantPreselectProjectId; });
-          if (project && project.company_id) grantPreselectCompanyId = project.company_id;
-        }
-        const current = grantPreselectCompanyId || (systemAdminCompanies[0] ? systemAdminCompanies[0].id : '');
-        sel.innerHTML = systemAdminCompanies.length
-          ? systemAdminCompanies.map(function (c) { return '<option value="' + c.id + '">' + escapeHtml(c.name || c.id) + '</option>'; }).join('')
-          : '<option value="">（暂无客户/行业）</option>';
-        if (current && systemAdminCompanies.some(function (c) { return c.id === current; })) sel.value = current;
-        await loadGrantPanelData();
-      } catch (e) { showToast((e && e.message) || '加载授权面板失败'); }
-    }
-    window.loadGrantPanel = loadGrantPanel;
-
-    async function loadGrantPanelData() {
-      const sel = document.getElementById('grant-company-select');
-      const statusEl = document.getElementById('grant-status');
-      const companyId = sel ? sel.value : '';
-      const projectsBox = document.getElementById('grant-project-picker');
-      if (!companyId) {
-        grantPanel = { company: null, projects: [], teams: [], users: [], grants: { company: [], project: [] } };
-        if (projectsBox) projectsBox.innerHTML = '';
-        ['grant-team-list', 'grant-user-list', 'grant-current-list'].forEach(function (id) {
-          const el = document.getElementById(id);
-          if (el) el.innerHTML = '<div class="sysadmin-hint">请先选择客户/行业</div>';
-        });
-        if (statusEl) statusEl.innerText = '暂无客户/行业';
-        return;
-      }
-      if (!backendSupportsCompanyGrants()) {
-        renderGrantUnavailable('当前服务端版本 ' + (grantBackendVersion || '未知') + ' 尚未加载 V1.63 授权接口；请管理员以管理员权限重启 3100 后刷新本页。');
-        if (statusEl) statusEl.innerText = '服务端版本不匹配';
-        return;
-      }
-      if (statusEl) statusEl.innerText = '加载中…';
-      try {
-        const d = await safeFetchJson('/api/projects/grants?company_id=' + encodeURIComponent(companyId));
-        if (!d || !d.success) {
-          const errText = (d && (d.error || d.message)) || '未知错误';
-          renderGrantUnavailable('加载授权失败：' + errText);
-          if (statusEl) statusEl.innerText = '加载失败';
-          showToast('加载授权失败：' + errText);
-          return;
-        }
-        grantPanel = d.data || grantPanel;
-        if (Array.isArray(grantPanel.companies) && grantPanel.companies.length) {
-          systemAdminCompanies = grantPanel.companies;
-          const selectedCompany = grantPanel.company ? grantPanel.company.id : companyId;
-          sel.innerHTML = systemAdminCompanies.map(function (c) {
-            return '<option value="' + c.id + '"' + (c.id === selectedCompany ? ' selected' : '') + '>' + escapeHtml(c.name || c.id) + '</option>';
-          }).join('');
-        }
-        if (grantPreselectProjectId && (grantPanel.projects || []).some(function (p) { return p.id === grantPreselectProjectId; })) {
-          grantSelectedProjects = [grantPreselectProjectId];
-          const radio = document.querySelector('input[name="grant-scope"][value="project"]');
-          if (radio) radio.checked = true;
-          grantPreselectProjectId = '';
-        } else {
-          grantSelectedProjects = grantSelectedProjects.filter(function (id) {
-            return (grantPanel.projects || []).some(function (p) { return p.id === id; });
-          });
-        }
-        renderGrantScope();
-        renderGrantTargets();
-        renderGrantCurrent();
-        const saveBtnOk = document.getElementById('grant-save-btn');
-        if (saveBtnOk) saveBtnOk.disabled = false;
-        if (statusEl) statusEl.innerText = '客户：' + ((grantPanel.company && grantPanel.company.name) || companyId);
-      } catch (e) {
-        if (statusEl) statusEl.innerText = '';
-        showToast((e && e.message) || '加载授权失败');
-      }
-    }
-    window.loadGrantPanelData = loadGrantPanelData;
-
-    function renderGrantScope() {
-      const picker = document.getElementById('grant-project-picker');
-      if (!picker) return;
-      if (grantScopeValue() !== 'project') { picker.style.display = 'none'; return; }
-      picker.style.display = 'flex';
-      const projects = grantPanel.projects || [];
-      picker.innerHTML = projects.length ? projects.map(function (p) {
-        const checked = grantSelectedProjects.indexOf(p.id) >= 0 ? ' checked' : '';
-        return '<label class="sysadmin-check"><input type="checkbox" value="' + p.id + '"' + checked + ' onchange="toggleGrantProject(this)" /> ' + escapeHtml(p.name || p.id) + '</label>';
-      }).join('') : '<div class="sysadmin-hint">该客户下暂无项目</div>';
-    }
-    window.renderGrantScope = renderGrantScope;
-
-    function toggleGrantProject(cb) {
-      const id = cb.value;
-      if (cb.checked) {
-        if (grantSelectedProjects.indexOf(id) < 0) grantSelectedProjects.push(id);
-      } else {
-        grantSelectedProjects = grantSelectedProjects.filter(function (x) { return x !== id; });
-      }
-      renderGrantTargets();
-    }
-    window.toggleGrantProject = toggleGrantProject;
-
-    function currentGrantTargets() {
-      const scope = grantScopeValue();
-      if (scope === 'company') return grantPanel.grants.company || [];
-      const ids = grantSelectedProjects.length ? grantSelectedProjects : (grantPanel.projects || []).map(function (p) { return p.id; });
-      return (grantPanel.grants.project || []).filter(function (g) { return ids.indexOf(g.project_id) >= 0; });
-    }
-
-    function renderGrantTargets() {
-      const teamBox = document.getElementById('grant-team-list');
-      const userBox = document.getElementById('grant-user-list');
-      if (!teamBox || !userBox) return;
-      const existing = currentGrantTargets();
-      const hasUser = function (id) { return existing.some(function (g) { return g.grantee_type === 'user' && g.grantee_id === id; }); };
-      const hasTeam = function (id) { return existing.some(function (g) { return g.grantee_type === 'team' && g.grantee_id === id; }); };
-      const hasAll = existing.some(function (g) { return g.grantee_type === 'all'; });
-      const isSuper = !!(currentUserInfo && currentUserInfo.role === 'superadmin');
-      const teams = grantPanel.teams || [];
-      let teamHtml = '';
-      if (isSuper) {
-        teamHtml += '<label class="sysadmin-check"><input type="checkbox" id="grant-target-all" data-type="all"' + (hasAll ? ' checked' : '') + ' /> 所有团队（全部人员）</label>';
-      }
-      teamHtml += teams.length ? teams.map(function (t) {
-        return '<label class="sysadmin-check"><input type="checkbox" data-type="team" value="' + t.id + '"' + (hasTeam(t.id) ? ' checked' : '') + ' /> 团队：' + escapeHtml(t.name || t.id) + '</label>';
-      }).join('') : '<div class="sysadmin-hint">暂无可授权团队</div>';
-      teamBox.innerHTML = teamHtml;
-      const users = grantPanel.users || [];
-      userBox.innerHTML = users.length ? users.map(function (u) {
-        return '<label class="sysadmin-check"><input type="checkbox" data-type="user" value="' + u.id + '"' + (hasUser(u.id) ? ' checked' : '') + ' /> ' + escapeHtml(u.username) + (u.team_name ? ' · ' + escapeHtml(u.team_name) : '') + '</label>';
-      }).join('') : '<div class="sysadmin-hint">暂无可授权用户</div>';
-    }
-
-    function renderGrantCurrent() {
-      const el = document.getElementById('grant-current-list');
-      if (!el) return;
-      const lines = [];
-      const companyGrants = grantPanel.grants.company || [];
-      if (companyGrants.length) {
-        lines.push('客户级（整个客户/行业）：' + companyGrants.map(function (g) { return grantTargetLabel(g.grantee_type, g.grantee_id); }).join('、'));
-      }
-      const projectGrants = grantPanel.grants.project || [];
-      if (projectGrants.length) {
-        const byProject = new Map();
-        projectGrants.forEach(function (g) {
-          if (!byProject.has(g.project_id)) byProject.set(g.project_id, []);
-          byProject.get(g.project_id).push(grantTargetLabel(g.grantee_type, g.grantee_id));
-        });
-        byProject.forEach(function (labels, pid) {
-          const project = (grantPanel.projects || []).find(function (p) { return p.id === pid; });
-          lines.push('项目「' + (project ? project.name : pid) + '」：' + labels.join('、'));
-        });
-      }
-      el.innerHTML = lines.length ? lines.map(function (line) { return escapeHtml(line); }).join('<br>') : '暂无只读授权';
-    }
-
-    async function saveProjectGrants() {
-      const sel = document.getElementById('grant-company-select');
-      const companyId = sel ? sel.value : '';
-      if (!companyId) { showToast('请选择客户/行业'); return; }
-      const scope = grantScopeValue();
-      const targets = [];
-      const allBox = document.getElementById('grant-target-all');
-      if (allBox && allBox.checked) targets.push({ type: 'all', id: '' });
-      document.querySelectorAll('#grant-team-list input[data-type="team"]:checked').forEach(function (el) { targets.push({ type: 'team', id: el.value }); });
-      document.querySelectorAll('#grant-user-list input[data-type="user"]:checked').forEach(function (el) { targets.push({ type: 'user', id: el.value }); });
-      if (scope === 'project' && grantSelectedProjects.length === 0) { showToast('请至少勾选一个项目'); return; }
-      try {
-        const d = await safeFetchJson('/api/projects/grants/save', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ scope_type: scope, company_id: companyId, project_ids: grantSelectedProjects, targets: targets }),
-        });
-        if (d && d.success) {
-          showToast(d.message || '只读授权已保存');
-          grantPreselectProjectId = '';
-          await loadGrantPanelData();
-        } else {
-          showToast((d && (d.error || d.message)) || '保存失败');
-        }
-      } catch (e) { showToast((e && e.message) || '保存失败'); }
-    }
-    window.saveProjectGrants = saveProjectGrants;
-
-    function openProjectGrants(projectId) {
-      grantPreselectProjectId = projectId || '';
-      grantPreselectCompanyId = '';
-      openSystemAdmin('grants');
-    }
-    window.openProjectGrants = openProjectGrants;
-
-    function openCompanyGrants(companyId) {
-      grantPreselectCompanyId = companyId || '';
-      grantPreselectProjectId = '';
-      openSystemAdmin('grants');
-    }
-    window.openCompanyGrants = openCompanyGrants;
-
     // ---------- V1.63：回收站（V1.64：批量清理 / 保留期 / 类型统计） ----------
     function resetRecycleSelection() {
       const all = document.getElementById('recycle-select-all');
@@ -5924,171 +5393,6 @@
       } catch (e) { showToast((e && e.message) || '清理失败'); }
     }
     window.pruneRecycleExpired = pruneRecycleExpired;
-
-    // ---------- V1.63：LLM 用量看板（V1.64：CSV 导出 / 阈值告警） ----------
-    function usageNumber(value) {
-      const num = Number(value) || 0;
-      return num >= 1000000 ? (num / 1000000).toFixed(2) + 'M' : (num >= 1000 ? (num / 1000).toFixed(1) + 'K' : String(num));
-    }
-    function usageAlertText(alert) {
-      const isTokens = alert.kind === 'tokens';
-      const scope = alert.scope === 'today' ? '今日' : '近 7 天日均';
-      const label = isTokens ? '总 token' : '估算成本';
-      const actual = isTokens ? usageNumber(alert.actual) : Number(alert.actual || 0).toFixed(2) + ' 元';
-      const threshold = isTokens ? usageNumber(alert.threshold) : Number(alert.threshold || 0).toFixed(2) + ' 元';
-      return '⚠️ ' + scope + label + ' ' + actual + ' 已超过阈值 ' + threshold;
-    }
-    function renderUsageAlerts(alerts) {
-      const banner = document.getElementById('usage-alert-banner');
-      if (!banner) return;
-      if (!Array.isArray(alerts) || alerts.length === 0) {
-        banner.style.display = 'none';
-        banner.innerText = '';
-        return;
-      }
-      banner.innerHTML = alerts.map(function (alert) { return '<div>' + escapeHtml(usageAlertText(alert)) + '</div>'; }).join('');
-      banner.style.display = '';
-    }
-    async function loadUsageSummary() {
-      const daysEl = document.getElementById('usage-days-select');
-      usageState.days = Number(daysEl ? daysEl.value : 30) || 30;
-      const statusEl = document.getElementById('usage-status');
-      if (statusEl) statusEl.innerText = '加载中…';
-      try {
-        const d = await safeFetchJson('/api/admin/usage/summary?days=' + usageState.days);
-        if (!d || !d.success) {
-          if (statusEl) statusEl.innerText = '';
-          showToast((d && (d.error || d.message)) || '加载用量失败');
-          return;
-        }
-        const data = d.data || {};
-        const totals = data.totals || {};
-        const isSuper = !!(currentUserInfo && currentUserInfo.role === 'superadmin');
-        const thresholds = data.thresholds || { tokens: 0, cost: 0 };
-        const tokensEl = document.getElementById('usage-alert-tokens');
-        const costEl = document.getElementById('usage-alert-cost');
-        const saveBtn = document.getElementById('usage-alert-save');
-        if (tokensEl) { tokensEl.value = String(Number(thresholds.tokens) || 0); tokensEl.disabled = !isSuper; }
-        if (costEl) { costEl.value = String(Number(thresholds.cost) || 0); costEl.disabled = !isSuper; }
-        if (saveBtn) saveBtn.disabled = !isSuper;
-        renderUsageAlerts(data.alerts || []);
-        const cards = document.getElementById('usage-summary-cards');
-        if (cards) {
-          cards.innerHTML = [
-            ['请求数', usageNumber(totals.requests)],
-            ['输入 token', usageNumber(totals.prompt_tokens)],
-            ['输出 token', usageNumber(totals.completion_tokens)],
-            ['总 token', usageNumber(totals.total_tokens)],
-            ['估算成本(元)', Number(totals.est_cost || 0).toFixed(4)],
-            ['失败请求', usageNumber(totals.error_requests)]
-          ].map(function (pair) {
-            return '<div class="sysadmin-check" style="min-width:150px;">' + pair[0] + '：<b>' + pair[1] + '</b></div>';
-          }).join('');
-        }
-        const modelBody = document.getElementById('usage-model-tbody');
-        if (modelBody) {
-          const rows = data.by_model || [];
-          modelBody.innerHTML = rows.length ? rows.map(function (row) {
-            return '<tr><td>' + escapeHtml(row.model_name || '—') + (row.provider ? ' <span class="sysadmin-hint">' + escapeHtml(row.provider) + '</span>' : '') + '</td>'
-              + '<td>' + usageNumber(row.requests) + '</td><td>' + usageNumber(row.prompt_tokens) + '</td><td>' + usageNumber(row.completion_tokens) + '</td>'
-              + '<td>' + Number(row.est_cost || 0).toFixed(4) + '</td></tr>';
-          }).join('') : '<tr><td colspan="5" style="text-align:center;color:#909399;">暂无数据</td></tr>';
-        }
-        const userBody = document.getElementById('usage-user-tbody');
-        if (userBody) {
-          const rows = data.by_user || [];
-          userBody.innerHTML = rows.length ? rows.map(function (row) {
-            return '<tr><td>' + escapeHtml(row.username || row.user_id || '—') + '</td><td>' + usageNumber(row.requests) + '</td><td>' + usageNumber(row.total_tokens) + '</td><td>' + Number(row.est_cost || 0).toFixed(4) + '</td></tr>';
-          }).join('') : '<tr><td colspan="4" style="text-align:center;color:#909399;">暂无数据</td></tr>';
-        }
-        const dayBody = document.getElementById('usage-day-tbody');
-        if (dayBody) {
-          const rows = data.by_day || [];
-          dayBody.innerHTML = rows.length ? rows.map(function (row) {
-            return '<tr><td>' + escapeHtml(row.date || '—') + '</td><td>' + usageNumber(row.requests) + '</td><td>' + usageNumber(row.total_tokens) + '</td><td>' + Number(row.est_cost || 0).toFixed(4) + '</td></tr>';
-          }).join('') : '<tr><td colspan="4" style="text-align:center;color:#909399;">暂无数据</td></tr>';
-        }
-        if (statusEl) statusEl.innerText = '统计范围：最近 ' + usageState.days + ' 天';
-      } catch (e) {
-        if (statusEl) statusEl.innerText = '';
-        showToast((e && e.message) || '加载用量失败');
-      }
-    }
-    window.loadUsageSummary = loadUsageSummary;
-
-    function exportUsageCsv() {
-      const url = '/api/admin/usage/export?days=' + encodeURIComponent(usageState.days);
-      try {
-        const a = document.createElement('a');
-        a.href = url;
-        a.rel = 'noopener';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      } catch (e) {
-        window.open(url);
-      }
-      showToast('已开始导出用量 CSV');
-    }
-    window.exportUsageCsv = exportUsageCsv;
-
-    /** V1.65：用量逐条明细导出（fetch→blob，才能把 400/超限错误提示出来） */
-    async function exportUsageDetailCsv() {
-      const btn = document.getElementById('usage-detail-export-btn');
-      if (btn) btn.disabled = true;
-      try {
-        const url = '/api/admin/usage/export?mode=detail&days=' + encodeURIComponent(usageState.days);
-        const res = await fetch(url);
-        const contentType = String(res.headers.get('content-type') || '');
-        if (!res.ok || contentType.indexOf('text/csv') < 0) {
-          let payload = null;
-          try { payload = await res.json(); } catch (e) { payload = null; }
-          if (payload && payload.code === 'TOO_MANY_ROWS') {
-            showToast(`数据过多（${payload.total} 条 > 上限 ${payload.max_rows}），请缩小时间范围后重试`);
-          } else {
-            showToast((payload && (payload.error || payload.message)) || '导出失败');
-          }
-          return;
-        }
-        const blob = await res.blob();
-        const disposition = String(res.headers.get('content-disposition') || '');
-        const match = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
-        const fileName = match ? decodeURIComponent(match[1]) : `usage-detail-${usageState.days}d.csv`;
-        const objectUrl = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = objectUrl;
-        a.download = fileName;
-        a.rel = 'noopener';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(objectUrl), 4000);
-        showToast(`已导出最近 ${usageState.days} 天明细`);
-      } catch (e) {
-        showToast((e && e.message) || '导出失败');
-      } finally {
-        if (btn) btn.disabled = false;
-      }
-    }
-    window.exportUsageDetailCsv = exportUsageDetailCsv;
-
-    async function saveUsageAlerts() {
-      if (!(currentUserInfo && currentUserInfo.role === 'superadmin')) { showToast('仅超级管理员可修改告警阈值'); return; }
-      const tokensEl = document.getElementById('usage-alert-tokens');
-      const costEl = document.getElementById('usage-alert-cost');
-      const tokens = Number(tokensEl && tokensEl.value !== '' ? tokensEl.value : 0);
-      const cost = Number(costEl && costEl.value !== '' ? costEl.value : 0);
-      if (!isFinite(tokens) || tokens < 0 || !isFinite(cost) || cost < 0) {
-        showToast('阈值需为不小于 0 的数字（0 = 关闭）');
-        return;
-      }
-      try {
-        const d = await safeFetchJson('/api/admin/usage/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ alert_daily_tokens: tokens, alert_daily_cost: cost }) });
-        showToast((d && (d.success ? (d.message || '告警阈值已保存') : (d.error || d.message))) || '保存失败');
-        if (d && d.success) await loadUsageSummary();
-      } catch (e) { showToast((e && e.message) || '保存失败'); }
-    }
-    window.saveUsageAlerts = saveUsageAlerts;
 
     // ---------- V1.63：项目所有权移交 ----------
     async function openProjectTransfer(projectId) {

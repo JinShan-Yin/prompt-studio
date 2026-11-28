@@ -40,7 +40,7 @@ import { parseMarkdownChunks } from './lib/markdownChunker.js'; // v1.61：本�
 // 一、常量与运行环境
 // ============================================================
 
-const APP_VERSION = '1.67.1';
+const APP_VERSION = '1.68.0';
 const PORT = Number(process.env.PORT) || 3100;
 /** V1.63：知识库单文件上传上限（MB），前端通过 /api/auth/config 读取 */
 const KB_MAX_FILE_MB = Math.max(1, Math.min(200, Number(process.env.KB_MAX_FILE_MB) || 20));
@@ -219,105 +219,6 @@ function resolveSessionSecret() {
     console.warn('[session] 写入 .session-secret 失败，使用临时密钥:', e.message);
   }
   return generated;
-}
-
-/** 功能组定义（与前端 3 个 Tab 一一对应；v1.67 起移除评测） */
-const FEATURE_DEFS = [
-  { key: 'edit', label: '提示词编辑' },
-  { key: 'kb', label: '知识库管理' },
-  { key: 'snapshot', label: '提交记录' },
-];
-const FEATURE_KEYS = FEATURE_DEFS.map((item) => item.key);
-/** 默认矩阵：全开，升级后行为与 V1.61 完全一致 */
-const DEFAULT_FEATURE_MATRIX = {
-  user: { edit: true, kb: true, snapshot: true },
-  teamadmin: { edit: true, kb: true, snapshot: true },
-};
-/** 功能门禁只覆盖对应接口；项目树/模型/备份/系统管理属于始终可用的基线功能 */
-const FEATURE_ROUTE_RULES = [
-  ['edit', /^\/api\/(context\/|prompt\/assemble|templates\/|ai\/polish)/],
-  ['kb', /^\/api\/kb\//],
-  ['snapshot', /^\/api\/(snapshots\/|gate\/export)/],
-];
-
-/** 解析个人功能覆盖 JSON（只认 3 个 key 的布尔值，坏数据静默忽略） */
-function parseFeatureOverrides(raw) {
-  if (!raw) return {};
-  try {
-    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    const out = {};
-    for (const key of FEATURE_KEYS) {
-      if (typeof parsed[key] === 'boolean') out[key] = parsed[key];
-    }
-    return out;
-  } catch (e) {
-    return {};
-  }
-}
-
-let featureMatrixCache = null;
-/** 角色默认矩阵（读 app_settings，缺失/损坏回落全开） */
-function getFeatureMatrix() {
-  if (featureMatrixCache) return featureMatrixCache;
-  const matrix = JSON.parse(JSON.stringify(DEFAULT_FEATURE_MATRIX));
-  try {
-    const row = db.prepare("SELECT value FROM app_settings WHERE key = 'feature_matrix'").get();
-    if (row && row.value) {
-      const parsed = JSON.parse(row.value);
-      for (const role of ['user', 'teamadmin']) {
-        for (const key of FEATURE_KEYS) {
-          if (parsed && parsed[role] && typeof parsed[role][key] === 'boolean') matrix[role][key] = parsed[role][key];
-        }
-      }
-    }
-  } catch (e) {
-    console.warn('[features] 读取功能矩阵失败，使用默认值:', e.message);
-  }
-  featureMatrixCache = matrix;
-  return featureMatrixCache;
-}
-function invalidateFeatureMatrixCache() {
-  featureMatrixCache = null;
-}
-
-/** 解析某用户最终生效的功能集合：超管全开 → 角色默认 → 个人覆盖 */
-function resolveUserFeatures(user) {
-  const all = {};
-  for (const key of FEATURE_KEYS) all[key] = true;
-  if (!user) return all;
-  if (user.role === 'superadmin') return all;
-  const matrix = getFeatureMatrix();
-  const base = matrix[user.role] || matrix.user || {};
-  const overrides = parseFeatureOverrides(user.feature_overrides);
-  const features = {};
-  for (const key of FEATURE_KEYS) {
-    features[key] = typeof overrides[key] === 'boolean' ? overrides[key] : !!base[key];
-  }
-  return features;
-}
-
-/** 账号是否可用（V1.62 账号治理） */
-function isUserActive(user) {
-  return !!user && String(user.status || 'active') === 'active';
-}
-
-/** 功能门禁中间件：挂在 authGate 之后，超管直通，关闭则 403 */
-function featureGate(req, res, next) {
-  if (!req.path.startsWith('/api/')) return next();
-  const rule = FEATURE_ROUTE_RULES.find(([, pattern]) => pattern.test(req.path));
-  if (!rule) return next();
-  const user = getSessionUser(req);
-  if (!user) return sendJson(res, 401, { success: false, code: 'UNAUTHORIZED', error: '未登录或会话已过期' });
-  if (user.role === 'superadmin') return next();
-  const features = resolveUserFeatures(user);
-  if (features[rule[0]]) return next();
-  return sendJson(res, 403, {
-    success: false,
-    code: 'FEATURE_DISABLED',
-    feature: rule[0],
-    error: '该功能已被管理员关闭，如需开通请联系管理员',
-  });
 }
 
 // ---------- 备份目录与启动前快照 ----------
@@ -638,7 +539,6 @@ function initDb() {
       CREATE TABLE IF NOT EXISTS users ( id TEXT PRIMARY KEY, username TEXT UNIQUE, password_hash TEXT, role TEXT, team_id TEXT, need_change_password INTEGER, trial_count INTEGER DEFAULT 0, created_at TEXT );
       CREATE TABLE IF NOT EXISTS audit_logs ( id TEXT PRIMARY KEY, user_id TEXT, action TEXT, target_type TEXT, target_id TEXT, detail TEXT, created_at TEXT );
       CREATE TABLE IF NOT EXISTS app_settings ( key TEXT PRIMARY KEY, value TEXT );
-      CREATE TABLE IF NOT EXISTS project_grants ( id TEXT PRIMARY KEY, project_id TEXT NOT NULL, grantee_user_id TEXT NOT NULL, granted_by TEXT, created_at TEXT, UNIQUE(project_id, grantee_user_id) );
       CREATE TABLE IF NOT EXISTS project_pins ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, project_id TEXT NOT NULL, created_at TEXT, UNIQUE(user_id, project_id) );
     `);
     const userCount = database.prepare('SELECT COUNT(*) c FROM users').get().c;
@@ -671,8 +571,7 @@ function initDb() {
     // V5.0 终极 QA 修复：审计日志分级 + IP（幂等）
     addColumnIfMissing('audit_logs', 'level', "TEXT DEFAULT 'Info'");
     addColumnIfMissing('audit_logs', 'ip', "TEXT DEFAULT ''");
-    // V1.62：账号治理 + 个人功能权限
-    addColumnIfMissing('users', 'feature_overrides', "TEXT DEFAULT ''");
+    // V1.62：账号治理
     addColumnIfMissing('users', 'status', "TEXT DEFAULT 'active'");
     addColumnIfMissing('users', 'session_version', 'INTEGER DEFAULT 1');
     addColumnIfMissing('users', 'last_login_at', "TEXT DEFAULT ''");
@@ -682,17 +581,6 @@ function initDb() {
       database.prepare("UPDATE audit_logs SET level = 'Info' WHERE level IS NULL OR level = ''").run();
     } catch (e) {
       console.error('[v5] 审计日志 level 回填失败（已跳过）:', e.message);
-    }
-
-    // V1.62：初始化角色默认功能矩阵（不存在时写入全开默认值）
-    try {
-      const matrixRow = database.prepare("SELECT value FROM app_settings WHERE key = 'feature_matrix'").get();
-      if (!matrixRow) {
-        database.prepare("INSERT INTO app_settings (key, value) VALUES ('feature_matrix', ?)").run(JSON.stringify(DEFAULT_FEATURE_MATRIX));
-        console.log('[v1.62] 已初始化默认功能矩阵（全部开放）');
-      }
-    } catch (e) {
-      console.warn('[v1.62] 初始化功能矩阵失败（使用默认值）:', e.message);
     }
 
     const adminRow = database.prepare("SELECT id FROM users WHERE role = 'superadmin' ORDER BY rowid ASC LIMIT 1").get()
@@ -762,21 +650,8 @@ function initDb() {
       ensureColumn(table, 'deleted_by', "TEXT DEFAULT ''");
       ensureColumn(table, 'deleted_batch', "TEXT DEFAULT ''");
     }
-    // 3) 模型单价（元 / 百万 token）
-    ensureColumn('model_configs', 'price_input_per_m', 'REAL DEFAULT 0');
-    ensureColumn('model_configs', 'price_output_per_m', 'REAL DEFAULT 0');
-    // 4) 新表与索引
+    // 3) 新表与索引
     database.exec(`
-      CREATE TABLE IF NOT EXISTS read_grants (
-        id TEXT PRIMARY KEY,
-        scope_type TEXT NOT NULL,
-        scope_id TEXT NOT NULL,
-        grantee_type TEXT NOT NULL,
-        grantee_id TEXT DEFAULT '',
-        granted_by TEXT DEFAULT '',
-        created_at TEXT DEFAULT '',
-        UNIQUE(scope_type, scope_id, grantee_type, grantee_id)
-      );
       CREATE TABLE IF NOT EXISTS company_pins (
         id TEXT PRIMARY KEY,
         user_id TEXT NOT NULL,
@@ -784,56 +659,59 @@ function initDb() {
         created_at TEXT,
         UNIQUE(user_id, company_id)
       );
-      CREATE TABLE IF NOT EXISTS llm_usage (
-        id TEXT PRIMARY KEY,
-        user_id TEXT DEFAULT '',
-        project_id TEXT DEFAULT '',
-        provider TEXT DEFAULT '',
-        model_name TEXT DEFAULT '',
-        route_kind TEXT DEFAULT '',
-        purpose TEXT DEFAULT '',
-        status TEXT DEFAULT '',
-        prompt_tokens INTEGER DEFAULT 0,
-        completion_tokens INTEGER DEFAULT 0,
-        total_tokens INTEGER DEFAULT 0,
-        latency_ms INTEGER DEFAULT 0,
-        created_at TEXT DEFAULT ''
-      );
       CREATE INDEX IF NOT EXISTS idx_kb_items_project ON kb_items(project_id);
       CREATE INDEX IF NOT EXISTS idx_snapshots_project ON snapshots(project_id, created_at);
       CREATE INDEX IF NOT EXISTS idx_eval_runs_project ON eval_runs(project_id, created_at);
-      CREATE INDEX IF NOT EXISTS idx_llm_usage_created ON llm_usage(created_at);
-      CREATE INDEX IF NOT EXISTS idx_llm_usage_user ON llm_usage(user_id, created_at);
       -- V1.65：审计日志分页/筛选索引（此前无任何索引）
       CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at);
       CREATE INDEX IF NOT EXISTS idx_audit_logs_user ON audit_logs(user_id, created_at);
       CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action, created_at);
-      CREATE INDEX IF NOT EXISTS idx_read_grants_scope ON read_grants(scope_type, scope_id);
       CREATE INDEX IF NOT EXISTS idx_company_pins_user ON company_pins(user_id);
       CREATE INDEX IF NOT EXISTS idx_companies_deleted ON companies(deleted_at);
       CREATE INDEX IF NOT EXISTS idx_projects_deleted ON projects(deleted_at);
       CREATE INDEX IF NOT EXISTS idx_kb_items_deleted ON kb_items(deleted_at);
       CREATE INDEX IF NOT EXISTS idx_snapshots_deleted ON snapshots(deleted_at);
     `);
-    // 5) 旧「单项目 → 单用户」授权幂等迁入 read_grants（旧表保留，便于回滚）
-    try {
-      const legacyGrants = database.prepare('SELECT project_id, grantee_user_id, granted_by, created_at FROM project_grants').all();
-      const insertGrant = database.prepare('INSERT OR IGNORE INTO read_grants (id, scope_type, scope_id, grantee_type, grantee_id, granted_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
-      for (const grant of legacyGrants) {
-        if (!grant.project_id || !grant.grantee_user_id) continue;
-        insertGrant.run('rg-' + crypto.randomUUID().split('-')[0], 'project', grant.project_id, 'user', grant.grantee_user_id, grant.granted_by || '', grant.created_at || '');
-      }
-    } catch (e) {
-      console.warn('[v1.63] 旧授权迁移失败（不影响启动）:', e.message);
-    }
-    // 6) 回收站保留期默认 30 天
+    // 4) 回收站保留期默认 30 天
     try {
       const retentionRow = database.prepare("SELECT value FROM app_settings WHERE key = 'recycle_retention_days'").get();
       if (!retentionRow) database.prepare("INSERT INTO app_settings (key, value) VALUES ('recycle_retention_days', '30')").run();
     } catch (e) { /* ignore */ }
-    console.log('[v1.63] 数据库升级完成（评测历史/回收站/授权/用量）');
+    console.log('[v1.63] 数据库升级完成（评测历史/回收站）');
   } catch (e) {
     console.error('[v1.63] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
+  }
+
+  // ============================================================
+  // v1.68：轻量化批次 1 —— 彻底删除功能权限 / 只读授权 / 用量看板
+  // 破坏性迁移：事务内删表/删列，升级前必须先备份 data/newrock.db（含 -wal/-shm）
+  // ============================================================
+  try {
+    const hasTable = (name) => !!database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
+    const hasColumn = (table, column) => {
+      try { return database.prepare('PRAGMA table_info(' + table + ')').all().some((c) => c.name === column); } catch (e) { return false; }
+    };
+    const dropped = [];
+    database.transaction(() => {
+      for (const table of ['read_grants', 'project_grants', 'llm_usage']) {
+        if (hasTable(table)) { database.exec('DROP TABLE IF EXISTS ' + table + ';'); dropped.push(table); }
+      }
+      if (hasColumn('users', 'feature_overrides')) {
+        database.exec('ALTER TABLE users DROP COLUMN feature_overrides;');
+        dropped.push('users.feature_overrides');
+      }
+      for (const column of ['price_input_per_m', 'price_output_per_m']) {
+        if (hasColumn('model_configs', column)) {
+          database.exec('ALTER TABLE model_configs DROP COLUMN ' + column + ';');
+          dropped.push('model_configs.' + column);
+        }
+      }
+      database.prepare("DELETE FROM app_settings WHERE key = 'feature_matrix' OR key LIKE 'usage_alert_%'").run();
+    })();
+    if (dropped.length > 0) console.log('[v1.68] 已删除表/列:', dropped.join(', '));
+    console.log('[v1.68] 数据库升级完成（移除功能权限/只读授权/用量看板）');
+  } catch (e) {
+    console.error('[v1.68] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
   }
 
   return database;
@@ -1328,45 +1206,10 @@ function buildEnvLlmConfig(temperature) {
   };
 }
 
-/** V1.63：记录一次 LLM 调用的 token / 耗时（失败绝不阻断主流程） */
-function recordLlmUsage(meta, usage, status, latencyMs, errorText) {
-  try {
-    const store = requestContext.getStore() || {};
-    const safeUsage = usage && typeof usage === 'object' ? usage : {};
-    const promptTokens = Math.max(0, Number(safeUsage.prompt_tokens) || 0);
-    const completionTokens = Math.max(0, Number(safeUsage.completion_tokens) || 0);
-    const totalTokens = Math.max(0, Number(safeUsage.total_tokens) || (promptTokens + completionTokens));
-    db.prepare('INSERT INTO llm_usage (id, user_id, project_id, provider, model_name, route_kind, purpose, status, prompt_tokens, completion_tokens, total_tokens, latency_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(
-        'use-' + crypto.randomUUID().split('-')[0],
-        String(store.userId || ''),
-        String(store.projectId || ''),
-        String((meta && meta.provider) || ''),
-        String((meta && meta.modelName) || ''),
-        String((meta && meta.routeKind) || ''),
-        String((meta && meta.purpose) || 'chat'),
-        String(status || 'ok'),
-        promptTokens,
-        completionTokens,
-        totalTokens,
-        Math.max(0, Number(latencyMs) || 0),
-        new Date().toISOString(),
-      );
-  } catch (e) {
-    // 用量统计不得影响业务调用
-  }
-}
-
-/** 发起一次 Chat Completions 请求（含超时；错误由上层统一脱敏；V1.63 记录 usage） */
+/** 发起一次 Chat Completions 请求（含超时；错误由上层统一脱敏） */
 async function requestChatCompletion(config, messages, timeoutOrOptions = LLM_REQUEST_TIMEOUT_MS) {
   const options = timeoutOrOptions && typeof timeoutOrOptions === 'object' ? timeoutOrOptions : { timeoutMs: timeoutOrOptions };
   const timeoutMs = Number.isFinite(Number(options.timeoutMs)) ? Number(options.timeoutMs) : LLM_REQUEST_TIMEOUT_MS;
-  const meta = {
-    provider: String(options.provider || 'env'),
-    modelName: String(config.model_name || DEFAULT_LLM_CONFIG.model_name),
-    routeKind: String(options.routeKind || ''),
-    purpose: String(options.purpose || 'chat'),
-  };
   const startedAt = Date.now();
   const baseUrl = String(config.base_url || DEFAULT_LLM_CONFIG.base_url).replace(/\/$/, '');
   const apiKey = config.api_key;
@@ -1387,12 +1230,10 @@ async function requestChatCompletion(config, messages, timeoutOrOptions = LLM_RE
       throw new Error(`LLM 调用失败 (${response.status}): ${String(errorText).slice(0, 500)}`);
     }
     const data = await response.json();
-    recordLlmUsage(meta, data && data.usage, 'ok', Date.now() - startedAt, '');
     const content = data && data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : null;
     if (typeof content !== 'string') throw new Error('LLM 返回内容为空或格式异常');
     return content;
   } catch (error) {
-    recordLlmUsage(meta, null, 'error', Date.now() - startedAt, error && error.message);
     throw error;
   }
 }
@@ -1801,7 +1642,6 @@ function authGate(req, res, next) {
   return res.redirect(302, '/login.html');
 }
 app.use(authGate);
-app.use(featureGate);
 
 function getSessionUser(req) {
   return resolveSessionUser(req);
@@ -1815,7 +1655,6 @@ function publicUser(user) {
     trial_count: Number(user.trial_count) || 0,
     trial_limit: TRIAL_LIMIT,
     status: user.status || 'active',
-    features: resolveUserFeatures(user),
   };
 }
 function requireLogin(req, res, next) {
@@ -1890,37 +1729,11 @@ function canReadPublicProject(project, user) {
   }
   return false;
 }
-/**
- * V1.63：统一只读授权判定（read_grants）
- * 命中条件：项目级或所属客户级授权 ∩（指定用户 / 指定团队 / 所有团队）
- * 客户级授权对该客户下后续新建项目自动生效。
- */
-function hasReadGrant(project, user) {
-  if (!project || !user) return false;
-  const projectId = String(project.id || '');
-  const companyId = String(project.company_id || '');
-  if (!projectId && !companyId) return false;
-  try {
-    const teamId = String(user.team_id || '').trim() || '__no_team__';
-    return !!db.prepare(
-      "SELECT 1 FROM read_grants WHERE ((scope_type = 'project' AND scope_id = ?) OR (scope_type = 'company' AND scope_id = ?)) AND ((grantee_type = 'user' AND grantee_id = ?) OR (grantee_type = 'team' AND grantee_id = ?) OR grantee_type = 'all') LIMIT 1"
-    ).get(projectId, companyId, String(user.id || ''), teamId);
-  } catch (e) {
-    return false;
-  }
-}
-/** V1.63：当前用户是否只能通过「只读授权」访问该项目（所有者/同团队团管不算） */
-function isReadOnlyGrantee(project, user) {
-  if (!project || !user) return false;
-  if (canAccessOwner(project.user_id, user)) return false;
-  return hasReadGrant(project, user);
-}
-/** V1.62：统一读权限判定（所有者 / 公共参考 / 只读授权） */
+/** V1.62：统一读权限判定（所有者 / 公共参考；V1.68 起移除只读授权） */
 function canReadProject(project, user) {
   if (!project) return false;
   return canAccessOwner(project.user_id, user)
-    || canReadPublicProject(project, user)
-    || hasReadGrant(project, user);
+    || canReadPublicProject(project, user);
 }
 /** V1.63：行是否在回收站（'' 与 NULL 都视为未删除） */
 function isRowDeleted(row) {
@@ -1944,10 +1757,9 @@ function requireProjectAccess(projectId, user, options = {}) {
   if (!canReadProject(project, user)) throw httpError(403, '无权访问该项目');
   return project;
 }
-/** 写操作校验：共享只读授权、公共参考项目均禁止修改（超管管理场景除外） */
+/** 写操作校验：公共参考项目禁止修改（超管管理场景除外） */
 function requireProjectWritable(projectId, user) {
   const project = requireProjectAccess(projectId, user);
-  if (isReadOnlyGrantee(project, user)) throw httpError(403, '该项目为共享只读权限，无权修改');
   if (Number(project.is_public) === 1 && (!user || user.role !== 'superadmin')) {
     throw httpError(403, '无权修改公共项目');
   }
@@ -1955,7 +1767,6 @@ function requireProjectWritable(projectId, user) {
 }
 /** 已有项目行时的写保护（KB 等通过 project 行校验的场景） */
 function assertProjectWritableByRow(project, user) {
-  if (project && isReadOnlyGrantee(project, user)) throw httpError(403, '该项目为共享只读权限，无权修改');
   if (project && Number(project.is_public) === 1 && (!user || user.role !== 'superadmin')) {
     throw httpError(403, '无权修改公共项目');
   }
@@ -2218,15 +2029,13 @@ function toAdminUserRow(row, teamNames) {
     created_at: row.created_at || '',
     last_login_at: row.last_login_at || '',
     status: row.status || 'active',
-    features: resolveUserFeatures(row),
-    overrides: parseFeatureOverrides(row.feature_overrides),
   };
 }
 
 route(['GET'], '/api/admin/users', async (req, res) => {
   const user = currentSessionUser(req);
   if (!user || !['superadmin', 'teamadmin'].includes(user.role)) return sendJson(res, 403, { success: false, error: '需要管理权限' });
-  const columns = 'id, username, role, team_id, need_change_password, trial_count, created_at, status, last_login_at, feature_overrides';
+  const columns = 'id, username, role, team_id, need_change_password, trial_count, created_at, status, last_login_at';
   let rows;
   if (user.role === 'superadmin') {
     rows = db.prepare(`SELECT ${columns} FROM users ORDER BY created_at ASC`).all();
@@ -2270,34 +2079,6 @@ route(['POST'], '/api/admin/users/create', async (req, res) => {
   }
   logAction(admin.id, 'admin_create_user', 'user', id, `username=${username} role=${role} team=${teamId}`);
   return sendJson(res, 200, { success: true, id, message: '账号已创建' });
-});
-
-/** V1.62：个人功能权限（三态：true/false 覆盖，缺省=跟随角色） */
-route(['POST'], '/api/admin/users/features', async (req, res) => {
-  const admin = currentSessionUser(req);
-  if (!admin || !['superadmin', 'teamadmin'].includes(admin.role)) return sendJson(res, 403, { success: false, error: '需要管理权限' });
-  const body = req.body || {};
-  const targetId = typeof body.user_id === 'string' ? body.user_id.trim() : '';
-  const target = targetId ? db.prepare('SELECT * FROM users WHERE id = ?').get(targetId) : null;
-  if (!target) return sendJson(res, 404, { success: false, error: '用户不存在' });
-  if (target.role === 'superadmin') {
-    return sendJson(res, 403, { success: false, code: 'SUPERADMIN_LOCKED', error: '超级管理员功能权限永久全开，不可修改' });
-  }
-  if (admin.role === 'teamadmin' && (target.role !== 'user' || (target.team_id || '') !== (admin.team_id || ''))) {
-    return sendJson(res, 403, { success: false, error: '团管只能调整本团队普通用户' });
-  }
-  const next = {};
-  const raw = body.overrides;
-  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-    for (const key of FEATURE_KEYS) {
-      if (typeof raw[key] === 'boolean') next[key] = raw[key];
-    }
-  }
-  const stored = Object.keys(next).length ? JSON.stringify(next) : '';
-  db.prepare('UPDATE users SET feature_overrides = ? WHERE id = ?').run(stored, target.id);
-  logAction(admin.id, 'admin_user_features', 'user', target.id, stored || 'follow-role');
-  const fresh = { ...target, feature_overrides: stored };
-  return sendJson(res, 200, { success: true, overrides: next, features: resolveUserFeatures(fresh), message: '功能权限已更新' });
 });
 
 /** V1.62：启用/禁用账号（禁用即踢下线） */
@@ -2374,8 +2155,6 @@ route(['POST'], '/api/admin/users/delete', async (req, res) => {
   try {
     if (total === 0) {
       db.transaction(() => {
-        db.prepare('DELETE FROM read_grants WHERE (grantee_type = ? AND grantee_id = ?) OR granted_by = ?').run('user', target.id, target.id);
-        db.prepare('DELETE FROM project_grants WHERE grantee_user_id = ? OR granted_by = ?').run(target.id, target.id);
         db.prepare('DELETE FROM project_pins WHERE user_id = ?').run(target.id);
         db.prepare('DELETE FROM company_pins WHERE user_id = ?').run(target.id);
         db.prepare('DELETE FROM model_configs WHERE user_id = ?').run(target.id);
@@ -2389,10 +2168,6 @@ route(['POST'], '/api/admin/users/delete', async (req, res) => {
         for (const table of ['companies', 'projects', 'kb_items', 'snapshots', 'prompt_templates', 'model_configs']) {
           db.prepare(`UPDATE ${table} SET user_id = ? WHERE user_id = ?`).run(admin.id, target.id);
         }
-        db.prepare('UPDATE read_grants SET granted_by = ? WHERE granted_by = ?').run(admin.id, target.id);
-        db.prepare('UPDATE project_grants SET granted_by = ? WHERE granted_by = ?').run(admin.id, target.id);
-        db.prepare('DELETE FROM read_grants WHERE grantee_type = ? AND grantee_id = ?').run('user', target.id);
-        db.prepare('DELETE FROM project_grants WHERE grantee_user_id = ?').run(target.id);
         db.prepare('DELETE FROM project_pins WHERE user_id = ?').run(target.id);
         db.prepare('DELETE FROM company_pins WHERE user_id = ?').run(target.id);
         db.prepare('DELETE FROM users WHERE id = ?').run(target.id);
@@ -2412,8 +2187,6 @@ route(['POST'], '/api/admin/users/delete', async (req, res) => {
     db.transaction(() => {
       db.prepare('DELETE FROM model_configs WHERE user_id = ?').run(target.id);
       db.prepare('DELETE FROM prompt_templates WHERE user_id = ?').run(target.id);
-      db.prepare('DELETE FROM read_grants WHERE (grantee_type = ? AND grantee_id = ?) OR granted_by = ?').run('user', target.id, target.id);
-      db.prepare('DELETE FROM project_grants WHERE grantee_user_id = ? OR granted_by = ?').run(target.id, target.id);
       db.prepare('DELETE FROM project_pins WHERE user_id = ?').run(target.id);
       db.prepare('DELETE FROM company_pins WHERE user_id = ?').run(target.id);
       db.prepare('DELETE FROM users WHERE id = ?').run(target.id);
@@ -2480,32 +2253,6 @@ route(['POST'], '/api/admin/users/assign-team', async (req, res) => {
   db.prepare('UPDATE users SET team_id = ?, role = ?, session_version = COALESCE(session_version, 1) + 1 WHERE id = ?').run(teamId, nextRole, target.id);
   logAction(admin.id, 'assign_team', 'user', target.id, `team=${teamId} role=${nextRole}`, 'Warn');
   sendJson(res, 200, { success: true, message: '团队分配成功' });
-});
-
-/** V1.62：读取功能定义与角色默认矩阵（管理端） */
-route(['GET'], '/api/admin/features', async (req, res) => {
-  const admin = currentSessionUser(req);
-  if (!admin || !['superadmin', 'teamadmin'].includes(admin.role)) return sendJson(res, 403, { success: false, error: '需要管理权限' });
-  return sendJson(res, 200, { success: true, data: { features: FEATURE_DEFS, matrix: getFeatureMatrix() } });
-});
-
-/** V1.62：更新角色默认功能矩阵（仅超管；超管自身永远全开） */
-route(['POST'], '/api/admin/features/matrix', async (req, res) => {
-  const admin = currentSessionUser(req);
-  if (!admin || admin.role !== 'superadmin') return sendJson(res, 403, { success: false, error: '仅超级管理员可调整功能矩阵' });
-  const raw = (req.body || {}).matrix;
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return sendJson(res, 400, { success: false, error: 'matrix 必须是对象' });
-  const next = JSON.parse(JSON.stringify(DEFAULT_FEATURE_MATRIX));
-  for (const role of ['user', 'teamadmin']) {
-    for (const key of FEATURE_KEYS) {
-      if (raw[role] && typeof raw[role][key] === 'boolean') next[role][key] = raw[role][key];
-    }
-  }
-  db.prepare("INSERT INTO app_settings (key, value) VALUES ('feature_matrix', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
-    .run(JSON.stringify(next));
-  invalidateFeatureMatrixCache();
-  logAction(admin.id, 'admin_feature_matrix', 'settings', 'feature_matrix', JSON.stringify(next));
-  return sendJson(res, 200, { success: true, matrix: next, message: '角色默认功能权限已保存' });
 });
 
 /** V1.62：备份列表 / 立即备份（仅超管） */
@@ -2637,292 +2384,6 @@ route(['GET'], '/api/admin/audit-logs', async (req, res) => {
 // ------------------------------------------------------------
 // 4.1 语境接口
 // ------------------------------------------------------------
-
-// ---------- V1.63：LLM 用量 / 成本汇总（管理员；团管按团队） ----------
-/** V1.65：模型单价表（同名列取较高单价，避免不同用户配置差异导致失真）；聚合与逐条明细共用 */
-function getModelPriceMap() {
-  const priceMap = new Map();
-  try {
-    for (const row of db.prepare('SELECT model_name, price_input_per_m, price_output_per_m FROM model_configs').all()) {
-      const key = String(row.model_name || '');
-      const next = { input: Number(row.price_input_per_m) || 0, output: Number(row.price_output_per_m) || 0 };
-      const prev = priceMap.get(key);
-      if (!prev || next.input + next.output >= prev.input + prev.output) priceMap.set(key, next);
-    }
-  } catch (e) { /* ignore */ }
-  return priceMap;
-}
-/** 单次调用成本估算（与汇总口径一致） */
-function estimateUsageCost(priceMap, row) {
-  const price = priceMap.get(String(row.model_name || '')) || { input: 0, output: 0 };
-  const prompt = Math.max(0, Number(row.prompt_tokens) || 0);
-  const completion = Math.max(0, Number(row.completion_tokens) || 0);
-  return (prompt * price.input + completion * price.output) / 1000000;
-}
-function collectUsageSummary(admin, days) {
-  const from = new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10);
-  const ids = visibleOwnerIds(admin);
-  const selectSql = 'SELECT user_id, project_id, provider, model_name, purpose, status, prompt_tokens, completion_tokens, total_tokens, created_at FROM llm_usage WHERE created_at >= ?';
-  let rows = [];
-  if (ids === null) {
-    rows = db.prepare(selectSql + ' ORDER BY rowid DESC LIMIT 100000').all(from);
-  } else if (ids.length > 0) {
-    rows = db.prepare(selectSql + ` AND user_id IN (${ids.map(() => '?').join(', ')}) ORDER BY rowid DESC LIMIT 100000`).all(from, ...ids);
-  }
-  const priceMap = getModelPriceMap();
-  const usernames = new Map();
-  try {
-    for (const u of db.prepare('SELECT id, username FROM users').all()) usernames.set(u.id, u.username || '');
-  } catch (e) { /* ignore */ }
-  const emptyAgg = () => ({ requests: 0, prompt_tokens: 0, completion_tokens: 0, total_tokens: 0, est_cost: 0 });
-  const totals = emptyAgg();
-  const byModel = new Map();
-  const byUser = new Map();
-  const byDay = new Map();
-  const byPurpose = new Map();
-  const byCombo = new Map();
-  let errorRequests = 0;
-  const addTo = (target, prompt, completion, total, cost, isError) => {
-    target.requests += 1;
-    target.prompt_tokens += prompt;
-    target.completion_tokens += completion;
-    target.total_tokens += total;
-    target.est_cost += cost;
-    if (isError) target.errors = (target.errors || 0) + 1;
-  };
-  for (const row of rows) {
-    const prompt = Math.max(0, Number(row.prompt_tokens) || 0);
-    const completion = Math.max(0, Number(row.completion_tokens) || 0);
-    const total = Math.max(0, Number(row.total_tokens) || (prompt + completion));
-    const price = priceMap.get(String(row.model_name || '')) || { input: 0, output: 0 };
-    const cost = (prompt * price.input + completion * price.output) / 1000000;
-    const isError = String(row.status || '') === 'error';
-    if (isError) errorRequests += 1;
-    addTo(totals, prompt, completion, total, cost, isError);
-    const modelKey = String(row.model_name || '(未记录)') + '|' + String(row.provider || '');
-    if (!byModel.has(modelKey)) byModel.set(modelKey, { model_name: row.model_name || '', provider: row.provider || '', ...emptyAgg() });
-    addTo(byModel.get(modelKey), prompt, completion, total, cost, isError);
-    const userKey = String(row.user_id || '');
-    if (!byUser.has(userKey)) byUser.set(userKey, { user_id: userKey, username: usernames.get(userKey) || (userKey ? userKey : '(未知)'), ...emptyAgg() });
-    addTo(byUser.get(userKey), prompt, completion, total, cost, isError);
-    const dayKey = String(row.created_at || '').slice(0, 10) || '(未知)';
-    if (!byDay.has(dayKey)) byDay.set(dayKey, { date: dayKey, ...emptyAgg() });
-    addTo(byDay.get(dayKey), prompt, completion, total, cost, isError);
-    const purposeKey = String(row.purpose || 'chat');
-    if (!byPurpose.has(purposeKey)) byPurpose.set(purposeKey, { purpose: purposeKey, ...emptyAgg() });
-    addTo(byPurpose.get(purposeKey), prompt, completion, total, cost, isError);
-    const comboKey = [dayKey, String(row.model_name || ''), String(row.provider || ''), purposeKey, userKey].join('\u0001');
-    if (!byCombo.has(comboKey)) {
-      byCombo.set(comboKey, { date: dayKey, model_name: row.model_name || '', provider: row.provider || '', purpose: purposeKey, user_id: userKey, username: usernames.get(userKey) || (userKey ? userKey : '(未知)'), ...emptyAgg() });
-    }
-    addTo(byCombo.get(comboKey), prompt, completion, total, cost, isError);
-  }
-  const roundCost = (value) => Math.round(value * 1000000) / 1000000;
-  const finalize = (item) => ({ ...item, est_cost: roundCost(item.est_cost) });
-  // V1.64：告警阈值（0 = 关闭）——今日总量 / 近 7 天日均
-  const thresholds = getUsageAlertSettings();
-  const todayKey = new Date().toISOString().slice(0, 10);
-  const dayKeyOffset = (offset) => new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
-  const todayAgg = byDay.get(todayKey) || { total_tokens: 0, est_cost: 0 };
-  let sum7Tokens = 0;
-  let sum7Cost = 0;
-  for (let i = 0; i < 7; i += 1) {
-    const agg = byDay.get(dayKeyOffset(i));
-    if (agg) { sum7Tokens += agg.total_tokens; sum7Cost += agg.est_cost; }
-  }
-  const avg7Tokens = sum7Tokens / 7;
-  const avg7Cost = sum7Cost / 7;
-  const alerts = [];
-  if (thresholds.tokens > 0) {
-    if (todayAgg.total_tokens > thresholds.tokens) alerts.push({ kind: 'tokens', scope: 'today', threshold: thresholds.tokens, actual: todayAgg.total_tokens, date: todayKey });
-    if (avg7Tokens > thresholds.tokens) alerts.push({ kind: 'tokens', scope: '7d_avg', threshold: thresholds.tokens, actual: Math.round(avg7Tokens), date: todayKey });
-  }
-  if (thresholds.cost > 0) {
-    if (todayAgg.est_cost > thresholds.cost) alerts.push({ kind: 'cost', scope: 'today', threshold: thresholds.cost, actual: roundCost(todayAgg.est_cost), date: todayKey });
-    if (avg7Cost > thresholds.cost) alerts.push({ kind: 'cost', scope: '7d_avg', threshold: thresholds.cost, actual: roundCost(avg7Cost), date: todayKey });
-  }
-  return {
-    data: {
-      range: { days, from },
-      totals: { ...finalize(totals), error_requests: errorRequests },
-      by_model: [...byModel.values()].map(finalize).sort((a, b) => b.total_tokens - a.total_tokens),
-      by_user: [...byUser.values()].map(finalize).sort((a, b) => b.total_tokens - a.total_tokens),
-      by_day: [...byDay.values()].map(finalize).sort((a, b) => String(a.date).localeCompare(String(b.date))),
-      by_purpose: [...byPurpose.values()].map(finalize).sort((a, b) => b.total_tokens - a.total_tokens),
-      thresholds,
-      alerts,
-      today: { date: todayKey, total_tokens: todayAgg.total_tokens, est_cost: roundCost(todayAgg.est_cost) },
-    },
-    combos: [...byCombo.values()].map((item) => ({ ...finalize(item), est_cost: roundCost(item.est_cost) }))
-      .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.model_name).localeCompare(String(b.model_name))),
-  };
-}
-
-route(['GET'], '/api/admin/usage/summary', async (req, res) => {
-  const admin = currentSessionUser(req);
-  if (!admin || !['superadmin', 'teamadmin'].includes(admin.role)) return sendJson(res, 403, { success: false, error: '需要管理权限' });
-  const days = Math.min(365, Math.max(1, Number(req.query.days) || 30));
-  const result = collectUsageSummary(admin, days);
-  sendJson(res, 200, { success: true, data: result.data });
-});
-
-/** CSV 单元格转义（逗号/引号/换行） */
-function csvCell(value) {
-  const text = String(value === null || value === undefined ? '' : value);
-  return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
-}
-/** V1.65：CSV 注入防护（文本单元格以 = + - @ 开头时前置单引号） */
-function csvText(value) {
-  const text = String(value === null || value === undefined ? '' : value);
-  return /^[=+\-@\t\r]/.test(text) ? "'" + text : text;
-}
-const USAGE_DETAIL_DEFAULT_ROWS = 50000;
-const USAGE_DETAIL_MAX_ROWS = 100000;
-const USAGE_DETAIL_HEADER = ['时间', '日期(UTC)', '用户', '项目', '提供方', '模型', '路由', '用途', '状态', '输入token', '输出token', '总token', '耗时ms', '估算成本(元)'];
-/** 明细导出的「合计」行（14 列） */
-function usageDetailTotalRow(sums) {
-  return ['合计', '', '', '', '', '', '', '', '', sums.prompt, sums.completion, sums.total, sums.latency, (Math.round(sums.cost * 1000000) / 1000000).toFixed(6)].map(csvCell).join(',');
-}
-
-/**
- * V1.64：用量 CSV 导出（按天 × 模型 × 用途 × 用户聚合；UTF-8 BOM）
- * V1.65：新增 mode=detail 逐条明细（默认/aggregate 时聚合输出完全不变）
- * 入参：mode / days(1-365) / from / to / user_id / model / purpose / status / max_rows(1-100000)
- */
-route(['GET'], '/api/admin/usage/export', async (req, res) => {
-  const admin = currentSessionUser(req);
-  if (!admin || !['superadmin', 'teamadmin'].includes(admin.role)) return sendJson(res, 403, { success: false, error: '需要管理权限' });
-  const days = Math.min(365, Math.max(1, Number(req.query.days) || 30));
-  const mode = String(req.query.mode || 'aggregate').toLowerCase();
-  if (mode !== 'aggregate' && mode !== 'detail') {
-    return sendJson(res, 400, { success: false, code: 'INVALID_MODE', error: 'mode 只支持 aggregate 或 detail' });
-  }
-  const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-
-  if (mode === 'detail') {
-    const fromRaw = String(req.query.from || '').trim();
-    const toRaw = String(req.query.to || '').trim();
-    let fromIso = '';
-    let toIso = '';
-    if (fromRaw) {
-      const ts = Date.parse(fromRaw);
-      if (!Number.isFinite(ts)) return sendJson(res, 400, { success: false, code: 'INVALID_RANGE', error: '起始时间不是合法时间' });
-      fromIso = new Date(ts).toISOString();
-    }
-    if (toRaw) {
-      const ts = Date.parse(toRaw);
-      if (!Number.isFinite(ts)) return sendJson(res, 400, { success: false, code: 'INVALID_RANGE', error: '结束时间不是合法时间' });
-      toIso = new Date(ts).toISOString();
-    }
-    if (fromIso && toIso && fromIso > toIso) {
-      return sendJson(res, 400, { success: false, code: 'INVALID_RANGE', error: '起始时间不能晚于结束时间' });
-    }
-    const maxRows = Math.min(USAGE_DETAIL_MAX_ROWS, Math.max(1, Math.floor(Number(req.query.max_rows) || USAGE_DETAIL_DEFAULT_ROWS)));
-    const ids = visibleOwnerIds(admin);
-    const where = [];
-    const params = [];
-    if (fromIso) { where.push('u.created_at >= ?'); params.push(fromIso); }
-    else { where.push('u.created_at >= ?'); params.push(new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10)); }
-    if (toIso) { where.push('u.created_at <= ?'); params.push(toIso); }
-    const userId = String(req.query.user_id || '').trim();
-    const modelName = String(req.query.model || '').trim();
-    const purpose = String(req.query.purpose || '').trim();
-    const status = String(req.query.status || '').trim();
-    if (userId) { where.push('u.user_id = ?'); params.push(userId); }
-    if (modelName) { where.push('u.model_name = ?'); params.push(modelName); }
-    if (purpose) { where.push('u.purpose = ?'); params.push(purpose); }
-    if (status) { where.push('u.status = ?'); params.push(status); }
-    if (ids !== null) {
-      if (ids.length === 0) {
-        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-        res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(`usage-detail-${stamp}.csv`)}`);
-        return res.send('\uFEFF' + [USAGE_DETAIL_HEADER.join(','), usageDetailTotalRow({ prompt: 0, completion: 0, total: 0, cost: 0, latency: 0 })].join('\r\n'));
-      }
-      where.push(`u.user_id IN (${ids.map(() => '?').join(', ')})`);
-      params.push(...ids);
-    }
-    const whereSql = ' WHERE ' + where.join(' AND ');
-    let total = 0;
-    try {
-      const totalRow = db.prepare('SELECT COUNT(*) AS c FROM llm_usage u' + whereSql).get(...params);
-      total = totalRow ? Number(totalRow.c) || 0 : 0;
-    } catch (e) {
-      return sendJson(res, 500, { success: false, error: '统计用量明细失败：' + e.message });
-    }
-    if (total > maxRows) {
-      return sendJson(res, 400, { success: false, code: 'TOO_MANY_ROWS', total, max_rows: maxRows, error: `明细共 ${total} 条，超过单次导出上限 ${maxRows} 条，请缩小时间范围` });
-    }
-    let rows = [];
-    try {
-      rows = db.prepare(
-        'SELECT u.created_at, u.user_id, u.project_id, u.provider, u.model_name, u.route_kind, u.purpose, u.status, u.prompt_tokens, u.completion_tokens, u.total_tokens, u.latency_ms, p.name AS project_name, us.username '
-        + 'FROM llm_usage u LEFT JOIN projects p ON p.id = u.project_id LEFT JOIN users us ON us.id = u.user_id'
-        + whereSql + ' ORDER BY u.rowid DESC LIMIT ?'
-      ).all(...params, maxRows);
-    } catch (e) {
-      return sendJson(res, 500, { success: false, error: '读取用量明细失败：' + e.message });
-    }
-    const priceMap = getModelPriceMap();
-    const lines = [USAGE_DETAIL_HEADER.join(',')];
-    const sums = { prompt: 0, completion: 0, total: 0, cost: 0, latency: 0 };
-    for (const row of rows) {
-      const prompt = Math.max(0, Number(row.prompt_tokens) || 0);
-      const completion = Math.max(0, Number(row.completion_tokens) || 0);
-      const tokenTotal = Math.max(0, Number(row.total_tokens) || (prompt + completion));
-      const cost = estimateUsageCost(priceMap, row);
-      const latency = Math.max(0, Number(row.latency_ms) || 0);
-      sums.prompt += prompt; sums.completion += completion; sums.total += tokenTotal; sums.cost += cost; sums.latency += latency;
-      lines.push([
-        row.created_at || '',
-        String(row.created_at || '').slice(0, 10),
-        csvText(row.username || row.user_id || ''),
-        csvText(row.project_name || ''),
-        csvText(row.provider || ''),
-        csvText(row.model_name || ''),
-        csvText(row.route_kind || ''),
-        csvText(row.purpose || ''),
-        csvText(row.status || ''),
-        prompt, completion, tokenTotal, latency, cost.toFixed(6),
-      ].map(csvCell).join(','));
-    }
-    lines.push(usageDetailTotalRow(sums));
-    const fileName = `usage-detail-${stamp}-${days}d.csv`;
-    logAction(admin.id, 'usage_export', 'usage', '', `mode=detail rows=${rows.length} days=${days} from=${fromIso || '-'} to=${toIso || '-'}`);
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`);
-    return res.send('\uFEFF' + lines.join('\r\n'));
-  }
-
-  const result = collectUsageSummary(admin, days);
-  const lines = [['日期', '模型', '提供方', '用途', '用户', '请求数', '输入token', '输出token', '总token', '估算成本(元)'].map(csvCell).join(',')];
-  for (const row of result.combos) {
-    lines.push([row.date, row.model_name, row.provider, row.purpose, row.username, row.requests, row.prompt_tokens, row.completion_tokens, row.total_tokens, Number(row.est_cost || 0).toFixed(6)].map(csvCell).join(','));
-  }
-  const totals = result.data.totals;
-  lines.push(['合计', '', '', '', '', totals.requests, totals.prompt_tokens, totals.completion_tokens, totals.total_tokens, Number(totals.est_cost || 0).toFixed(6)].map(csvCell).join(','));
-  const fileName = `usage-${stamp}-${days}d.csv`;
-  logAction(admin.id, 'usage_export', 'usage', '', `days=${days} rows=${result.combos.length}`);
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`);
-  res.send('\uFEFF' + lines.join('\r\n'));
-});
-
-/** V1.64：用量告警阈值（读取管理可见；写入仅超管）——合并注册避免同路径 405 */
-route(['GET', 'POST'], '/api/admin/usage/settings', async (req, res) => {
-  const admin = currentSessionUser(req);
-  if (!admin || !['superadmin', 'teamadmin'].includes(admin.role)) return sendJson(res, 403, { success: false, error: '需要管理权限' });
-  if (req.method === 'GET') return sendJson(res, 200, { success: true, data: getUsageAlertSettings() });
-  if (admin.role !== 'superadmin') return sendJson(res, 403, { success: false, error: '仅超级管理员可修改告警阈值' });
-  const body = req.body || {};
-  const tokens = Number(body.alert_daily_tokens);
-  const cost = Number(body.alert_daily_cost);
-  if (!Number.isFinite(tokens) || tokens < 0 || tokens > 1e12) return sendJson(res, 400, { success: false, error: 'token 阈值需为 0 ~ 1e12 的数字（0 = 关闭）' });
-  if (!Number.isFinite(cost) || cost < 0 || cost > 1e9) return sendJson(res, 400, { success: false, error: '成本阈值需为 0 ~ 1e9 的数字（0 = 关闭）' });
-  setAppSetting('usage_alert_daily_tokens', String(Math.floor(tokens)));
-  setAppSetting('usage_alert_daily_cost', String(cost));
-  logAction(admin.id, 'usage_alert_update', 'usage', '', `tokens=${Math.floor(tokens)} cost=${cost}`, 'Warn');
-  sendJson(res, 200, { success: true, message: '告警阈值已保存', data: getUsageAlertSettings() });
-});
 
 route(['GET'], '/api/context/get', async (req, res) => {
   const projectId = String(req.query.project_id || (req.body && req.body.project_id) || '');
@@ -3352,14 +2813,6 @@ function getAppSetting(key, fallback = '') {
 function setAppSetting(key, value) {
   db.prepare('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(String(key), String(value));
 }
-/** V1.64：用量告警阈值（0 = 关闭） */
-function getUsageAlertSettings() {
-  const tokensRaw = Number(getAppSetting('usage_alert_daily_tokens', '0'));
-  const costRaw = Number(getAppSetting('usage_alert_daily_cost', '0'));
-  const tokens = Number.isFinite(tokensRaw) && tokensRaw > 0 ? Math.floor(tokensRaw) : 0;
-  const cost = Number.isFinite(costRaw) && costRaw > 0 ? costRaw : 0;
-  return { tokens, cost };
-}
 /** V1.64：回收站各类型条数（与列表同一套归属过滤口径） */
 function countRecycleByType(user) {
   const ids = visibleOwnerIds(user);
@@ -3494,8 +2947,6 @@ function purgeRecycleEntityByTable(table, id) {
       for (const kbId of kbIds) db.prepare('DELETE FROM kb_item_versions WHERE item_id = ?').run(kbId);
       db.prepare('DELETE FROM kb_items WHERE project_id = ?').run(id);
       db.prepare('DELETE FROM snapshots WHERE project_id = ?').run(id);
-      db.prepare('DELETE FROM read_grants WHERE scope_type = ? AND scope_id = ?').run('project', id);
-      db.prepare('DELETE FROM project_grants WHERE project_id = ?').run(id);
       db.prepare('DELETE FROM project_pins WHERE project_id = ?').run(id);
       db.prepare('DELETE FROM projects WHERE id = ?').run(id);
     })();
@@ -3505,7 +2956,6 @@ function purgeRecycleEntityByTable(table, id) {
     db.transaction(() => {
       const projectIds = db.prepare('SELECT id FROM projects WHERE company_id = ?').all(id).map((r) => r.id);
       for (const pid of projectIds) purgeRecycleEntityByTable('projects', pid);
-      db.prepare('DELETE FROM read_grants WHERE scope_type = ? AND scope_id = ?').run('company', id);
       db.prepare('DELETE FROM company_pins WHERE company_id = ?').run(id);
       db.prepare('DELETE FROM companies WHERE id = ?').run(id);
     })();
@@ -3882,151 +3332,6 @@ route(['POST'], '/api/companies/pin', async (req, res) => {
   sendJson(res, 200, { success: true, pinned: pinned ? 1 : 0, message: pinned ? '已按公司置顶全部内容' : '已取消公司置顶' });
 });
 
-// ---------- V1.63：只读授权（客户级 / 项目级 × 用户 / 团队 / 所有团队） ----------
-function listGrantCompanies(admin) {
-  if (admin.role === 'superadmin') {
-    return db.prepare("SELECT id, name FROM companies WHERE COALESCE(deleted_at, '') = '' ORDER BY rowid ASC").all();
-  }
-  const ids = visibleOwnerIds(admin) || [];
-  if (ids.length === 0) return [];
-  return db.prepare(`SELECT id, name FROM companies WHERE COALESCE(deleted_at, '') = '' AND user_id IN (${ids.map(() => '?').join(', ')}) ORDER BY rowid ASC`).all(...ids);
-}
-function listGrantTeams(admin) {
-  if (admin.role === 'superadmin') return db.prepare('SELECT id, name FROM teams ORDER BY rowid ASC').all();
-  const teamId = String(admin.team_id || '').trim();
-  return teamId ? db.prepare('SELECT id, name FROM teams WHERE id = ?').all(teamId) : [];
-}
-function listGrantUsers(admin) {
-  if (admin.role === 'superadmin') {
-    return db.prepare("SELECT u.id, u.username, u.role, u.team_id, COALESCE(t.name, '') AS team_name FROM users u LEFT JOIN teams t ON t.id = u.team_id WHERE u.role != 'superadmin' AND COALESCE(u.status, 'active') = 'active' ORDER BY u.created_at ASC").all();
-  }
-  const teamId = String(admin.team_id || '').trim();
-  if (!teamId) return [];
-  return db.prepare("SELECT u.id, u.username, u.role, u.team_id, COALESCE(t.name, '') AS team_name FROM users u LEFT JOIN teams t ON t.id = u.team_id WHERE u.team_id = ? AND u.role != 'superadmin' AND COALESCE(u.status, 'active') = 'active' ORDER BY u.created_at ASC").all(teamId);
-}
-/** 校验当前管理员是否可管理某公司（超管任意；团管限本团队公司） */
-function requireCompanyGrantPermission(admin, company) {
-  if (!company) throw httpError(404, '客户/行业不存在或无权访问');
-  if (admin.role === 'superadmin') return company;
-  if (!canAccessOwner(company.user_id, admin)) throw httpError(403, '团管只能管理本团队项目的授权');
-  return company;
-}
-/** 统一解析授权对象：兼容旧 user_ids，并做权限与存在性校验 */
-function normalizeGrantTargets(admin, rawTargets) {
-  const out = [];
-  const seen = new Set();
-  for (const raw of Array.isArray(rawTargets) ? rawTargets : []) {
-    const type = raw && raw.type === 'team' ? 'team' : raw && raw.type === 'all' ? 'all' : raw && raw.type === 'user' ? 'user' : '';
-    if (!type) continue;
-    if (type === 'all') {
-      if (admin.role !== 'superadmin') throw httpError(403, '仅超级管理员可授权给「所有团队」');
-      if (!seen.has('all')) { seen.add('all'); out.push({ type: 'all', id: '' }); }
-      continue;
-    }
-    const id = String((raw && raw.id) || '').trim();
-    if (!id) continue;
-    if (type === 'user') {
-      const target = db.prepare('SELECT id, role, team_id FROM users WHERE id = ?').get(id);
-      if (!target) throw httpError(400, '被授权用户不存在：' + id);
-      if (target.role === 'superadmin') continue;
-      if (admin.role === 'teamadmin' && (target.team_id || '') !== (admin.team_id || '')) {
-        throw httpError(403, '团管只能授权本团队用户');
-      }
-    } else {
-      const team = db.prepare('SELECT id FROM teams WHERE id = ?').get(id);
-      if (!team) throw httpError(400, '被授权团队不存在：' + id);
-      if (admin.role === 'teamadmin' && id !== (admin.team_id || '')) {
-        throw httpError(403, '团管只能授权本团队');
-      }
-    }
-    const key = type + ':' + id;
-    if (!seen.has(key)) { seen.add(key); out.push({ type, id }); }
-  }
-  return out;
-}
-function replaceReadGrants(admin, scopeType, scopeId, targets, now) {
-  db.prepare('DELETE FROM read_grants WHERE scope_type = ? AND scope_id = ?').run(scopeType, scopeId);
-  const insert = db.prepare('INSERT OR IGNORE INTO read_grants (id, scope_type, scope_id, grantee_type, grantee_id, granted_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
-  for (const target of targets) {
-    insert.run('rg-' + crypto.randomUUID().split('-')[0], scopeType, scopeId, target.type, target.id, admin.id, now);
-  }
-  // 兼容旧表：项目级用户授权同步一份，便于回滚到 V1.62
-  if (scopeType === 'project') {
-    db.prepare('DELETE FROM project_grants WHERE project_id = ?').run(scopeId);
-    const insertLegacy = db.prepare('INSERT OR IGNORE INTO project_grants (id, project_id, grantee_user_id, granted_by, created_at) VALUES (?, ?, ?, ?, ?)');
-    for (const target of targets) {
-      if (target.type !== 'user') continue;
-      insertLegacy.run('grant-' + crypto.randomUUID().split('-')[0], scopeId, target.id, admin.id, now);
-    }
-  }
-}
-
-route(['GET'], '/api/projects/grants', async (req, res) => {
-  const admin = currentSessionUser(req);
-  if (!admin || !['superadmin', 'teamadmin'].includes(admin.role)) return sendJson(res, 403, { success: false, error: '需要管理权限' });
-  const projectId = String(req.query.project_id || '').trim();
-  let companyId = String(req.query.company_id || '').trim();
-  let project = null;
-  if (projectId) {
-    project = requireProjectAccess(projectId, admin);
-    if (!companyId) companyId = String(project.company_id || '');
-  }
-  if (!companyId) return sendJson(res, 400, { success: false, error: '缺少 company_id 或 project_id' });
-  const company = requireCompanyGrantPermission(admin, requireCompanyAccess(companyId, admin));
-  const projectIds = db.prepare("SELECT id FROM projects WHERE company_id = ? AND COALESCE(deleted_at, '') = '' ORDER BY rowid ASC").all(companyId).map((row) => row.id);
-  const placeholders = projectIds.length ? projectIds.map(() => '?').join(', ') : "''";
-  const projectGrants = projectIds.length
-    ? db.prepare(`SELECT scope_id AS project_id, grantee_type, grantee_id FROM read_grants WHERE scope_type = 'project' AND scope_id IN (${placeholders}) ORDER BY rowid ASC`).all(...projectIds)
-    : [];
-  const companyGrants = db.prepare("SELECT grantee_type, grantee_id FROM read_grants WHERE scope_type = 'company' AND scope_id = ? ORDER BY rowid ASC").all(companyId);
-  return sendJson(res, 200, {
-    success: true,
-    data: {
-      companies: listGrantCompanies(admin),
-      company: { id: company.id, name: company.name || '' },
-      projects: projectIds.length ? db.prepare(`SELECT id, name FROM projects WHERE id IN (${placeholders}) ORDER BY rowid ASC`).all(...projectIds) : [],
-      teams: listGrantTeams(admin),
-      users: listGrantUsers(admin),
-      grants: { company: companyGrants, project: projectGrants },
-      project: project ? { id: project.id, name: project.name || '' } : null,
-    },
-  });
-});
-
-route(['POST'], '/api/projects/grants/save', async (req, res) => {
-  const admin = currentSessionUser(req);
-  if (!admin || !['superadmin', 'teamadmin'].includes(admin.role)) return sendJson(res, 403, { success: false, error: '需要管理权限' });
-  const body = req.body || {};
-  const companyId = String(body.company_id || '').trim();
-  const company = requireCompanyGrantPermission(admin, requireCompanyAccess(companyId, admin));
-  const rawTargets = Array.isArray(body.targets)
-    ? body.targets
-    : (Array.isArray(body.user_ids) ? body.user_ids.map((id) => ({ type: 'user', id })) : []);
-  const legacyProjectId = String(body.project_id || '').trim();
-  const scopeType = body.scope_type === 'company' ? 'company' : (legacyProjectId && !body.scope_type ? 'project' : (body.scope_type === 'project' ? 'project' : 'company'));
-  let projectIds = [];
-  if (scopeType === 'project') {
-    projectIds = (Array.isArray(body.project_ids) ? body.project_ids : [legacyProjectId]).map((id) => String(id || '').trim()).filter(Boolean);
-    if (projectIds.length === 0) return sendJson(res, 400, { success: false, error: '请选择至少一个项目' });
-    for (const pid of projectIds) {
-      const project = requireProjectAccess(pid, admin);
-      if (String(project.company_id || '') !== companyId) return sendJson(res, 400, { success: false, error: '所选项目不属于该客户/行业' });
-    }
-  }
-  const targets = normalizeGrantTargets(admin, rawTargets);
-  const now = new Date().toISOString();
-  db.transaction(() => {
-    if (scopeType === 'company') {
-      replaceReadGrants(admin, 'company', company.id, targets, now);
-    } else {
-      for (const pid of projectIds) replaceReadGrants(admin, 'project', pid, targets, now);
-    }
-  })();
-  logAction(admin.id, 'project_grant_update', scopeType === 'company' ? 'company' : 'project', scopeType === 'company' ? company.id : projectIds.join(','), `scope=${scopeType} targets=${targets.length}`, 'Warn');
-  const scopeText = scopeType === 'company' ? '整个客户/行业' : `${projectIds.length} 个项目`;
-  sendJson(res, 200, { success: true, targets: targets.length, scope_type: scopeType, message: targets.length ? `已对${scopeText}授权 ${targets.length} 个对象只读` : `已清空${scopeText}的只读授权` });
-});
-
 // ---------- V1.63：项目所有权移交（管理员） ----------
 route(['GET'], '/api/projects/transfer/candidates', async (req, res) => {
   const admin = currentSessionUser(req);
@@ -4070,9 +3375,6 @@ route(['POST'], '/api/projects/transfer', async (req, res) => {
     db.prepare('UPDATE projects SET user_id = ? WHERE id = ?').run(target.id, projectId);
     db.prepare('UPDATE kb_items SET user_id = ? WHERE project_id = ?').run(target.id, projectId);
     db.prepare('UPDATE snapshots SET user_id = ? WHERE project_id = ?').run(target.id, projectId);
-    // 新所有者天然可读，清掉其多余的只读授权
-    db.prepare("DELETE FROM read_grants WHERE scope_type = 'project' AND scope_id = ? AND grantee_type = 'user' AND grantee_id = ?").run(projectId, target.id);
-    db.prepare('DELETE FROM project_grants WHERE project_id = ? AND grantee_user_id = ?').run(projectId, target.id);
   })();
   const oldOwner = oldOwnerId ? db.prepare('SELECT username FROM users WHERE id = ?').get(oldOwnerId) : null;
   logAction(admin.id, 'project_transfer', 'project', projectId, `from=${oldOwner ? oldOwner.username : oldOwnerId} to=${target.username}`, 'Warn');
@@ -4419,8 +3721,6 @@ function toPublicModel(row) {
     model_name: row.model_name,
     is_active: row.is_active, // 保持 DB 原始 1/0，前端用 Number(is_active) === 1 判断
     temperature: row.temperature,
-    price_input_per_m: Number(row.price_input_per_m) || 0,
-    price_output_per_m: Number(row.price_output_per_m) || 0,
     has_key: hasKey,
     masked_key: hasKey ? maskKeyForDisplay(row.api_key) : '',
   };
@@ -4466,11 +3766,6 @@ route(['POST'], '/api/models/save', async (req, res) => {
   const displayName = typeof body.display_name === 'string' && body.display_name.trim() ? body.display_name.trim() : provider;
   const temperatureNumber = Number(body.temperature);
   const temperature = Number.isFinite(temperatureNumber) ? temperatureNumber : DEFAULT_LLM_CONFIG.temperature;
-  // V1.63：单价（元 / 百万 token），用于用量看板估算成本；留空按 0 计
-  const priceInputRaw = Number(body.price_input_per_m);
-  const priceOutputRaw = Number(body.price_output_per_m);
-  const priceInput = Number.isFinite(priceInputRaw) && priceInputRaw >= 0 ? priceInputRaw : 0;
-  const priceOutput = Number.isFinite(priceOutputRaw) && priceOutputRaw >= 0 ? priceOutputRaw : 0;
   const incomingId = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : '';
   const apiKeyInput = typeof body.api_key === 'string' ? body.api_key.trim() : '';
   const isActiveSpecified = body.is_active !== undefined;
@@ -4500,15 +3795,15 @@ route(['POST'], '/api/models/save', async (req, res) => {
 
   if (existing) {
     const isActive = isActiveSpecified ? (wantActive ? 1 : 0) : existing.is_active;
-    db.prepare('UPDATE model_configs SET provider = ?, display_name = ?, base_url = ?, api_key = ?, model_name = ?, temperature = ?, is_active = ?, price_input_per_m = ?, price_output_per_m = ? WHERE id = ?')
-      .run(provider, displayName, baseUrl, apiKeyStored, modelName, temperature, isActive, priceInput, priceOutput, id);
+    db.prepare('UPDATE model_configs SET provider = ?, display_name = ?, base_url = ?, api_key = ?, model_name = ?, temperature = ?, is_active = ? WHERE id = ?')
+      .run(provider, displayName, baseUrl, apiKeyStored, modelName, temperature, isActive, id);
     logAction(currentUser.id, 'model_save', 'model', id, `provider=${provider} base=${baseUrl}`);
     return sendJson(res, 200, { success: true, message: '模型配置已更新', id, is_active: isActive });
   }
 
   const maxContextLength = Number.isFinite(Number(body.max_context_length)) ? Number(body.max_context_length) : 32000;
-  db.prepare('INSERT INTO model_configs (id, provider, display_name, base_url, api_key, model_name, temperature, max_context_length, is_active, user_id, price_input_per_m, price_output_per_m) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, provider, displayName, baseUrl, apiKeyStored, modelName, temperature, maxContextLength, effectiveActive ? 1 : 0, currentUser.id, priceInput, priceOutput);
+  db.prepare('INSERT INTO model_configs (id, provider, display_name, base_url, api_key, model_name, temperature, max_context_length, is_active, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, provider, displayName, baseUrl, apiKeyStored, modelName, temperature, maxContextLength, effectiveActive ? 1 : 0, currentUser.id);
   logAction(currentUser.id, 'model_save', 'model', id, `provider=${provider} base=${baseUrl}`);
   sendJson(res, 200, {
     success: true,
@@ -4581,11 +3876,10 @@ const BACKUP_TABLES = [
 /** V1.62：全量备份额外覆盖账号体系、权限与审计（旧备份仍按 business 解析） */
 const FULL_BACKUP_TABLES = [
   ...BACKUP_TABLES,
-  'users', 'teams', 'audit_logs', 'app_settings', 'project_grants', 'project_pins',
-  'read_grants', 'llm_usage', 'company_pins',
+  'users', 'teams', 'audit_logs', 'app_settings', 'project_pins', 'company_pins',
 ];
 /** V1.63：新增表在旧全量备份中不存在，导入时按可选表处理（缺失则保留当前数据） */
-const OPTIONAL_BACKUP_TABLES = ['read_grants', 'llm_usage', 'company_pins'];
+const OPTIONAL_BACKUP_TABLES = ['company_pins'];
 
 /** 导出表为 JSON 快照对象（scope=business 保持 v1 结构；scope=full 为 v2） */
 function buildBackupSnapshot(scope = 'business') {
@@ -4612,10 +3906,11 @@ function validateBackupRows(table, rows, allowedColumns) {
     if (typeof row[pk] !== 'string' || !row[pk].trim()) throw new Error(`表 ${table} 第 ${index + 1} 行缺少主键 ${pk}`);
     const keys = Object.keys(row);
     if (keys.length === 0) throw new Error(`表 ${table} 第 ${index + 1} 行是空对象`);
-    const unknownColumns = keys.filter((key) => !allowedColumns.includes(key));
-    if (unknownColumns.length > 0) throw new Error(`表 ${table} 第 ${index + 1} 行存在未知字段：${unknownColumns.join(', ')}`);
+    // V1.68：旧备份可能包含已删除字段（users.feature_overrides / model_configs.price_*），忽略并跳过
+    const acceptedKeys = keys.filter((key) => allowedColumns.includes(key));
+    if (acceptedKeys.length === 0) throw new Error('表 ' + table + ' 第 ' + (index + 1) + ' 行没有可写入的字段');
     const normalized = {};
-    for (const key of keys) {
+    for (const key of acceptedKeys) {
       const value = row[key];
       if (value !== null && !['string', 'number', 'boolean'].includes(typeof value)) {
         throw new Error(`表 ${table} 第 ${index + 1} 行字段 ${key} 类型非法`);
@@ -4641,10 +3936,6 @@ function validateFullBackupIntegrity(rowsByTable) {
   }
   const userIds = new Set(users.map((u) => u.id));
   const projectIds = new Set((rowsByTable.projects || []).map((p) => p.id));
-  for (const grant of rowsByTable.project_grants || []) {
-    if (!projectIds.has(grant.project_id)) throw new Error('只读授权引用了不存在的项目：' + grant.project_id);
-    if (!userIds.has(grant.grantee_user_id)) throw new Error('只读授权引用了不存在的用户：' + grant.grantee_user_id);
-  }
   for (const pin of rowsByTable.project_pins || []) {
     if (!userIds.has(pin.user_id)) throw new Error('置顶记录引用了不存在的用户：' + pin.user_id);
     if (!projectIds.has(pin.project_id)) throw new Error('置顶记录引用了不存在的项目：' + pin.project_id);
@@ -4663,8 +3954,9 @@ function validateBackupPayload(payload) {
   const scope = payload.scope === 'full' ? 'full' : 'business';
   if (scope === 'full' && version < 2) throw new Error('全量备份缺少版本标记（version 必须 >= 2）');
   const expected = scope === 'full' ? FULL_BACKUP_TABLES : BACKUP_TABLES;
+  // V1.68：旧全量备份可能含已删除表（read_grants / project_grants / llm_usage），接受并跳过
   const unknownTables = Object.keys(tables).filter((name) => !expected.includes(name));
-  if (unknownTables.length > 0) throw new Error(`备份包含未知数据表：${unknownTables.join(', ')}`);
+  if (unknownTables.length > 0) console.warn('[backup] 忽略旧备份中的已删除数据表:', unknownTables.join(', '));
   const missingTables = expected.filter((name) => !OPTIONAL_BACKUP_TABLES.includes(name) && !Object.prototype.hasOwnProperty.call(tables, name));
   if (missingTables.length > 0) throw new Error(`备份缺少数据表：${missingTables.join(', ')}`);
 
@@ -4847,24 +4139,12 @@ route(['POST'], '/api/backup/import', async (req, res) => {
   let unreadableModelKeys = 0;
   let reloginRequired = false;
   try {
-    // business 导入后可能出现指向已不存在项目的孤儿授权/置顶，统一清理
-    db.prepare('DELETE FROM project_grants WHERE project_id NOT IN (SELECT id FROM projects)').run();
+    // business 导入后可能出现指向已不存在项目的孤儿置顶，统一清理
     db.prepare('DELETE FROM project_pins WHERE project_id NOT IN (SELECT id FROM projects)').run();
-    db.prepare("DELETE FROM read_grants WHERE scope_type = 'project' AND scope_id NOT IN (SELECT id FROM projects)").run();
-    db.prepare("DELETE FROM read_grants WHERE scope_type = 'company' AND scope_id NOT IN (SELECT id FROM companies)").run();
+    // v1.68：旧备份可能带回已删除的配置项，导入后统一清理
+    db.prepare("DELETE FROM app_settings WHERE key = 'feature_matrix' OR key LIKE 'usage_alert_%'").run();
     db.prepare('DELETE FROM company_pins WHERE company_id NOT IN (SELECT id FROM companies)').run();
     db.prepare('DELETE FROM company_pins WHERE user_id NOT IN (SELECT id FROM users)').run();
-    // V1.63：旧全量备份可能只有 project_grants，导入后自动迁入 read_grants（幂等）
-    try {
-      const legacyGrants = db.prepare('SELECT project_id, grantee_user_id, granted_by, created_at FROM project_grants').all();
-      const insertMigrated = db.prepare('INSERT OR IGNORE INTO read_grants (id, scope_type, scope_id, grantee_type, grantee_id, granted_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
-      for (const grant of legacyGrants) {
-        if (!grant.project_id || !grant.grantee_user_id) continue;
-        insertMigrated.run('rg-' + crypto.randomUUID().split('-')[0], 'project', grant.project_id, 'user', grant.grantee_user_id, grant.granted_by || '', grant.created_at || '');
-      }
-    } catch (e) {
-      console.warn('[backup] 旧授权迁入 read_grants 失败（不影响导入）:', e.message);
-    }
     refreshAdminUserId();
     if (ADMIN_USER_ID) {
       db.prepare("UPDATE model_configs SET user_id = ? WHERE user_id IS NULL OR user_id = ''").run(ADMIN_USER_ID);
