@@ -295,7 +295,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .qa-test\run-dom.ps1
 
 V1.64.0 已提交（`94c7806`）；V1.65.0 已推送（`04ff8d1`）；V1.65.1 已推送（`b49c138` + `2a50644`）；V1.66.0 已提交、尚未 push（`928085e` + `f534ffc` + 哈希记录 docs）。
 
-**V1.67.0 已提交、尚未 push**（等确认）：`73ef50f`（feat：移除评测板块，三 Tab）+ 本次 docs 提交（Readme/HANDOVER/API_REFERENCE/UPDATE_v1.67/QA_REPORT_v1.67）。
+**V1.67.0 已提交、尚未 push**（等确认）：`73ef50f`（feat：移除评测板块，三 Tab）+ `dc07013`（docs：Readme/HANDOVER/API_REFERENCE/UPDATE_v1.67/QA_REPORT_v1.67）+ 本次哈希记录提交。
 
 实际提交信息：
 
