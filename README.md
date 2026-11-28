@@ -1,16 +1,16 @@
-# NewRock AI Workbench v1.73.0
+# NewRock AI Workbench v1.74.0
 
-企业级、多租户的**提示词协作与 AI 资产管理平台**。纯 Node.js（Express 5）+ 原生前端构建，用于集中管理 AI 智能体的提示词、知识库、多模型路由与提交记录。数据通过 SQLite 本地存储；默认仅监听本机 `127.0.0.1:3100`，开启 `LAN_ACCESS` 后可让局域网内设备访问。
+企业级**提示词协作与 AI 资产管理平台**。纯 Node.js（Express 5）+ 原生前端构建，用于集中管理 AI 智能体的提示词、知识库、多模型路由与提交记录。数据通过 SQLite 本地存储；默认仅监听本机 `127.0.0.1:3100`，开启 `LAN_ACCESS` 后可让局域网内设备访问。
 
-> **版本说明**：当前代码为 **v1.73.0（减法批次 6）**——在 v1.72 把知识库收敛为纯文本之后，继续做减法：账号管理只留「新建账号 / 重置密码」、备份只留「立即备份」、下架语境变量 / 公共参考只读 / `.env` Key 设置入口，删 `teams` 与 `app_settings` 两张表、11 个列与 `cors` 依赖。
-> `package.json`、启动日志与 `/api/health` 统一为 `1.73.0`；各版完整说明见 `docs/versions/`。
+> **版本说明**：当前代码为 **v1.74.0（减法批次 7）**——彻底删除「公共 Key 免费试用」与公共 Key 兜底，只保留「本人私有 Key / 超管 `.env` 兜底」两条路：普通用户无私有 Key 直接 403，并删除 `users.trial_count`、`TRIAL_EXHAUSTED` 与前端试用状态条。
+> `package.json`、启动日志与 `/api/health` 统一为 `1.74.0`；各版完整说明见 `docs/versions/`。
 
 ---
 
 ## 目录
 
 - [功能特性](#功能特性)
-- [版本演进（v1.61 → v1.73）](#版本演进v161--v173)
+- [版本演进（v1.61 → v1.74）](#版本演进v161--v174)
 - [技术栈](#技术栈)
 - [快速开始](#快速开始)
 - [目录结构](#目录结构)
@@ -35,7 +35,7 @@
 - bcrypt 密码哈希；**无自助注册**（v1.73 删除注册接口与登录页注册入口）；默认密码可直接登录，不做改密提醒。
 - 数据按 `user_id` 做行级隔离：普通用户仅见本人数据，超管可见全部。
 - ~~审计日志（黑匣子）~~：**v1.70.0 已彻底移除**（表、接口、面板、写日志调用全部删除）；历史审计仅存 `data/backups/manual/v1.70-export/audit_logs_*.csv` 与数据库备份。
-- 普通用户可使用超管配置的公共模型 Key 试用 3 次；超出后需配置自己的 Key。
+- 每个普通账号必须配置自己的模型 Key；v1.74 起不再提供公共 Key 试用与兜底。
 
 ### 提示词工程
 
@@ -71,7 +71,7 @@
 
 - 模型配置中心（**v1.70.0 起只保留 DeepSeek**）：模型名（默认 `deepseek-chat`）、温度、API Key、激活开关；`provider` / 显示名称不再入库（v1.73 删列），`base_url` 仍可由接口覆盖（走 SSRF 校验）。
 - API Key 使用 **AES-256-GCM** 加密后落库（密钥在 `data/.vault-key`），前端只返回掩码（前 3 + 后 4）。
-- 连通性测试（20s 超时）、单用户单活模型、超管公共模型回落与试用扣减。
+- 连通性测试（20s 超时）、单用户单活模型；普通用户无私有 Key 直接 403，超管可用 `.env` 兜底。
 - `.env` 的 `DEEPSEEK_API_KEY` 作为「无激活模型」时的兜底，v1.73 起不再提供页面改写入口，直接编辑 `.env` 后重启生效。
 - 安全限制：非本机 Base URL 必须 HTTPS、禁止内网/链路本地地址；`.env` 真实 Key 只允许发送给 `api.deepseek.com`，自定义端点必须自带 Key。
 
@@ -107,7 +107,7 @@
 
 ---
 
-## 版本演进（v1.61 → v1.73）
+## 版本演进（v1.61 → v1.74）
 
 只保留结论；每版完整说明与回归记录见 `docs/versions/`。
 
@@ -126,6 +126,7 @@
 | v1.71.0 | 减法批次 4 | 删 4 张死表（`modules`/`module_versions`/`eval_runs`/`prompt_templates`）与 7 个遗留列；备份清单收窄到 6 张业务表 |
 | **v1.72.0** | **减法批次 5** | 知识库简化为纯文本（仅 .md/.txt、一文件一条、≤64KB）；删 `kb_item_versions` 与 3 个遗留列、4 条接口、3 个解析依赖；前端删解析面板/导入弹窗/冲突检测 |
 | **v1.73.0** | **减法批次 6** | 账号管理只留建号/重置；备份只留「立即备份」；删团队/角色/禁用/踢人/删号/移交、注册、JSON 备份导入导出、`.env` Key 入口、语境变量、公共参考只读；删 `teams`/`app_settings` 与 11 列、`cors` 依赖与 vendor 库 |
+| **v1.74.0** | **减法批次 7** | 删除公共 Key 免费试用与兜底：只留本人私有 Key / 超管 `.env`；删 `users.trial_count`、`TRIAL_EXHAUSTED`、前端试用状态条与 8 处死代码 |
 
 ---
 
@@ -136,7 +137,7 @@
 | 前端 | 原生 HTML / CSS / JavaScript（单文件 `public/index.html`，无框架）；marked + DOMPurify 做 Markdown 安全渲染 |
 | 后端 | Node.js（ESM）+ Express 5 + express-session（内存会话） |
 | 数据库 | SQLite（better-sqlite3）+ WAL 模式 |
-| 依赖总数 | **7 个**：express、express-session、better-sqlite3、bcryptjs、cors、dotenv、p-limit |
+| 依赖总数 | **6 个**：express、express-session、better-sqlite3、bcryptjs、dotenv、p-limit |
 | 运行环境 | Node.js 20+（实测 24.21），npm 10+；better-sqlite3 为原生模块，首次安装需可用的编译环境或预编译二进制 |
 
 ---
@@ -242,7 +243,7 @@ SESSION_SECRET=
 
 - 系统级 `.env` Key 作为兜底：v1.73 起无页面入口，直接编辑 `.env` 的 `DEEPSEEK_API_KEY` 后重启。
 - 普通用户可在模型配置中心保存自己的模型与 Key；Key 加密落库，页面只显示掩码。
-- 普通用户没有私有 Key 时，会使用超管的激活模型并消耗一次试用额度（共 3 次）；请求失败会自动回滚额度。
+- 普通用户没有私有 Key 时直接返回 403，必须在「模型配置中心」配置自己的 Key；v1.74 起不再有公共 Key 兜底或试用额度。
 - 自定义/第三方 Base URL 必须自带 API Key，禁止回退系统 `.env` Key。
 
 ---
@@ -397,7 +398,7 @@ taskkill /PID <PID> /F
 会话使用 `express-session` 内存存储，不持久化；这是预期行为。
 
 **Q：大模型报 401 / 无可用 Key？**
-超管在「模型配置中心 → 快速设置 .env Key」配置系统 Key，或每人在模型配置中保存自己的 Key；普通用户 3 次试用用完后必须配置私有 Key。
+超管可编辑 `.env` 的 `DEEPSEEK_API_KEY` 作为系统兜底；普通用户必须在「模型配置中心」保存自己的 Key，v1.74 起无公共 Key 试用。
 
 **Q：备份怎么恢复？**
 v1.73 起只有手动 `.db` 备份：停服 → 用 `data/backups/auto/*.db`（或 `manual/pre-v1.73-*.db`）覆盖 `data/newrock.db`，删掉 `-wal`/`-shm` → 重启。JSON 导入/导出已下线。

@@ -1,12 +1,12 @@
-# 核心 API 参考（v1.73.0）
+# 核心 API 参考（v1.74.0）
 
-> 完整路由以 `server.js` 启动日志为准（共 **37 条**）。V1.68 删 8、V1.69 删 6、V1.70 删 16、V1.72 删 4 增 1、V1.73 删 14（见文末「已删除接口」）。所有 `/api` 请求默认要求登录会话（白名单除外），并校验 `Host` / `Origin`；不再提供跨域 CORS 头，仅同源访问。
+> 完整路由以 `server.js` 启动日志为准（共 **37 条**）。V1.68 删 8、V1.69 删 6、V1.70 删 16、V1.72 删 4 增 1、V1.73 删 14、V1.74 无路由变化（见文末「已删除接口」）。所有 `/api` 请求默认要求登录会话（白名单除外），并校验 `Host` / `Origin`；不再提供跨域 CORS 头，仅同源访问。
 
 ## 鉴权 / 探活 / 配置
 
 - `POST /api/auth/login` `{username,password,remember?}`（`remember:true` 会话 Cookie 30 天，缺省 2 小时）
 - `POST /api/auth/logout`
-- `GET /api/auth/me` → `{id,username,role,trial_count,trial_limit}`（v1.73 起无 `team_id/status`）
+- `GET /api/auth/me` → `{id,username,role}`（v1.74 起无 `trial_count/trial_limit`；v1.73 起无 `team_id/status`）
 - `POST /api/auth/change-password` `{old_password,new_password}`（无 UI，保留 API）
 - `GET /api/auth/config`（公开）→ `{lan_mode,version}`（v1.73 起无 `register_enabled`）
 - `GET /api/health`（公开）→ `{status,version,uptime_s,db_ok,mode,port}`
@@ -42,13 +42,13 @@
 ## 模型 / 润色
 
 - `GET /api/models` → 每行 `{id,base_url,model_name,is_active,temperature,has_key,masked_key}`（v1.73 起无 `provider/display_name`）
-- `POST /api/models/save|delete|test`（`provider` 参数忽略；`base_url` / `model_name` 可省略，缺省官方端点与 `deepseek-chat`；Key 留空=保持原值 / 回退 `.env`）
-- `POST /api/ai/polish` `{layer:'SYSTEM',content}`
+- `POST /api/models/save|delete|test`（`provider` 参数忽略；`base_url` / `model_name` 可省略，缺省官方端点与 `deepseek-chat`；Key 留空=保持原值，仅超管官方端点可用 `.env` 兜底）
+- `POST /api/ai/polish` `{layer:'SYSTEM',content}`（普通用户无私有 Key 返回 403，提示先在「模型配置中心」配置）
 
 ## 权限与错误码
 
 - `401 UNAUTHORIZED`：未登录 / 会话失效（会话版本变化，如被重置密码）
-- `403 TRIAL_EXHAUSTED`：普通用户免费试用额度用完
+- `403`（无 code）：普通用户未配置私有 Key 时调用 `/api/ai/polish`，提示「请先在「模型配置中心」配置自己的 API Key」
 - `400 KB_ITEM_TOO_LARGE`：知识库单条正文超过 64KB
 - `429 LOGIN_LOCKED`：登录失败次数过多
 - 删除类接口（项目/知识条目/提交记录）为**物理删除**，无回收站、不可恢复；重复删除 404
@@ -70,6 +70,13 @@
 | GET/POST | `/api/settings/api-key` | `.env` Key 查看/修改（改由手工编辑 `.env`） |
 
 > 数据层同步删除（迁移日志 `[v1.73] 已删除列/表`）：`teams`、`app_settings` 两表；`users.team_id|status`、`projects.target_agent_id|context_json|is_public|public_scope`、`model_configs.provider|display_name|max_context_length`、`companies.category` 共 11 列。迁移前会生成 `data/backups/manual/pre-v1.73-*.db` 与 `v1.73-export/*.csv` 留档。
+
+## v1.74 删除说明（无接口/路由变化）
+
+- **公共 Key 免费试用彻底删除**：`chatCompletion` 只保留「本人私有 Key / 超管 `.env` 兜底」两条路；普通用户无私有 Key 直接 403，不再借用超管模型或系统 Key。
+- **数据层**：启动迁移删除 `users.trial_count`（日志 `[v1.74]`），迁移前复制 `data/backups/manual/pre-v1.74-<stamp>.db`；幂等，二次启动不再出现 `[v1.74]`。
+- **响应/错误码**：`GET /api/auth/me` 只返回 `id/username/role`；`403 TRIAL_EXHAUSTED` 与前端试用状态条一并下线。
+- 代码清理：`TRIAL_LIMIT`、`getActiveAdminModel`、`consumeTrialOrThrow`、`rollbackTrial`、公共 Key 路由、试用计数回滚、`refreshAdminUserId`/`ADMIN_USER_ID`、`deleteCompanyCascade`、`assertProjectWritableByRow`、`canReadCompany`、`decorateProjectsForUser`、`LAYER_ORDER` 多层组装等死代码。
 
 ## 历史删除（摘要）
 
