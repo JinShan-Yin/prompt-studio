@@ -11,7 +11,7 @@
 单机 Node.js + Express 5 + SQLite 的提示词协作平台，生产跑在 `http://127.0.0.1:3100`（LAN 模式）。v1.68→v1.72 连续五轮减法：功能权限/只读授权/用量看板 → 回收站 → 审计日志与遗留接口 → 四张死表与七列 → 知识库简化为纯文本。当前 **10 张表、51 条路由、7 个依赖**，冒烟 **134/134**、DOM **144/144**。
 
 > **进程管理**：本机 DSH 沙箱会杀掉命令结束时仍存活的子进程。持久生产进程只能由用户双击 `autostart/start-newrock-silent.vbs` 启动；agent 可用后台作业临时托管（会话结束即停）。
-> **本版状态**：代码 = v1.72.0，但**生产 3100 仍跑 v1.71.0**，需用户双击 vbs 重启后才会执行 v1.72 迁移（迁移有 DROP，务必先确认 `pre-v1.72-*.db` 存在）。
+> **本版状态**：**代码 = 生产 = v1.72.0**。2026-11-28 19:43 用户双击 `start-newrock-silent.vbs` 重启（PID 30040），迁移已执行：`[v1.72] 知识库已简化为纯文本`，10 张表、`kb_items` 43 行全部回填、CSV 43+43 留档、路由 51、health `1.72.0 / db_ok / lan`。
 
 ---
 
@@ -196,6 +196,6 @@ node .qa-test/check-html.mjs                 # 内联脚本 0 error
 | v1.69.0 | `2cda99c` feat + `69caf69` docs + `2f5589f` docs 哈希 | 未 push |
 | v1.70.0 | `6a81911` feat + `f6bfdd5` docs + `7cd1800` docs 哈希 | 未 push |
 | v1.71.0 | `74af786` feat + `65f40e6` docs | 未 push |
-| v1.72.0 | `7e8ddb8` feat + `c582514` docs + 本次 docs 哈希提交 | 未 push |
+| v1.72.0 | `7e8ddb8` feat + `c582514` docs + `8c2d971` docs 哈希 + 上线验证 docs | 未 push |
 
 仓库：`https://github.com/JinShan-Yin/prompt-studio`；`main` 领先 origin 二十余次提交，等统一 push。
