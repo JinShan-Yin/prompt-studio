@@ -1,201 +1,115 @@
-# NewRock AI Workbench · 移交记录（给新窗口）
+# NewRock AI Workbench · 移交记录（v1.73.0 / 给新窗口）
 
-> 更新：2026-11-28｜工作区：`D:\prompt-studio`｜版本：**v1.72.0**
-> 原则：**先读本文件 + `Readme.md` + 工作区记忆；再动代码。**
-> 最高原则：**后续版本以「做减法 / 轻量化代码」为主** —— 不新增功能面，优先删零消费的表、列、代码、依赖、文档。
-
----
+> 更新：2026-11-28 ｜ 代码 = 生产 = **v1.73.0**（轻量化批次 6）｜ 依据：`Readme.md`、`UPDATE_v1.73.md`、`QA_REPORT_v1.73.md` 与当前代码。
 
 ## 0. 一句话现状
 
-单机 Node.js + Express 5 + SQLite 的提示词协作平台，生产跑在 `http://127.0.0.1:3100`（LAN 模式）。v1.68→v1.72 连续五轮减法：功能权限/只读授权/用量看板 → 回收站 → 审计日志与遗留接口 → 四张死表与七列 → 知识库简化为纯文本。当前 **10 张表、51 条路由、7 个依赖**，冒烟 **134/134**、DOM **144/144**。
-
-> **进程管理**：本机 DSH 沙箱会杀掉命令结束时仍存活的子进程。持久生产进程只能由用户双击 `autostart/start-newrock-silent.vbs` 启动；agent 可用后台作业临时托管（会话结束即停）。
-> **本版状态**：**代码 = 生产 = v1.72.0**。2026-11-28 19:43 用户双击 `start-newrock-silent.vbs` 重启（PID 30040），迁移已执行：`[v1.72] 知识库已简化为纯文本`，10 张表、`kb_items` 43 行全部回填、CSV 43+43 留档、路由 51、health `1.72.0 / db_ok / lan`。
-
----
+单机 Node.js + Express 5 + SQLite 的提示词/知识库/提交记录工作台；**单层账号（超管 / 普通用户）、无数团队、无公共只读、无自动备份**。表 8 张、路由 37 条、依赖 6 个、`server.js` 约 2.3k 行。
 
 ## 1. 接手前必须知道的 6 件事
 
-1. **生产不要随意重启**：重启顺序 = `netstat -ano | findstr :3100` 找 PID → `Stop-Process -Id <PID> -Force` → **用户双击** `autostart\start-newrock-silent.vbs` → 轮询 `/api/health` 确认版本。只双击 vbs 不会替换已在跑的实例（旧进程仍占 3100）。
-2. **生产库是 `data/newrock.db`**，禁止用于测试；任何结构变更前先备份（v1.72 用了 better-sqlite3 在线备份 API，不重启生产即可得到一致性副本）。
-3. **QA 必须隔离**：端口 3101 + `NEWROCK_DATA_DIR=.qa-test/data`；迁移实测用 3102、旧备份导入用 3103。
-4. **Git**：提交只加代码/文档；**不要提交** `.env`、`data/`、`logs/`、`.qa-test/`、`.session-headers.jsonl`、`HANDOFF_*.md`。
-5. **浏览器自动化**：常规回归用 jsdom（`.qa-test\run-dom.ps1`）；`danger-full-access` 下 headless Edge + CDP 可用。
-6. **历史删除清单（不要恢复）**：评测/对话/模板/语境（v1.67→v1.71）、功能权限/只读授权/用量看板（v1.68）、回收站（v1.69）、审计日志（v1.70）、`modules`/`module_versions`/`eval_runs`/`prompt_templates`（v1.71）、**知识库 Q/A 与多格式解析（v1.72）**。
-
----
+1. **删除不可恢复**：项目 / 知识条目 / 提交记录 = 物理删除 + 级联，无回收站。
+2. **v1.73 删掉了团队、角色、禁用、踢人、删号、项目移交**；账号只能在「系统管理 → 账号管理」新建 / 重置密码。
+3. **备份只剩手动**「立即备份」（`data/backups/auto/*.db`），不再自动备份、不自动清理；恢复 = 停服覆盖。
+4. **旧备份 JSON 导入/导出已下线**；需要恢复历史 JSON，只能临时检出 v1.72 代码跑一次。
+5. 会话是 MemoryStore，**重启即全员重登**；局域网 HTTP 明文，仅可信内网。
+6. 迁移是幂等 + 事务内 + 迁移前留档；但 **DROP 不可逆**，动生产前先复制 `data/newrock.db`。
 
 ## 2. 版本与运行信息
 
 | 项 | 值 |
 |---|---|
-| 版本 | `1.72.0`（package.json / 启动日志 / `/api/health`） |
-| 入口 | `server.js`（**3293 行**） |
-| 前端 | `public/index.html`（**4556 行**，单文件原生 JS；同口径 4865 → 4556） |
-| 数据库 | `data/newrock.db`（SQLite + WAL），**10 张表** |
+| 版本 | `1.73.0`（`/api/health`、启动 banner、`package.json` 三处一致） |
+| 端口 | 默认 `127.0.0.1:3100`；`LAN_ACCESS=true` → `0.0.0.0:3100` |
+| 数据库 | `data/newrock.db`（WAL） |
 | 主密钥 / 会话密钥 | `data/.vault-key` / `data/.session-secret` |
-| 路由数 | **51 条** `/api` |
-| 生产 URL | http://127.0.0.1:3100 |
-| 后端冒烟 | `node scripts/smoke-v1.65.mjs`（**134 项**） |
-| 页面回归 | `.qa-test\run-dom.ps1`（**144 项**） |
-| 事件清单 | `node scripts/qa-button-inventory.mjs`（**72**） |
-| 文案守卫 | `node scripts/qa-wording.mjs`（白名单外 0） |
-| 依赖 | **7 个**（bcryptjs / better-sqlite3 / cors / dotenv / express / express-session / p-limit） |
+| 表 | `model_configs` `companies` `projects` `kb_items` `snapshots` `users` `project_pins` `company_pins` = **8** |
+| 路由 | **37** 条（启动日志逐条打印） |
+| 依赖 | bcryptjs / better-sqlite3 / dotenv / express / express-session / p-limit = **6** |
 
-启动：
+## 3. 版本演进（摘要）
 
-```powershell
-cd D:\prompt-studio
-npm start
-curl.exe -s http://127.0.0.1:3100/api/health   # 期望 1.72.0 / db_ok / mode=lan
-```
-
-> 不要改的魔法数：关闭超时 `3000`、知识库单条上限 `KB_IMPORT_MAX_BYTES = 64 * 1024`。
-
----
-
-## 3. 版本演进（细节见 `docs/versions/`）
-
-| 版本 | 要点 |
+| 版本 | 内容 |
 |---|---|
-| v1.60 | 提示词扁平化（L0/L1/L3 → 单一 `system_prompt`）、多格式文档解析 |
-| v1.61 | 知识库 Markdown 本地切片、`/api/kb/extract-text`、本地 marked / DOMPurify |
-| v1.62 | 局域网、置顶、跨公司克隆、个人 Key、账号治理、备份与运维、端口 3100 |
-| v1.63 / v1.63.1 | 评测历史、客户级授权、回收站、知识库分页、用量看板、所有权移交；备份降噪 |
-| v1.64 | 回收站批量治理与保留期、用量 CSV 导出与阈值告警 |
-| v1.65 / v1.65.1 | 审计分页、备注可编辑、只读编辑器修复、首登提速、文案统一；登录页极简、树默认收起 |
-| v1.66.0 | 登录页重构（眼睛、记住我 30 天）、默认密码不再提醒改密 |
-| v1.67.0 / v1.67.1 | 移除评测板块（三 Tab）；提交记录列宽修复（+38px） |
-| v1.68.0 | 删功能权限 / 只读授权 / 用量看板（8 接口、3 表、3 列） |
-| v1.69.0 | 删回收站，软删除改物理删除 + 级联（6 接口、12 列、4 索引） |
-| v1.70.0 | 删审计日志与 16 条遗留接口，模型中心只留 DeepSeek，删 4 个依赖 |
-| v1.71.0 | 删 4 张死表 + 7 个遗留列；备份清单 8 → 6 表 |
-| **v1.72.0** | **知识库简化为纯文本**：仅 `.md`/`.txt`、一文件一条、≤64KB；删 `kb_item_versions` 表与 `question`/`answer`/`structure_mode` 列、4 条接口、3 个解析依赖；前端删解析面板/导入弹窗/冲突检测 |
-
----
+| v1.67–v1.69 | 删评测、回收站；删除改物理删除 + 级联 |
+| v1.70 | 删审计日志 + 15 条遗留接口；模型中心只留 DeepSeek |
+| v1.71 | 删 4 张死表 + 7 个遗留列 |
+| v1.72 | 知识库纯文本化（一文件一条），删 Q/A、解析依赖与 4 条接口 |
+| **v1.73** | 账号收敛（建号/重置）、备份收敛（立即备份）、删团队/角色/禁用/踢人/删号/移交/注册/JSON 备份/`.env` Key 入口/语境变量/公共只读；删 `teams`+`app_settings` 与 11 列、`cors`、vendor 库 |
 
 ## 4. 代码地图
 
-```
-server.js                  后端：路由、DB/迁移、权限、加密、备份、LLM
-public/index.html          前端全部 UI/JS（单文件）
-public/login.html          登录/注册
-public/vendor/             marked 9.1.6 / DOMPurify 3.0.6 本地库（提交记录预览/对比仍在用）
-scripts/smoke-v1.65.mjs    后端 134 项冒烟
-scripts/qa-button-inventory.mjs  事件清单（72）
-scripts/qa-wording.mjs     文案守卫
-docs/versions/             v1.60 需求 ~ v1.71 的 UPDATE / QA 归档
-.qa-test/                  QA 产物与迁移/备份验证脚本（已忽略）
-autostart/                 Windows/Linux 自启
-data/ logs/                数据库、密钥、备份、日志（不要提交）
-Readme.md                  权威文档
-HANDOVER.md                本文件
-API_REFERENCE.md           API 精简参考
-UPDATE_v1.72.md / QA_REPORT_v1.72.md   当前版本说明与回归记录
-```
-
-**表（10 张）**：`users / teams / companies / projects / kb_items / snapshots / model_configs / app_settings / project_pins / company_pins`。
-**kb_items（5 列）**：`id / project_id / title / content / user_id`（迁移库的物理顺序为 id, project_id, user_id, title, content）。
-
----
+| 区域 | 位置 |
+|---|---|
+| 常量 / 环境 / 加密 / 会话密钥 | `server.js` 1–170 |
+| 备份（仅 `createDatabaseBackup`） | `server.js` 169–200 |
+| `initDb()`：建表 + v1.68→v1.73 迁移 | `server.js` 240–700 |
+| LLM 路由 / 试用额度 | `server.js` 700–1000 |
+| Express 中间件（无 cors、JSON 10MB、Origin/Host 白名单） | `server.js` 1000–1100 |
+| 认证（登录/登出/me/改密）+ 权限辅助 | `server.js` 1220–1420 |
+| 账号接口（3 条）+ 立即备份 | `server.js` 1420–1500 |
+| 知识库 / 提交记录 / 项目 / 公司 / 模型 / 润色 / 克隆 | `server.js` 1500–2300 |
+| 迁移实现 | `server.js` 560–690 |
+| 前端单文件 | `public/index.html`（约 4.1k 行：CSS ~880 / HTML ~230 / JS ~2.9k） |
+| 登录页 | `public/login.html`（约 390 行，无注册） |
 
 ## 5. 开发红线
 
 ### 5.1 前端
-- 编辑器 = 底层 `div#mirror-*` + 上层透明 `textarea#val-*`；**严禁 contenteditable**；程序赋值必须原生 setter + `input` 事件。
-- 弹窗必须挂 `document.body`，避免被 `overflow: hidden` 裁剪。
-- 前端纯原生，不引入 UI 框架；`public/vendor/` 是唯一的 Markdown 库来源。
-- 知识库列表只输出**纯文本**（`escapeHtml` + 160 字预览），不要再把正文塞进 `innerHTML` 或做 Markdown 渲染。
+- 双层编辑器（mirror div + 透明 textarea），禁止 contenteditable；改值必须用原生 setter + `input` 事件。
+- `public/index.html` 仍是单文件内嵌 CSS/JS；不要拆成多文件（统计口径与 QA 脚本都按单文件）。
+- 弹窗关闭统一 `.model-close-btn`，右上角；Esc 逐层关闭。
 
 ### 5.2 SQLite / 迁移
-- 批量删除串行（禁止 `Promise.all`）；迁移必须**幂等 + 事务内 + 迁移前备份**，失败只记录不阻断启动。
-- v1.69 起无软删除：删除项目/公司必须物理级联 `kb_items` / `snapshots` / `project_pins` / `company_pins`（v1.72 起不再有 `kb_item_versions`）。
-- v1.70 起无审计日志；v1.71 起无 `modules`/`module_versions`/`eval_runs`/`prompt_templates`；v1.72 起无 `kb_item_versions` 与 Q/A 列。
-- 旧备份兼容：未知表 / 未知字段**接受并跳过**，不要改回抛错。
+- 迁移幂等 + 事务内 + 迁移前落盘；失败只 `console.error`，不阻断启动。
+- **删列前必须删掉「缺列就补」的 ALTER**，否则每次启动都会把列补回来再删（v1.73 已清理 `context_json`/`is_public`/`public_scope`/`status`/模型三列）。
+- 批量删除串行；删除即物理级联。
 
 ### 5.3 权限与数据
-- 业务 SQL 必须带 `user_id` 或角色过滤；越权 403、不存在 404、删除后 404。
-- 功能权限体系已删除，权限只由所有者 / 角色 / 公共参考项目决定。
-- 不提交密钥与数据；模型 Key 依赖 `data/.vault-key`。
+- 业务 SQL 必须带 `user_id` 过滤；超管可见全部，普通用户只看本人。
+- 越权 403、不存在 404、删除后 404。
+- 账号角色只有 `superadmin` / `user`；`POST /api/admin/users/create` 固定写 `user`。
 
 ### 5.4 网络
-- 默认只监听回环；`LAN_ACCESS=true` 才 `0.0.0.0`；Host/Origin 白名单只认回环与私有网段。
-- 局域网为 HTTP 明文，仅用于可信内网；**未做 HTTPS**。
-
----
+- 只认字面 IP + localhost；拒绝任意域名（防 DNS rebinding）；`LAN_ACCESS` 只放行 RFC1918 / ULA / 链路本地。
+- 不引入 cors；跨域需求出现时再单独评估。
 
 ## 6. 测试 / 回归
 
-```powershell
-node --check server.js
-node scripts/smoke-v1.65.mjs                 # 期望 pass=134 fail=0
-npm i --no-save jsdom                        # DOM 回归需要（不写入 package.json）
-powershell -NoProfile -ExecutionPolicy Bypass -File .qa-test\run-dom.ps1   # 144/144
-node scripts/qa-button-inventory.mjs         # 72
-node scripts/qa-wording.mjs                  # 白名单外 0
-node .qa-test/check-html.mjs                 # 内联脚本 0 error
-```
-
-- 迁移实测：`.qa-test\test-migrate-v172.ps1`（生产库副本 → 3102，跑两次验证幂等）+ `.qa-test\inspect-v172.mjs` + `.qa-test\verify-backfill-v172.mjs`。
-- 旧备份兼容：`.qa-test\test-import-oldbackup-v172.mjs`（3103，注入 `question/answer/structure_mode` 与 `kb_item_versions`）。
-- 生产副本：`.qa-test\backup-prod-v172.mjs`（SQLite 在线备份，不停生产）。
-- 真实浏览器：`danger-full-access` 下可用 Edge headless + CDP；窗口最小宽度约 500px。
-
----
+| 项 | 命令 / 说明 |
+|---|---|
+| 语法 | `node --check server.js`；`.qa-test/check-html.mjs` → errors 0 |
+| 后端冒烟 | `node scripts/smoke-v1.65.mjs` → **119/119**（v1.73 基线） |
+| 页面回归 | `.qa-test\run-dom.ps1` → **124/124**（需先 `npm i --no-save jsdom`，并删 `.qa-test/data`） |
+| 事件清单 | `node scripts/qa-button-inventory.mjs` → **60** |
+| 文案守卫 | `node scripts/qa-wording.mjs` → 白名单外 **0**（「快照」32 行均在备份域） |
+| 迁移 | `.qa-test/quick-v173.mjs`（隔离 3102 全量自检 28 项） |
+| 真实浏览器 | `.qa-test/shot-kb-modal-v172.mjs`（headless Edge + CDP，只读探测 3100） |
 
 ## 7. 已知限制
 
-1. **历史删除不可恢复**：审计/回收站/评测/模板/语境/权限相关、v1.71 四张死表、v1.72 知识库 Q/A 与版本表均已物理删除。
-2. **旧备份的问答正文不会转写**：`question/answer` 属未知字段被跳过，导入后条目 title/content 为空串；需要旧文本请用 `data/backups/manual/v1.72-export/*.csv` 补录。
-3. **知识库不再解析/分块**：pdf/doc/docx/xls/xlsx 一律拒绝，无兼容层；单条 ≤64KB。
-4. **会话为 MemoryStore**：重启需重新登录；禁用/踢下线/重置密码靠 `session_version` 立即失效。
-5. **未做 HTTPS**：局域网仅可信内网。
-6. **全量备份的模型 Key 依赖 `data/.vault-key`**：跨机恢复必须一并复制。
-7. **删除账号**：无数据直删；有数据必须 `force` + `data_mode`（移交 / 连同数据彻底删除）。
-8. **真实浏览器自动化受本机 IPC 限制**；常规回归用 jsdom（需临时安装）。
-9. **文案守卫**：用户可见文案不得出现「快照」，改「提交记录」；备份域「启动前快照」保留。
-10. **默认密码不提醒（v1.66 产品决定）**：依赖「仅可信内网」前提。
-11. **品牌口径**：登录页「AI Workbench」，`index.html` 与文档为「NewRock AI Workbench」。
-12. **真实发布门禁未排期**；`/api/gate/export` 一律放行。
-13. **移动端 390px 精确视口截图受 Chromium 最小窗口宽度限制**。
+1. v1.71→v1.73 的删表删列不可逆；留档在 `data/backups/manual/`（`pre-v1.72-*.db`、`pre-v1.73-*.db`、`v1.72-export/`、`v1.73-export/`）。
+2. 无自动备份：忘记点「立即备份」就没有当日备份；建议每周手动点一次。
+3. `.env` Key 只能手工编辑；模型 Key 正常走「模型配置中心」。
+4. 旧 JSON 备份无法在 UI 恢复；`.db` 恢复需停服覆盖。
+5. 未做 HTTPS；会话 MemoryStore；默认密码不再提醒。
+6. `server.js` 仍单文件（约 2.3k 行），暂不拆分。
 
----
+## 8. 后续批次建议
 
-## 8. 后续批次
-
-- **v1.73（候选，未开工）**：暂无明确需求。可做方向仅限「继续做减法」——如清理 `public/vendor` 未被使用的库、收敛 `docs/versions`；**不要**恢复解析/评测/审计/回收站，也不要做会话持久化与 HTTPS（按减法原则默认不做）。
-- 若用户要求新增功能，先问清范围再动，默认拒绝扩散。
-
----
+- 只做减法与修复：清理 `data/backups/manual` 历史 CSV、继续收敛 `docs/versions`、给「立即备份」加最近备份时间提示（若确需）。
+- 明确不做：恢复团队/角色/评测/审计/回收站、JSON 备份导入、自动备份、会话持久化、HTTPS、品牌改名。
 
 ## 9. 新窗口接管步骤
 
-1. 读：本文件 → `Readme.md` → `project-memory`（工作区记忆）→ 需要时 `docs/versions/`。
-2. 查状态：`git status -sb`、`git log --oneline -5`、`curl.exe -s http://127.0.0.1:3100/api/health`。
-3. 改代码前先跑冒烟（期望 134/134）；涉及 UI 跑 DOM（144/144，需先 `npm i --no-save jsdom`）；改文案跑 `qa-wording`。
-4. 改 `server.js` 需重启 3100（**用户双击 vbs**）；纯前端改动 Ctrl+F5 即可。
-5. 提交只 add 代码/文档；不提交 `.env` / `data/` / `logs/` / `.qa-test/` / `HANDOFF_*.md`。
-
----
+1. `cd D:\prompt-studio`；`git status` 确认干净；`node --check server.js`。
+2. `npm start`（或双击 `autostart/start-newrock-silent.vbs`）；`curl http://127.0.0.1:3100/api/health` 应返回 `1.73.0 / db_ok`。
+3. 看启动日志：`已注册 API 路由: 37 条`、无 `[v1.73]` 重复迁移行（首次升级会有且仅有一次）。
+4. 跑冒烟 + DOM 回归，基线见 §6。
+5. 改代码前先读 `Readme.md` 的「开发红线」与本节。
 
 ## 10. 协作偏好
 
-- 中文、结果优先、少铺垫；能直接判断就给判断和方案。
-- 不为「确认」反复打断；**重大/不可逆操作先备份**，并向用户报备。
-- UI 改动要截图或量化验证，不要只说「已改」。
-- 产品方向：界面持续做减法；未被明确要求的旧入口不要恢复。
-
----
-
-## 11. 提交清单
-
-| 版本 | 提交 | 状态 |
-|---|---|---|
-| v1.68.0 | `dacb33a` feat + `6ef786b` docs + `8e05e3f` docs 哈希 | 未 push |
-| v1.69.0 | `2cda99c` feat + `69caf69` docs + `2f5589f` docs 哈希 | 未 push |
-| v1.70.0 | `6a81911` feat + `f6bfdd5` docs + `7cd1800` docs 哈希 | 未 push |
-| v1.71.0 | `74af786` feat + `65f40e6` docs | 未 push |
-| v1.72.0 | `7e8ddb8` feat + `c582514` docs + `8c2d971` docs 哈希 + 上线验证 docs | 未 push |
-
-仓库：`https://github.com/JinShan-Yin/prompt-studio`；`main` 领先 origin 二十余次提交，等统一 push。
+- 中文沟通；先给结论与数字，再展开；**减法优先**（能删就删，不新增接口/依赖）。
+- 每批次产出 `UPDATE_vX.md` + `QA_REPORT_vX.md`，历史版本归档到 `docs/versions/`。
+- 生产发布前必须本地隔离库跑迁移两遍；发布后记录 health、日志与表结构实测。

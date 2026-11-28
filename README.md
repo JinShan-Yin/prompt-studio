@@ -1,16 +1,16 @@
-# NewRock AI Workbench v1.72.0
+# NewRock AI Workbench v1.73.0
 
 企业级、多租户的**提示词协作与 AI 资产管理平台**。纯 Node.js（Express 5）+ 原生前端构建，用于集中管理 AI 智能体的提示词、知识库、多模型路由与提交记录。数据通过 SQLite 本地存储；默认仅监听本机 `127.0.0.1:3100`，开启 `LAN_ACCESS` 后可让局域网内设备访问。
 
-> **版本说明**：当前代码为 **v1.72.0（轻量化批次 5）**——在 v1.68→v1.71 四轮减法之后，把知识库从「Q/A 问答对 + 版本表 + 多格式解析」收敛为**纯文本**：一个文件 = 一条记录、原样保存，删掉 `kb_item_versions` 表、`structure_mode` 列与 `question/answer` 列、4 条解析/入库接口和 3 个解析依赖（mammoth / xlsx / pdf-parse，−29.1MB），前端删除解析面板、导入模式弹窗与「冲突检测」。
-> `package.json`、启动日志与 `/api/health` 统一为 `1.72.0`；各版完整说明见 `docs/versions/`。
+> **版本说明**：当前代码为 **v1.73.0（减法批次 6）**——在 v1.72 把知识库收敛为纯文本之后，继续做减法：账号管理只留「新建账号 / 重置密码」、备份只留「立即备份」、下架语境变量 / 公共参考只读 / `.env` Key 设置入口，删 `teams` 与 `app_settings` 两张表、11 个列与 `cors` 依赖。
+> `package.json`、启动日志与 `/api/health` 统一为 `1.73.0`；各版完整说明见 `docs/versions/`。
 
 ---
 
 ## 目录
 
 - [功能特性](#功能特性)
-- [版本演进（v1.61 → v1.71）](#版本演进v161--v171)
+- [版本演进（v1.61 → v1.73）](#版本演进v161--v173)
 - [技术栈](#技术栈)
 - [快速开始](#快速开始)
 - [目录结构](#目录结构)
@@ -31,10 +31,9 @@
 
 ### 多租户与权限
 
-- 团队（Team）、用户、三种角色：`superadmin` / `teamadmin` / `user`。
-- 手机号或邮箱注册、bcrypt 密码哈希；管理员重置密码为 `123456`；**默认密码可直接登录，不做任何改密提醒**（v1.66.0 起）。
-- 数据按 `user_id` + 角色做行级隔离：个人仅见本人，团管可见同团队，超管可见全部。
-- 公共参考项目（`global` / `team` 两种范围）全员或同团队只读访问。
+- **单层账号体系**（v1.73）：只有 `superadmin` / `user` 两种角色，无团队；账号由管理员在「系统管理 → 账号管理」创建，管理员可重置他人密码为 `123456`。
+- bcrypt 密码哈希；**无自助注册**（v1.73 删除注册接口与登录页注册入口）；默认密码可直接登录，不做改密提醒。
+- 数据按 `user_id` 做行级隔离：普通用户仅见本人数据，超管可见全部。
 - ~~审计日志（黑匣子）~~：**v1.70.0 已彻底移除**（表、接口、面板、写日志调用全部删除）；历史审计仅存 `data/backups/manual/v1.70-export/audit_logs_*.csv` 与数据库备份。
 - 普通用户可使用超管配置的公共模型 Key 试用 3 次；超出后需配置自己的 Key。
 
@@ -70,10 +69,10 @@
 
 ### 多模型路由
 
-- 模型配置中心（**v1.70.0 起只保留 DeepSeek**）：模型名（默认 `deepseek-chat`）、温度、API Key、激活开关；`provider` 固定 `deepseek`，`base_url` / 显示名称不再由界面输入（服务端仍接受 `base_url` 覆盖，走 SSRF 校验，供测试/私有网关使用）。
+- 模型配置中心（**v1.70.0 起只保留 DeepSeek**）：模型名（默认 `deepseek-chat`）、温度、API Key、激活开关；`provider` / 显示名称不再入库（v1.73 删列），`base_url` 仍可由接口覆盖（走 SSRF 校验）。
 - API Key 使用 **AES-256-GCM** 加密后落库（密钥在 `data/.vault-key`），前端只返回掩码（前 3 + 后 4）。
 - 连通性测试（20s 超时）、单用户单活模型、超管公共模型回落与试用扣减。
-- `.env` 的 `DEEPSEEK_API_KEY` 支持页面原子写入、立即生效；仅超管可查看/修改。
+- `.env` 的 `DEEPSEEK_API_KEY` 作为「无激活模型」时的兜底，v1.73 起不再提供页面改写入口，直接编辑 `.env` 后重启生效。
 - 安全限制：非本机 Base URL 必须 HTTPS、禁止内网/链路本地地址；`.env` 真实 Key 只允许发送给 `api.deepseek.com`，自定义端点必须自带 Key。
 
 ### 兼容保留（无 UI）
@@ -88,13 +87,10 @@
 | v1.71 | `modules` / `module_versions` / `eval_runs` / `prompt_templates` 4 张死表；`need_change_password` 与 `snapshots` 6 个遗留列 |
 | v1.72 | `kb_item_versions` 表；`kb_items` 的 `question` / `answer` / `structure_mode` 列；`/api/kb/parse`、`/parse-markdown`、`/extract-text`、`/save` 4 条接口；mammoth / xlsx / pdf-parse 3 个依赖；前端的解析面板、导入模式弹窗与冲突检测 |
 
-> 仅保留无 UI 的兼容代码：`applyContextReplace` / `readProjectContext`（提交与导出使用）。
 
 ### 备份与迁移
 
-- 备份两档：**业务数据**（5 张：`model_configs` / `companies` / `projects` / `kb_items` / `snapshots`）与**全量**（额外含 `users` / `teams` / `app_settings` / `project_pins` / `company_pins`）。旧备份中的已删表（`read_grants` / `project_grants` / `llm_usage` / `audit_logs` / `modules` / `module_versions` / `eval_runs` / `prompt_templates` / `kb_item_versions`）与已删字段（`deleted_*` / `feature_overrides` / `price_*` / `need_change_password` / `eval_*` / `kb_versions_json` / `p0_validation_log` / `exported_at` / `question` / `answer` / `structure_mode`）一律**接受并跳过**。
-- 备份导入：按 `version/scope` 分流严格校验（字段白名单、主键、引用完整性、至少 1 个可登录超管）；导入前自动落一份全量安全备份；事务失败自动回滚。
-- 自动备份：**每日 10:00 在线备份一次，保留 7 份**（`BACKUP_AUTO_HOUR` / `BACKUP_AUTO_KEEP` 可调）；**启动前快照默认关闭**（`BACKUP_STARTUP_ENABLED=true` 可临时开启，保留 3 份）；管理面板可查看、手动触发与清理。
+- **备份（v1.73）**：只保留「系统管理 → 立即备份」，一键在 `data/backups/auto/` 生成 `.db`（`better-sqlite3 db.backup`）；**不自动清理、不自动备份**，需要时手工删除旧文件。恢复 = 停服后用备份覆盖 `data/newrock.db`（先删 `-wal`/`-shm`）。
 - 数据库自动迁移：旧库改名、补列、多租户升级、各版删列删表，全部幂等（事务内），失败仅记录日志、不影响启动。
 - 项目克隆：支持**跨公司克隆**（A 公司项目 → B 公司），可选「仅最新提交记录 / 全部提交记录 / 不复制」。
 
@@ -102,7 +98,7 @@
 
 - 默认仅监听 `127.0.0.1`，端口默认 `3100`；`LAN_ACCESS=true` 时监听 `0.0.0.0` 并只放行私有网段来源。
 - `GET /api/health` 免登录健康检查（版本 / 运行时长 / 数据库 / 模式 / 端口）。
-- 启动时做 WAL checkpoint；每日 10:00 自动备份并保留最近 7 份；停机超过 24 小时时启动 5 分钟后补备一次；启动前快照默认关闭。
+- 启动时做 WAL checkpoint；备份改为纯手动（v1.73），无定时器、无启动补备。
 - `logs/service.log` 超 10MB 自动轮转（保留 5 份）；WAL 定期 checkpoint，退出前再收敛一次。
 - 启动自带端口占用检测与自动释放；`SIGINT` / `SIGTERM` 优雅关闭并关闭数据库。
 - 静态资源托管、SPA 回退、`/favicon.ico` 映射品牌 logo。
@@ -111,7 +107,7 @@
 
 ---
 
-## 版本演进（v1.61 → v1.72）
+## 版本演进（v1.61 → v1.73）
 
 只保留结论；每版完整说明与回归记录见 `docs/versions/`。
 
@@ -129,6 +125,7 @@
 | v1.70.0 | 减法批次 3 | 删审计日志与 15 条遗留接口，模型中心只留 DeepSeek |
 | v1.71.0 | 减法批次 4 | 删 4 张死表（`modules`/`module_versions`/`eval_runs`/`prompt_templates`）与 7 个遗留列；备份清单收窄到 6 张业务表 |
 | **v1.72.0** | **减法批次 5** | 知识库简化为纯文本（仅 .md/.txt、一文件一条、≤64KB）；删 `kb_item_versions` 与 3 个遗留列、4 条接口、3 个解析依赖；前端删解析面板/导入弹窗/冲突检测 |
+| **v1.73.0** | **减法批次 6** | 账号管理只留建号/重置；备份只留「立即备份」；删团队/角色/禁用/踢人/删号/移交、注册、JSON 备份导入导出、`.env` Key 入口、语境变量、公共参考只读；删 `teams`/`app_settings` 与 11 列、`cors` 依赖与 vendor 库 |
 
 ---
 
@@ -189,18 +186,16 @@ curl -I http://127.0.0.1:3100/               # 未登录 302 到登录页
 
 ```
 .
-├── server.js                  # 主入口：路由、中间件、DB 初始化、LLM 路由、启动逻辑（约 3.2k 行）
+├── server.js                  # 主入口：路由、中间件、DB 初始化、LLM 路由、启动逻辑（约 2.3k 行）
 ├── package.json
 ├── .env.example               # 环境变量模板
 ├── lib/
-│   └── markdownChunker.js     # v1.61 本地 Markdown 切片（标题切块 / 熔断 / 表格自然语言化）
 ├── scripts/                   # 零依赖 QA 脚本：smoke-v1.65.mjs / qa-wording.mjs / qa-button-inventory.mjs
 │   └── legacy/                # v1.70 起归档的历史冒烟（smoke-v1.62/63/64，无代码引用）
 ├── public/
 │   ├── index.html             # 主工作台（单文件，内嵌 CSS/HTML/JS）
-│   ├── login.html             # 登录 / 注册（极简卡片：logo 主标题、眼睛图标、记住我、忘记密码提示）
+│   ├── login.html             # 登录（极简卡片：logo 主标题、眼睛图标、记住我）
 │   ├── logo.png               # v1.70 起 1200px 宽 PNG8（14KB，原 130KB）
-│   └── vendor/                # marked 9.1.6 / DOMPurify 3.0.6 本地库（v1.65 起唯一加载源）
 ├── data/                      # SQLite 数据库、备份与加密密钥（git 忽略）
 │   ├── newrock.db             # 业务库（WAL：newrock.db-wal / -shm）
 │   ├── .vault-key             # 模型 Key 加密主密钥（0600，迁移时务必保留）
@@ -224,8 +219,6 @@ PORT=3100
 DEEPSEEK_API_KEY=sk-your_api_key_here
 # 局域网访问（默认 false，仅监听 127.0.0.1）
 LAN_ACCESS=false
-# 局域网模式下是否保留自助注册（默认关闭）
-ALLOW_SELF_REGISTER=
 # 会话密钥（可选；留空自动生成并保存在 data/.session-secret）
 SESSION_SECRET=
 ```
@@ -242,12 +235,12 @@ SESSION_SECRET=
 1. 在 `.env` 设置 `LAN_ACCESS=true`，重启服务；启动日志会打印 `[server] [LAN] 局域网访问: http://192.168.x.x:3100`。
 2. 以管理员身份运行 `autostart/open-lan-firewall.ps1` 放行 Windows 防火墙 TCP 3100（仅专用网络配置）；卸载用 `-Uninstall`。
 3. 其他设备直接访问上面的局域网地址；`/api` 仍会校验 `Host` / `Origin`，只接受回环与私有网段，公网域名一律 403。
-4. 局域网模式默认关闭自助注册，账号请在「系统管理 → 用户与团队」创建。
+4. 账号由管理员在「系统管理 → 账号管理」创建，无自助注册入口。
 5. 局域网为 **HTTP 明文**，仅用于可信内网；不要做公网端口映射。会话仍是内存存储，重启需重新登录。
 
 ### API Key 与模型
 
-- 系统级 `.env` Key 属于全局公共资产，仅超管可在「模型配置中心 → 快速设置 .env Key」查看掩码/修改。
+- 系统级 `.env` Key 作为兜底：v1.73 起无页面入口，直接编辑 `.env` 的 `DEEPSEEK_API_KEY` 后重启。
 - 普通用户可在模型配置中心保存自己的模型与 Key；Key 加密落库，页面只显示掩码。
 - 普通用户没有私有 Key 时，会使用超管的激活模型并消耗一次试用额度（共 3 次）；请求失败会自动回滚额度。
 - 自定义/第三方 Base URL 必须自带 API Key，禁止回退系统 `.env` Key。
@@ -257,16 +250,16 @@ SESSION_SECRET=
 ## 数据与迁移
 
 - **数据库文件**：`data/newrock.db`（WAL 模式，同时存在 `-wal` / `-shm`）。
-- **备份目录**：启动前快照 `data/backups/startup/`（默认关闭；开启时保留 3 份）；每日/手动在线备份 `data/backups/auto/`（保留 7 份）；导入前安全备份 `data/backup-before-import-*.json`。
+- **备份目录**：手动备份 `data/backups/auto/`（v1.73 起无启动前快照、无每日自动备份、不自动清理）；迁移留档 `data/backups/manual/`。
 - **旧库改名**：首次启动若只存在 `data/prompt-studio.db`，会自动改名为 `newrock.db`（含 WAL/SHM），失败则回退旧路径并打印错误。
 - **启动迁移**（全部幂等，失败仅记录日志、不影响启动）：
   - `snapshots` 补 `remark`；`eval_run_id` / `eval_pass` / `eval_score` 三列已于 v1.71 删除；
-  - `projects` 补 `context_json` / `is_public` / `public_scope` / `user_id`；
-  - `model_configs` 补齐动态路由所需列；
-  - 新建 `teams` / `users`，业务表补 `user_id`，旧数据归属超管（`audit_logs` 建表已于 v1.70 删除，旧库由 v1.70 迁移 DROP）；
+  - `projects` 补 `user_id`（v1.73 删 `context_json` / `is_public` / `public_scope` / `target_agent_id`）；
+  - `model_configs` 补齐动态路由所需列（v1.73 删 `provider` / `display_name` / `max_context_length`）；
+  - 新建 `users` 等表，业务表补 `user_id`，旧数据归属超管（`teams` / `app_settings` 已于 v1.73 DROP）；
   - 历史明文模型 Key 自动加密；
-  - v1.68 删 `read_grants` / `project_grants` / `llm_usage` 与 3 个字段；v1.69 删 12 个软删列 + 4 索引 + 保留期配置；v1.70 `DROP INDEX idx_audit_logs_*` + `DROP TABLE audit_logs`；v1.71 删 7 个遗留列 + 4 张死表（均事务内幂等）。
-- **备份范围**：业务备份覆盖 **6 张业务表**（v1.71 起不再含 `audit_logs` / `modules` / `module_versions` / `eval_runs` / `prompt_templates`）；全量备份额外含 `users` / `teams` / `app_settings` / `project_pins` / `company_pins`；导入按 scope 替换对应表。
+  - v1.68 删 `read_grants` / `project_grants` / `llm_usage` 与 3 个字段；v1.69 删 12 个软删列 + 4 索引 + 保留期配置；v1.70 `DROP TABLE audit_logs`；v1.71 删 7 个遗留列 + 4 张死表；v1.72 删 `kb_item_versions` 与 Q/A 三列；v1.73 删 `teams` / `app_settings` 与 11 列（均事务内幂等）。
+- **留档**：v1.73 迁移前自动生成 `data/backups/manual/pre-v1.73-*.db` 与 `v1.73-export/{teams,users,projects,model_configs,companies}_*.csv`；更早版本见 `data/backups/manual/v1.7x-export/`。
 - **加密密钥**：`data/.vault-key` 丢失后，数据库中已加密的模型 Key 将无法解密，迁移/换机时请与数据库一并保留。
 
 ---
@@ -324,12 +317,12 @@ bash autostart/start-newrock.sh stop
 
 ## API 概览
 
-服务启动时注册 **51 条** `/api` 路由（启动日志会逐条打印）。主要分组：
+服务启动时注册 **37 条** `/api` 路由（启动日志会逐条打印）。主要分组：
 
 | 分组 | 代表端点 |
 |---|---|
 | 鉴权 / 探活 | `POST /api/auth/login`、`/logout`、`/register`、`/change-password`；`GET /api/auth/me`、`/api/auth/config`、`/api/health` |
-| 团队 / 用户 | `GET /api/teams`、`POST /api/teams/create`、`GET /api/admin/users`、`POST /api/admin/users/create`、`/role`、`/status`、`/kick`、`/delete`（支持 `force + data_mode`）、`/reset-password`、`GET /api/admin/backups`、`POST /api/admin/backups/run` |
+| 账号 / 备份 | `GET /api/admin/users`、`POST /api/admin/users/create`、`POST /api/admin/users/reset-password`、`POST /api/admin/backups/run`（均仅超管） |
 | 知识库 | `POST /api/kb/import`（一文件一条，≤64KB）、`/update`、`/delete`；`GET /api/kb/list`（搜 title/content）、`/export` |
 | 提示词 / 快照 | `POST /api/prompt/assemble`、`/api/snapshots/create`、`/delete`、`/update-remark`（v1.65）；`GET /api/snapshots/list`、`/detail`、`/api/gate/export` |
 | 客户 / 项目 | `GET/POST /api/companies*`（无 delete）、`/api/projects*`、`POST /api/projects/clone`（支持 `target_company_id` / `copy_mode`）、`/api/projects/pin`、`/api/companies/pin`、`GET /api/projects/transfer/candidates`、`POST /api/projects/transfer` |
@@ -406,14 +399,14 @@ taskkill /PID <PID> /F
 **Q：大模型报 401 / 无可用 Key？**
 超管在「模型配置中心 → 快速设置 .env Key」配置系统 Key，或每人在模型配置中保存自己的 Key；普通用户 3 次试用用完后必须配置私有 Key。
 
-**Q：导入备份会覆盖账号吗？**
-分两种：导入「业务数据」备份只替换 10 张业务表，账号保持不变；导入「全量」备份会同时替换 `users` / `teams` / `app_settings` / 置顶表，导入后可能需要重新登录；旧备份中的 `audit_logs` 表按未知表跳过。
+**Q：备份怎么恢复？**
+v1.73 起只有手动 `.db` 备份：停服 → 用 `data/backups/auto/*.db`（或 `manual/pre-v1.73-*.db`）覆盖 `data/newrock.db`，删掉 `-wal`/`-shm` → 重启。JSON 导入/导出已下线。
 
 **Q：局域网内其他电脑打不开？**
 1) 确认 `.env` 有 `LAN_ACCESS=true` 且已重启；2) 启动日志应出现 `[server] [LAN] 局域网访问: http://...`；3) 以管理员运行 `autostart/open-lan-firewall.ps1` 放行 3100；4) 用 `http://<本机局域网IP>:3100` 访问，不要用 `127.0.0.1`。若仍失败，检查是否处于「公用网络」配置文件或路由隔离。
 
 **Q：忘记密码 / 账号被禁用怎么办？**
-超管在「系统管理 → 用户与团队」重置密码为 `123456` 或启用账号；被禁用账号无法登录，启用后即可恢复。
+超管在「系统管理 → 账号管理 → 重置密码」重置为 `123456`；v1.73 起无「禁用/启用」概念。
 
 **Q：置顶为什么换浏览器还在？**
 v1.62 起置顶存储于数据库 `project_pins`，按用户独立保存，不再依赖 localStorage。
