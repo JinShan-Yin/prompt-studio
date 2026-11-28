@@ -1,19 +1,18 @@
 #!/usr/bin/env node
 /**
- * NewRock AI Workbench v1.62 · 纯 Node.js + Express 独立服务
+ * NewRock AI Workbench v1.75 · 纯 Node.js + Express 独立服务
  * ============================================================
  * 运行方式：node server.js        默认监听 http://127.0.0.1:3100
  *          LAN_ACCESS=true 时监听 0.0.0.0，供局域网内其他设备访问（端口可由 .env 的 PORT 覆盖）
  *
  * 说明：
  * - 本文件**不 import / require 任何 plugins/ 目录下的文件**，原 Cordis 插件里的
- *   全部 API 逻辑（DB 初始化、语境引擎、快照组装/导出、知识库、
- *   发布门禁、API Key 设置）已平移/内联到本文件，作为独立应用运行。
+ *   全部 API 逻辑（DB 初始化、快照组装/导出、知识库、API Key 设置）已内联到本文件。
  * - 不再需要 token 校验；静态资源直接托管 public/。
- * - v1.60：提示词扁平化（L0/L1/L3 → 单一 system_prompt）、多格式文档解析与导出、
- *   AI 生成用例升级、历史快照多格式批量导出、品牌全面切换为 NewRock AI Workbench。
+ * - v1.60：提示词扁平化为单一 system_prompt；品牌全面切换为 NewRock AI Workbench。
+ * - v1.75：移除三个零消费接口（AI 润色 / 改密 / 组装）与相关死代码。
  *
- * 依赖：express@5 / better-sqlite3 / dotenv / p-limit（纯 ESM）
+ * 依赖：express@5 / better-sqlite3 / dotenv（纯 ESM）
  */
 
 import 'dotenv/config'; // 自动读取项目根 .env 到 process.env
@@ -25,15 +24,13 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 import os from 'os';
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { execSync } from 'child_process';
-import pLimit from 'p-limit';
 
 // ============================================================
 // 一、常量与运行环境
 // ============================================================
 
-const APP_VERSION = '1.74.0';
+const APP_VERSION = '1.75.0';
 const PORT = Number(process.env.PORT) || 3100;
 /** v1.72：知识库单条正文上限（字节），超出要求拆分后再上传 */
 const KB_IMPORT_MAX_BYTES = 64 * 1024;
@@ -68,7 +65,6 @@ function resolveDbPath() {
   return newPath;
 }
 const DB_PATH = resolveDbPath();
-const ENV_PATH = path.join(ROOT_DIR, '.env');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const INDEX_HTML = path.join(PUBLIC_DIR, 'index.html');
 
@@ -79,7 +75,6 @@ const KEY_NAME = 'DEEPSEEK_API_KEY';
 // ============================================================
 const VAULT_KEY_PATH = path.join(DATA_DIR, '.vault-key');
 const ADMIN_DEFAULT_PASSWORD = 'newrock123';
-const requestContext = new AsyncLocalStorage();
 
 let vaultKeyCache = null;
 function getVaultKey() {
@@ -195,7 +190,7 @@ async function createDatabaseBackup() {
   return dest;
 }
 
-// 阶段一固定 LLM 配置（阶段二将改为按 model_configs 动态路由）
+// 默认 LLM 配置（模型配置中心的缺省值）
 const DEFAULT_LLM_CONFIG = { base_url: 'https://api.deepseek.com/v1', model_name: 'deepseek-chat', temperature: 0.1 };
 
 
@@ -228,9 +223,6 @@ function resolveModelApiKey(baseUrl, explicitKey) {
   if (validation.ok && validation.isEnvKeyAllowed) return process.env[KEY_NAME] || '';
   return '';
 }
-
-// LLM 并发限流（与旧 gateway 一致：最多 5 并发）
-const llmLimit = pLimit(5);
 
 // ============================================================
 // 二、数据库初始化（内联原 plugins/db.js，保持表结构与幂等迁移）
@@ -348,19 +340,11 @@ function initDb() {
   }
 
   // ============================================================
-  // V1.63：评测历史 / 软删除回收站 / 客户级授权 / 用量统计
-  // 全部为幂等加列/加表，不重建、不删除任何既有数据
+  // V1.63：公司置顶表与基础索引
+  // 全部为幂等加表/加索引，不重建、不删除任何既有数据
   // ============================================================
   try {
-    const ensureColumn = (table, column, definition) => {
-      const cols = database.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
-      if (cols.length === 0) return;
-      if (!cols.includes(column)) {
-        database.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition};`);
-        console.log(`[v1.63] ${table} 补充列: ${column}`);
-      }
-    };
-    // 1) 新表与索引（V1.69：回收站已删除，不再创建软删除列/索引）
+    // 新表与索引（V1.69：回收站已删除，不再创建软删除列/索引）
     database.exec(`
       CREATE TABLE IF NOT EXISTS company_pins (
         id TEXT PRIMARY KEY,
@@ -741,14 +725,6 @@ try {
 // 三、可复用纯函数 / 业务函数（从原插件内联平移）
 // ============================================================
 
-/** V1.63 修复：去除大模型返回的 Markdown 代码围栏（此前 /api/ai/polish 因缺少该函数直接 500） */
-function stripCodeFence(text) {
-  let output = String(text ?? '').trim();
-  const fence = output.match(/^```[a-zA-Z0-9_-]*\s*\n?([\s\S]*?)\n?```\s*$/);
-  if (fence) output = fence[1].trim();
-  return output;
-}
-
 // ---------- 3.3 快照组装（原 project-snapshot） ----------
 
 /** 组装：v1.74 起只保留单层（系统提示词）——取首个有效层的正文 */
@@ -766,10 +742,7 @@ function safeParseLayers(raw) {
   } catch { return []; }
 }
 
-/** body.context_data 必须是「对象且非空」才优先于数据库 */
-
-
-// ---------- 3.5 LLM 调用（阶段二：多模型路由中枢 + .env 自动回退） ----------
+// ---------- 3.5 LLM 连通性测试（模型配置中心专用） ----------
 
 // 单次 LLM HTTP 请求超时（阶段二要求 60s）
 const LLM_REQUEST_TIMEOUT_MS = 60000;
@@ -795,24 +768,6 @@ function getActiveModelConfig() {
   }
 }
 
-/** V5.0：按用户查询其私有激活模型 */
-function getActiveModelConfigForUser(userId) {
-  try {
-    return db.prepare('SELECT * FROM model_configs WHERE user_id = ? AND is_active = 1 ORDER BY rowid DESC LIMIT 1').get(userId) || null;
-  } catch (e) {
-    console.warn('[LLM] 查询用户私有模型失败:', e.message);
-    return null;
-  }
-}
-/** 阶段一 .env 回退配置（base_url/model 默认 deepseek；Key 来自 DEEPSEEK_API_KEY） */
-function buildEnvLlmConfig(temperature) {
-  return {
-    base_url: DEFAULT_LLM_CONFIG.base_url,
-    model_name: DEFAULT_LLM_CONFIG.model_name,
-    api_key: process.env[KEY_NAME],
-    temperature: Number.isFinite(Number(temperature)) ? Number(temperature) : DEFAULT_LLM_CONFIG.temperature,
-  };
-}
 
 /** 发起一次 Chat Completions 请求（含超时；错误由上层统一脱敏） */
 async function requestChatCompletion(config, messages, timeoutMs = LLM_REQUEST_TIMEOUT_MS) {
@@ -839,78 +794,6 @@ async function requestChatCompletion(config, messages, timeoutMs = LLM_REQUEST_T
   if (typeof content !== 'string') throw new Error('LLM 返回内容为空或格式异常');
   return content;
 }
-
-/**
- * 统一 LLM 调用入口（v1.74：只保留「本人私有 Key / 超管 .env 兜底」两条路）：
- * 1) 本人有激活模型且 Key 可解密 -> 使用该模型；
- * 2) 超管无私有 Key -> 使用 .env 系统 Key 兜底；
- * 3) 普通用户无私有 Key -> 403，引导去「模型配置中心」配置自己的 Key。
- * 函数签名保持 chatCompletion(config, messages)，config 中的 temperature 仅用于 .env 回退分支。
- */
-async function chatCompletion(config, messages) {
-  const callerConfig = { ...DEFAULT_LLM_CONFIG, ...(config || {}) };
-  return llmLimit(async () => {
-    const contextUserId = (requestContext.getStore() && requestContext.getStore().userId) || '';
-    const contextUser = contextUserId ? db.prepare('SELECT * FROM users WHERE id = ?').get(contextUserId) : null;
-    if (!contextUser) throw httpError(401, '未登录或会话已过期，请重新登录');
-
-    const isSuperadmin = contextUser.role === 'superadmin';
-    let route = null; // { kind: 'private'|'admin-env', row, key }
-
-    // 1) 私有 Key：本人激活模型
-    const ownModel = getActiveModelConfigForUser(contextUser.id);
-    if (ownModel) {
-      const ownKey = decryptSecret(ownModel.api_key);
-      if (ownKey) {
-        route = { kind: 'private', row: ownModel, key: ownKey };
-      } else if (isSuperadmin) {
-        const envKey = resolveModelApiKey(ownModel.base_url || DEFAULT_LLM_CONFIG.base_url, '');
-        if (envKey) route = { kind: 'admin-env', row: ownModel, key: envKey };
-      }
-    }
-
-    // 2) 超管无私有 Key：使用 .env 系统 Key 兜底
-    if (!route && isSuperadmin) {
-      const envConfig = buildEnvLlmConfig(callerConfig.temperature);
-      if (!envConfig.api_key) throw new Error('未配置系统 API Key（请在 .env 中设置 DEEPSEEK_API_KEY）');
-      route = { kind: 'admin-env', row: null, key: envConfig.api_key };
-    }
-    if (!route) throw httpError(403, '请先在「模型配置中心」配置自己的 API Key');
-
-    let dbConfig;
-    if (route.row) {
-      const baseUrl = route.row.base_url || DEFAULT_LLM_CONFIG.base_url;
-      const security = validateModelBaseUrl(baseUrl);
-      if (!security.ok) throw new Error('激活模型 Base URL 不安全：' + security.error);
-      dbConfig = {
-        base_url: baseUrl,
-        model_name: route.row.model_name || DEFAULT_LLM_CONFIG.model_name,
-        api_key: route.key,
-        temperature: Number.isFinite(Number(route.row.temperature)) ? Number(route.row.temperature) : callerConfig.temperature,
-      };
-    } else {
-      dbConfig = buildEnvLlmConfig(callerConfig.temperature);
-      dbConfig.api_key = route.key || dbConfig.api_key;
-    }
-
-    console.log(`[LLM] 路由: ${route.kind} (${route.row ? (route.row.model_name || route.row.id) : '.env'}) user=${contextUser.username}`);
-    try {
-      return await requestChatCompletion(dbConfig, messages);
-    } catch (error) {
-      if (isSuperadmin && route.kind === 'private') {
-        // 管理员私有模型失败 → 仍回落 .env（保持既有韧性）
-        try {
-          console.warn('[LLM] 管理员私有模型失败，自动回落 .env:', redactSecrets(error && error.message ? error.message : error, [route.key]));
-          return await requestChatCompletion(buildEnvLlmConfig(callerConfig.temperature), messages);
-        } catch (envError) {
-          throw new Error(redactSecrets(envError && envError.message ? envError.message : envError));
-        }
-      }
-      throw new Error(redactSecrets(error && error.message ? error.message : error, [route.key]));
-    }
-  });
-}
-
 
 /** 用给定配置做一次最小连通性测试（/api/models/test 专用；20s 超时；错误信息已脱敏）
  *  安全：Base URL 必须通过 SSRF 校验；.env 真实 Key 只允许发送给官方 DeepSeek 端点。
@@ -1064,10 +947,6 @@ app.use(session({
   saveUninitialized: false,
   cookie: { maxAge: SESSION_COOKIE_MAX_AGE_MS, httpOnly: true, sameSite: 'lax' }
 }));
-// 为每个请求建立用户上下文（供 chatCompletion 模型路由使用）
-app.use((req, res, next) => {
-  requestContext.run({ userId: req.session && req.session.userId ? req.session.userId : null }, next);
-});
 
 // 白名单：登录页 / 登录注册接口 / 启动配置 / 健康检查；其余未登录访问一律拦截
 const AUTH_WHITELIST_PATHS = new Set(['/login.html', '/api/auth/login', '/api/auth/logout', '/api/auth/config', '/api/health']);
@@ -1273,7 +1152,6 @@ route(['POST'], '/api/auth/login', async (req, res) => {
   req.session.regenerate((regenErr) => {
     if (regenErr) return sendJson(res, 500, { success: false, error: '会话保存失败，请重试' });
     req.session.userId = user.id;
-    req.session.role = user.role;
     req.session.sv = Number(user.session_version) || 1;
     req.session.cookie.maxAge = remember ? REMEMBER_ME_MAX_AGE_MS : SESSION_COOKIE_MAX_AGE_MS;
     req.session.save((err) => {
@@ -1311,21 +1189,6 @@ route(['GET'], '/api/health', async (req, res) => {
   });
 });
 
-route(['POST'], '/api/auth/change-password', async (req, res) => {
-  const user = getSessionUser(req);
-  if (!user) return sendJson(res, 401, { success: false, code: 'UNAUTHORIZED', error: '未登录或会话已过期' });
-  const body = req.body || {};
-  const oldPassword = typeof body.old_password === 'string' ? body.old_password : '';
-  const newPassword = typeof body.new_password === 'string' ? body.new_password : '';
-  if (!bcrypt.compareSync(oldPassword, user.password_hash)) {
-    return sendJson(res, 400, { success: false, error: '原密码不正确' });
-  }
-  if (newPassword.length < 6) return sendJson(res, 400, { success: false, error: '新密码至少 6 位' });
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(newPassword, 10), user.id);
-  return sendJson(res, 200, { success: true, message: '密码已修改' });
-});
-
-// ------------------------------------------------------------
 // ------------------------------------------------------------
 // 4.0.1 账号管理（v1.73：只保留新建账号 / 重置密码）
 // ------------------------------------------------------------
@@ -1540,8 +1403,7 @@ route(['GET'], '/api/snapshots/list', async (req, res) => {
 });
 
 route(['GET'], '/api/snapshots/detail', async (req, res) => {
-  const body = req.body || {};
-  const id = req.query.id || body.id;
+  const id = req.query.id || '';
   if (!id) return sendJson(res, 400, { success: false, error: '缺少 id' });
   requireSnapshotAccess(id, currentSessionUser(req));
   const row = db.prepare('SELECT id, project_id, final_prompt_content, created_at, module_versions_json, remark FROM snapshots WHERE id = ?').get(id);
@@ -1565,7 +1427,7 @@ route(['POST'], '/api/snapshots/delete', async (req, res) => {
   const delUser = currentSessionUser(req);
   // 先确认快照存在且当前用户有访问权（requireSnapshotAccess 返回快照行）
   const snapshot = requireSnapshotAccess(id, delUser);
-  // 再确认其所属项目可写（公共只读项目禁止删除）
+  // 再确认其所属项目可写（无公共只读，统一按所有者校验）
   if (snapshot.project_id) requireProjectWritable(snapshot.project_id, delUser);
   deleteSnapshotCascade(id);
   sendJson(res, 200, { success: true, deleted: 1, id, message: '已删除（不可恢复）' });
@@ -1573,7 +1435,7 @@ route(['POST'], '/api/snapshots/delete', async (req, res) => {
 
 /**
  * V1.65：手动编辑提交记录的「版本备注」（空串 = 清空）
- * 入参：{ id, remark }；权限：可读该记录 且 所属项目可写（共享只读/公共项目 403）
+ * 入参：{ id, remark }；权限：可读该记录 且 所属项目可写
  */
 route(['POST'], '/api/snapshots/update-remark', async (req, res) => {
   const body = req.body || {};
@@ -1590,18 +1452,6 @@ route(['POST'], '/api/snapshots/update-remark', async (req, res) => {
   if (!info || info.changes === 0) return sendJson(res, 404, { success: false, error: '提交记录不存在' });
   sendJson(res, 200, { success: true, id, remark, message: '版本备注已更新' });
 });
-
-route(['POST'], '/api/prompt/assemble', async (req, res) => {
-  const { project_id, layers } = req.body || {};
-  if (!Array.isArray(layers)) return sendJson(res, 400, { success: false, error: 'layers 必须是数组' });
-  if (project_id) requireProjectAccess(project_id, currentSessionUser(req));
-
-  sendJson(res, 200, {
-    success: true,
-    final_prompt: assemblePrompt(layers),
-  });
-});
-
 
 // ------------------------------------------------------------
 // 4.4 公司 / 项目接口
@@ -1634,7 +1484,7 @@ function deleteProjectCascade(projectId) {
 route(['GET'], '/api/companies', async (req, res) => {
   const user = currentSessionUser(req);
   const companies = db.prepare("SELECT * FROM companies ORDER BY rowid ASC").all();
-  // 可见性统一走 canReadProject（含所有者 / 公共 / 客户级与项目级只读授权）
+  // 可见性：所有者本人 / 超管
   const visibleProjects = db.prepare("SELECT * FROM projects").all().filter((project) => canReadProject(project, user));
   const visible = companies.filter((company) => canAccessOwner(company.user_id, user) || visibleProjects.some((project) => String(project.company_id || '') === company.id));
   // V1.63：公司置顶按用户隔离
@@ -1742,9 +1592,6 @@ route(['POST'], '/api/companies/pin', async (req, res) => {
   sendJson(res, 200, { success: true, pinned: pinned ? 1 : 0, message: pinned ? '已按公司置顶全部内容' : '已取消公司置顶' });
 });
 
-// ---------- V1.63：项目所有权移交（v1.73 已下线） ----------
-
-
 // ------------------------------------------------------------
 // 4.5 发布门禁导出（CQO 生产级：PROJECT_NAME 实时读 DB + no-store + 去首部换行）
 // ------------------------------------------------------------
@@ -1782,7 +1629,6 @@ route(['GET'], '/api/gate/export', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('Expires', '0');
-  res.setHeader('Access-Control-Allow-Origin', '*');
   res.end(BOM + content);
 });
 
@@ -1863,7 +1709,7 @@ route(['POST'], '/api/models/save', async (req, res) => {
     return sendJson(res, 400, { success: false, error: '非官方 Base URL 必须填写 API Key（不允许使用 .env 回退，防 Key 外泄）' });
   }
 
-  // V1.62：首次配置且当前没有激活模型时自动激活，避免「配了 Key 还在扣试用」
+  // V1.62：首次配置且当前没有激活模型时自动激活
   const hasActiveModel = !!db.prepare('SELECT 1 FROM model_configs WHERE user_id = ? AND is_active = 1 LIMIT 1').get(currentUser.id);
   const autoActivate = !existing && !wantActive && !hasActiveModel;
   const effectiveActive = wantActive || autoActivate;
@@ -1937,27 +1783,8 @@ route(['POST'], '/api/models/test', async (req, res) => {
 });
 
 // ============================================================
-// 4.5 V4.0：AI 润色 / 备份恢复 / 项目克隆（v1.70 起提示词模板库已删除）
+// 4.5 项目深拷贝克隆
 // ============================================================
-
-// ---------- 阶段二：AI 润色 ----------
-
-route(['POST'], '/api/ai/polish', async (req, res) => {
-  const body = req.body || {};
-  const layer = typeof body.layer === 'string' ? body.layer.trim().toUpperCase() : 'SYSTEM';
-  const content = typeof body.content === 'string' ? body.content.trim() : '';
-  if (layer !== 'SYSTEM') return sendJson(res, 400, { success: false, error: 'layer 必须是 SYSTEM（系统提示词）' });
-  if (!content) return sendJson(res, 400, { success: false, error: 'content 不能为空' });
-  if (content.length > 1000000) return sendJson(res, 400, { success: false, error: 'content 过长（≤1,000,000 字符）' });
-  const polishPrompt = '你是资深 AI 提示词工程师。请润色给定的【系统提示词】：精简冗余、提升指令密度与可执行性，兼顾语音交互与 TTS 播报的自然口语节奏；保留所有 {{变量}} 占位符原样，不改变业务含义。只输出润色后的正文，不要解释、不要 Markdown 代码块。';
-  const rawReply = await chatCompletion(DEFAULT_LLM_CONFIG, [
-    { role: 'system', content: polishPrompt },
-    { role: 'user', content },
-  ]);
-  const polished = stripCodeFence(rawReply);
-  if (!polished) return sendJson(res, 500, { success: false, error: '大模型返回内容为空，请重试' });
-  sendJson(res, 200, { success: true, layer, content: polished, message: '系统提示词润色完成' });
-});
 
 // ---------- 阶段三：项目深拷贝克隆 ----------
 
@@ -1966,7 +1793,7 @@ route(['POST'], '/api/projects/clone', async (req, res) => {
   const body = req.body || {};
   const sourceId = typeof body.id === 'string' ? body.id.trim() : '';
   if (!sourceId) return sendJson(res, 400, { success: false, error: '缺少项目 id' });
-  // 源项目只需「可读」：公共参考项目、共享只读项目也允许克隆，复制品归执行人所有
+  // 源项目只需「可读」；复制品归执行人所有
   const source = requireProjectAccess(sourceId, cloneUser);
   const targetCompanyId = typeof body.target_company_id === 'string' && body.target_company_id.trim()
     ? body.target_company_id.trim()

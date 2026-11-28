@@ -710,9 +710,7 @@
       backdrop-filter: blur(12px) !important;
     }
 
-    /* ==================== V4.0：模板库 / 快捷键 / 备份 ==================== */
-    .polish-btn { white-space: nowrap; padding: 0; }
-    .polish-btn.loading { opacity: 0.6; pointer-events: none; }
+    /* ==================== V4.0：快捷键 / 备份 ==================== */
     .shortcut-list { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; }
     .shortcut-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13px; color: var(--text-main); }
     .shortcut-keys { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -842,14 +840,6 @@
     .btn-plain:hover { background: #f3f4f6; color: #1a1a1a; border-color: #d1d5db; }
     .btn-plain:active { transform: translateY(1px); }
     .btn-plain:disabled { opacity: .5; cursor: not-allowed; transform: none; }
-    .btn-text {
-      display: inline-flex; align-items: center; gap: 4px;
-      background: transparent; border: none; color: #6b7280;
-      padding: 6px 8px; font-size: 13px; cursor: pointer; white-space: nowrap;
-      transition: color .15s ease, background-color .15s ease;
-    }
-    .btn-text:hover { color: #1a1a1a; background: #f3f4f6; border-radius: 4px; }
-    .btn-text:active { transform: translateY(1px); }
     /* 导出/下载按钮组容器：flex 靠右、垂直居中、gap 8 */
   </style>
 </head>
@@ -917,9 +907,6 @@
         <div class="card" data-tab="edit">
           <div class="card-header">
             <span>📝 提示词编辑</span>
-            <div class="card-header-actions">
-              <button class="btn-link polish-btn" id="polish-system" type="button" onclick="polishLayer('SYSTEM')">✨ AI 润色</button>
-            </div>
           </div>
           <div class="card-body">
             <div class="form-group">
@@ -928,7 +915,7 @@
                 <textarea id="val-system" class="form-textarea editor-input" rows="12" spellcheck="false" aria-label="系统提示词"></textarea>
               </div>
             </div>
-            <div class="editor-stats" id="editor-stats">
+            <div class="editor-stats">
               <span>总字符数：<span class="stat-strong" id="stats-chars">0</span></span>
               <span style="color:#dcdfe6;">|</span>
               <span>预估 Token：<span class="stat-token" id="stats-tokens">0</span></span>
@@ -1228,7 +1215,7 @@
         <div class="diff-title">
           <span>📊 提交记录对比</span>
           <span id="diff-snapshot-id" style="color: var(--primary); font-family: var(--font-mono);"></span>
-          <span class="diff-stats" id="diff-stats"><span class="diff-added-stat" id="diff-added">+0</span> / <span class="diff-removed-stat" id="diff-removed">-0</span></span>
+          <span class="diff-stats" id="diff-stats"><span class="diff-added-stat">+0</span> / <span class="diff-removed-stat">-0</span></span>
         </div>
         <div class="diff-header-actions">
           <span class="diff-legend"><span class="diff-legend-red">■ 旧提交记录多出/不同行</span>　<span class="diff-legend-green">■ 当前编辑器新增/不同行</span></span>
@@ -1280,7 +1267,7 @@
     // 安全 JSON 解析工具，防止后端返回 HTML 报错导致前端崩溃
     async function safeFetchJson(url, options = {}) {
       const res = await fetch(url, options);
-      // V1.62：账号被禁用/踢下线/会话过期时，任何请求 401 都直接回登录页
+      // V1.62：会话失效（401）时任何请求都直接回登录页
       if (res.status === 401 && !String(url).includes('/api/auth/login')) {
         window.location.href = '/login.html';
         throw new Error('登录状态已失效，请重新登录');
@@ -2705,20 +2692,12 @@
       ];
     }
 
-    /** 当前编辑器文本：调用 /api/prompt/assemble（与生成快照同格式），失败抛出由调用方兜底 */
+    /** 当前编辑器文本：单层 SYSTEM 提示词（与 snapshots/create 的服务端组装结果一致） */
     async function getCurrentAssembledPrompt() {
-      const d = await safeFetchJson('/api/prompt/assemble', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          project_id: activeProjectId,
-          layers: getCurrentLayers(),
-        })
-      });
-      if (d && d.success) return String(d.final_prompt || '');
-      throw new Error((d && (d.error || d.message)) || '当前内容组装失败');
+      return String(getCurrentLayers()[0].content ?? '');
     }
 
-    /** 打开全屏 Diff：GET 旧快照 detail.final_prompt_content + 当前 assemble → 行级 LCS 对比 */
+    /** 打开全屏 Diff：GET 旧快照 detail.final_prompt_content + 当前编辑器文本 → 行级 LCS 对比 */
     async function openSnapshotDiff(snapshotId) {
       if (!snapshotId) { showToast('提交记录 ID 无效'); return; }
       if (!activeProjectId) { showToast('请先选择一个项目'); return; }
@@ -3146,11 +3125,7 @@
     document.getElementById('modal-confirm-btn').onclick = () => { if (modalCallback) modalCallback(); };
     document.getElementById('modal-input').onkeydown = (e) => { if (e.key === 'Enter') { if (modalCallback) modalCallback(); } };
 
-    // ==================== V3.0 阶段二：模型配置中心（多模型配置 / masked / 测试连通性） ====================
-    // v1.70：模型配置中心只保留 DeepSeek
-    const MODEL_PROVIDER_PRESETS = {
-      deepseek: { label: 'DeepSeek', base_url: 'https://api.deepseek.com/v1', model_name: 'deepseek-chat' },
-    };
+    // ==================== V3.0 阶段二：模型配置中心（仅 DeepSeek / masked / 测试连通性） ====================
     let modelConfigList = [];
     let editingModelId = null;
     let modelBusy = false;
@@ -3178,12 +3153,11 @@
     /** 重置模型表单为新配置默认态（不泄露任何 Key） */
     function resetModelForm() {
       editingModelId = null;
-      const preset = MODEL_PROVIDER_PRESETS.deepseek;
       const nameEl = document.getElementById('model-name');
       const keyEl = document.getElementById('model-api-key');
       const tempEl = document.getElementById('model-temperature');
       const activeEl = document.getElementById('model-is-active');
-      if (nameEl) nameEl.value = preset.model_name;
+      if (nameEl) nameEl.value = 'deepseek-chat';
       if (keyEl) {
         keyEl.value = '';
         keyEl.type = 'password';
@@ -3742,42 +3716,6 @@
       });
     }
     window.setEditorLayerValues = setEditorLayerValues;
-
-
-    // ==================== v1.60：AI 润色（系统提示词） ====================
-    let polishingLayer = null;
-
-    async function polishLayer(layer) {
-      if (polishingLayer) return;
-      const textarea = document.getElementById('val-' + layer.toLowerCase());
-      if (!textarea) return;
-      const content = (textarea.value || '').trim();
-      if (!content) { showToast('请先填写系统提示词内容'); return; }
-      polishingLayer = layer;
-      const btn = document.getElementById('polish-' + layer.toLowerCase());
-      const originalText = btn ? btn.innerText : '';
-      if (btn) { btn.disabled = true; btn.classList.add('loading'); btn.innerText = '✨ 润色中...'; }
-      try {
-        const d = await safeFetchJson('/api/ai/polish', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ layer, content }),
-        });
-        if (d && d.success && typeof d.content === 'string') {
-          const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
-          setter.call(textarea, d.content);
-          textarea.dispatchEvent(new Event('input', { bubbles: true }));
-          showToast(d.message || `${layer} 润色完成（${d.content.length} 字符）`);
-        } else {
-          showToast((d && (d.error || d.message)) || 'AI 润色失败');
-        }
-      } catch (e) {
-        showToast((e && e.message) || 'AI 润色失败');
-      } finally {
-        polishingLayer = null;
-        if (btn) { btn.disabled = false; btn.classList.remove('loading'); btn.innerText = originalText; }
-      }
-    }
-    window.polishLayer = polishLayer;
 
     /** 历史快照「📋 复制」：拉 detail 的 final_prompt_content → 剪贴板（优先 clipboard，降级 execCommand） */
     async function copySnapshotText(id) {

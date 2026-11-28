@@ -1,4 +1,4 @@
-﻿# NewRock AI Workbench 重启脚本（V1.63+）
+# NewRock AI Workbench 重启脚本（V1.63+）
 # 用法（管理员）：powershell -NoProfile -ExecutionPolicy Bypass -File D:\prompt-studio\autostart\restart-newrock.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -61,7 +61,7 @@ try {
       Write-Host '[X] 健康检查未通过，请查看 logs\service.log 与 logs\restart-elevated.log' -ForegroundColor Red
       $exitCode = 1
     } else {
-      Write-Host '提示：浏览器 Ctrl+F5 强刷后再打开「系统管理 → 项目只读授权」。'
+      Write-Host '提示：浏览器 Ctrl+F5 强刷后再访问工作台。'
     }
   }
 } catch {

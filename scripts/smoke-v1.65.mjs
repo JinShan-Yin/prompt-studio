@@ -383,7 +383,7 @@ async function main() {
   }
   ok('V1.72 已删 4 条解析/入库接口全部 404', removedKbRoutes.every(function (line) { return line.indexOf('-> 404') > 0; }), removedKbRoutes.join(' | '));
 
-  // ---------- 8) V1.70：模型配置中心仅 DeepSeek + LLM 调用链路 ----------
+  // ---------- 8) V1.70：模型配置中心仅 DeepSeek + 连通性测试 ----------
   const mock = await startMockLlm();
   try {
     const mockBase = 'http://' + HOST + ':' + mock.port + '/v1';
@@ -398,10 +398,17 @@ async function main() {
     ok('V1.70 连通性测试可省略 model_name（缺省 deepseek-chat）', testModel.status === 200 && testModel.body.success === true, JSON.stringify(testModel.body));
     const testBad = await c.request('/api/models/test', { method: 'POST', cookie: adminCookie, body: { base_url: 'http://127.0.0.1:1/v1', model_name: 'x', api_key: 'sk-x-12345678901234567890' } });
     ok('V1.70 连通性测试失败也返回 200 JSON', testBad.status === 200 && testBad.body.success === false, JSON.stringify(testBad.body));
-    const polish = await c.request('/api/ai/polish', { method: 'POST', cookie: adminCookie, body: { layer: 'SYSTEM', content: '请介绍业务' } });
-    ok('V1.70 mock LLM 调用链路（AI 润色）成功', polish.status === 200 && typeof polish.body.content === 'string' && String(polish.body.content).length > 0, JSON.stringify(polish.body));
-    const polishDenied = await c.request('/api/ai/polish', { method: 'POST', cookie: u1Cookie, body: { layer: 'SYSTEM', content: '请介绍业务' } });
-    ok('V1.74 普通用户无私有 Key 润色返回 403 且提示配置 Key', polishDenied.status === 403 && String(polishDenied.body.error || '').indexOf('模型配置中心') >= 0, JSON.stringify(polishDenied.body));
+    const removedV175 = [
+      ['/api/ai/polish', { layer: 'SYSTEM', content: '请介绍业务' }],
+      ['/api/auth/change-password', { old_password: 'x', new_password: '123456' }],
+      ['/api/prompt/assemble', { layers: [] }],
+    ];
+    const removedV175Results = [];
+    for (const [removedPath, removedBody] of removedV175) {
+      const removedRes = await c.request(removedPath, { method: 'POST', cookie: adminCookie, body: removedBody });
+      removedV175Results.push(removedPath + ' -> ' + removedRes.status);
+    }
+    ok('V1.75 三个零消费接口已删除（404）', removedV175Results.every(function (line) { return line.indexOf('-> 404') > 0; }), removedV175Results.join(' | '));
   } finally {
     mock.server.close();
   }

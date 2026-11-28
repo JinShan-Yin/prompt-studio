@@ -85,9 +85,6 @@
   .msg.ok { color: #16a34a; }
   .msg.info { color: #64748b; }
 
-  .panel { display: none; }
-  .panel.active { display: block; }
-
   .field { margin-bottom: 14px; }
   .field input {
     width: 100%;
@@ -225,7 +222,7 @@
   <main class="login-card">
     <div id="msg" class="msg" role="status" aria-live="polite"></div>
 
-    <div id="login-panel" class="panel active">
+    <div id="login-panel">
       <form id="login-form" autocomplete="on">
         <div class="field">
           <label class="sr-only" for="login-username">手机号 / 邮箱</label>
@@ -270,10 +267,6 @@
   var usernameInput = document.getElementById('login-username');
   var passwordInput = document.getElementById('login-password');
   var rememberInput = document.getElementById('remember-me');
-  var panels = {
-    login: document.getElementById('login-panel'),
-
-  };
   function setMsg(text, type) {
     msgEl.textContent = text || '';
     msgEl.className = 'msg' + (type ? ' ' + type : '');
@@ -286,14 +279,6 @@
       if (remember && name) window.localStorage.setItem(REMEMBER_KEY, name);
       else window.localStorage.removeItem(REMEMBER_KEY);
     } catch (e) { /* 隐私模式/存储被禁：静默降级 */ }
-  }
-  function showPanel(name) {
-    Object.keys(panels).forEach(function (key) { panels[key].classList.toggle('active', key === name); });
-    if (name === 'login') {
-      if (savedUsername() && usernameInput.value) passwordInput.focus();
-      else usernameInput.focus();
-    }
-
   }
 
   /* V1.66：密码明文/密文切换（眼睛 ↔ 带斜杠的眼睛） */
@@ -334,8 +319,8 @@
   }
   function enterApp() { window.location.href = '/'; }
 
-  /* V1.66：默认密码登录不再拦截改密（need_change_password 已从接口移除） */
-  function afterLogin(data, username) {
+  /* V1.66：默认密码登录不再拦截改密 */
+  function afterLogin(username) {
     saveUsername(username, !!rememberInput.checked);
     enterApp();
   }
@@ -350,7 +335,7 @@
     btn.disabled = true; btn.textContent = '登录中...';
     try {
       var ret = await postJson('/api/auth/login', { username: username, password: password, remember: !!rememberInput.checked });
-      if (ret.status === 200 && ret.data.success) { setMsg('登录成功', 'ok'); afterLogin(ret.data, username); }
+      if (ret.status === 200 && ret.data.success) { setMsg('登录成功', 'ok'); afterLogin(username); }
       else setMsg(ret.data.error || '登录失败', 'error');
     } catch (err) { setMsg('网络异常：' + err.message, 'error'); }
     finally { btn.disabled = false; btn.textContent = '登 录'; }
@@ -363,7 +348,7 @@
     if (!d || !d.success) return;
     var data = d.data || {};
     var foot = document.querySelector('.login-foot');
-    if (foot) foot.textContent = 'AI Workbench v' + (data.version || '1.66.0') + (data.lan_mode ? ' · 局域网模式' : ' · 仅限本机访问');
+    if (foot) foot.textContent = 'AI Workbench v' + (data.version || '') + (data.lan_mode ? ' · 局域网模式' : ' · 仅限本机访问');
   }).catch(function () {});
 
   // V1.66：记住我——回填账号并聚焦密码框
@@ -372,8 +357,7 @@
     usernameInput.value = remembered;
     rememberInput.checked = true;
   }
-  showPanel('login');
-  if (remembered) passwordInput.focus();
+  (remembered ? passwordInput : usernameInput).focus();
 })();
 </script>
 </body>
