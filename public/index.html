@@ -261,18 +261,6 @@
     .kb-empty { text-align: center; color: #909399; font-size: 13px; padding: 12px 0; }
     .kb-error { text-align: center; color: var(--danger); font-size: 13px; padding: 12px 0; }
 
-    /* ==================== 模块四：多轮对话模拟器 ==================== */
-    .chat-hint { font-size: 12px; color: #909399; margin-bottom: 10px; line-height: 1.7; }
-    .chat-messages { display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto; padding: 12px; background: #f8f9fa; border: 1px solid #ebeef5; border-radius: 6px; margin-bottom: 12px; min-height: 80px; }
-    .chat-empty { text-align: center; color: #909399; font-size: 13px; padding: 18px 0; }
-    .chat-bubble { max-width: 78%; padding: 9px 12px; border-radius: 10px; font-size: 13px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
-    .chat-bubble.user { align-self: flex-end; background: #f3f4f6; color: #1a1a1a; border-bottom-right-radius: 2px; }
-    .chat-bubble.assistant { align-self: flex-start; background: #fff; color: #303133; border: 1px solid #e4e7ed; border-bottom-left-radius: 2px; }
-    .chat-bubble.error { align-self: flex-start; background: var(--danger-light); color: var(--danger); border: 1px solid rgba(192, 57, 43, 0.2); }
-    .chat-bubble.thinking { align-self: flex-start; background: #fff; color: #909399; border: 1px dashed #dcdfe6; font-style: italic; }
-    .chat-input-row { display: flex; gap: 10px; align-items: flex-end; }
-    .chat-input { flex: 1; min-height: 56px; max-height: 140px; padding: 10px; border: 1px solid #dcdfe6; border-radius: 4px; font-size: 14px; color: #606266; font-family: inherit; resize: vertical; line-height: 1.5; outline: none; transition: border-color 0.2s; }
-    .chat-input:focus { border-color: #1a1a1a; }
 
     /* ==================== 模块四：批处理回归测试 ==================== */
     .batch-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
@@ -389,15 +377,6 @@
     .editor-stats .stat-strong { color: var(--primary); }
     .editor-stats .stat-token { color: var(--success); }
 
-    /* ---- 聊天模拟器 ---- */
-    .chat-messages { background: var(--bg-soft); border: 1px solid var(--border); border-radius: var(--radius-md); }
-    .chat-bubble.user { background: #f3f4f6; color: #1a1a1a; }
-    .chat-bubble.assistant { background: #fff; color: var(--text-main); border: 1px solid var(--border); }
-    .chat-bubble.error { background: var(--danger-light); color: var(--danger); border: 1px solid rgba(192, 57, 43, 0.2); }
-    .chat-bubble.thinking { color: var(--text-muted); border: 1px dashed var(--border-strong); background: #fff; }
-    .chat-input { border-color: var(--border-strong); border-radius: var(--radius-sm); color: var(--text-main); }
-    .chat-input:hover { border-color: #b6bcc8; }
-    .chat-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-ring); }
 
     /* ---- 进度条 / 报告（功能色保留：主色进度、绿通过、红失败） ---- */
     .batch-progress-track { background: #e5e7eb; }
@@ -470,24 +449,6 @@
 
 
 
-    /* 3) AI 生成刁钻测试题 */
-    .gen-question-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-    .eval-history { font-size: 12px; color: #64748b; line-height: 1.7; margin-bottom: 10px; padding: 8px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
-    .eval-history .eval-run { color: #475569; }
-    .eval-history .eval-run.passed { color: #15803d; }
-    .eval-history .eval-run.failed { color: #b91c1c; }
-    .gen-question-status { font-size: 12px; color: var(--text-muted); }
-    .gen-questions-result { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
-    .gen-q-card { border: 1px solid var(--border); border-left: 3px solid var(--primary); border-radius: var(--radius-md); background: var(--bg-soft); padding: 10px 12px; font-size: 13px; line-height: 1.7; }
-    .gen-q-row { color: var(--text-main); }
-    .gen-q-row .gen-q-k { color: var(--text-muted); margin-right: 6px; }
-    .gen-q-row.answer { color: var(--text-secondary); margin-top: 4px; }
-    .gen-q-row.reply { color: var(--text-secondary); margin-top: 4px; font-size: 12px; }
-    .gen-q-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
-    .btn-ghost { background: transparent; color: var(--text-secondary); border: 1px solid var(--border-strong, #d1d5db); }
-    .btn-ghost:hover { background: var(--bg-soft, #f5f7fa); color: var(--danger, #c0392b); border-color: var(--danger, #c0392b); }
-    .test-progress-text { font-size: 13px; font-weight: 600; color: var(--primary); min-width: 90px; }
-    #regression-run-btn { flex: 0 0 auto; }
     button:disabled { opacity: .5; cursor: not-allowed; }
 
     /* 1) 知识库编辑弹窗 */
@@ -558,7 +519,7 @@
     .tree-search-input:focus { border-color: var(--ui-primary) !important; box-shadow: 0 0 0 3px rgba(77, 107, 254, 0.15) !important; background: #ffffff !important; }
     .tree-empty { color: var(--ui-text-secondary) !important; }
     /* 消灭所有深色 <pre> 块（含内联样式，统一浅灰 + 深灰文字 + 极细边框） */
-    pre, .card pre, #eval-result {
+    pre, .card pre {
       background: #f8fafc !important;
       color: #334155 !important;
       border: 1px solid #e5e7eb !important;
@@ -714,8 +675,7 @@
       box-shadow: none !important;
     }
     /* ---------- 二、次要按钮 / 辅助操作去色：白底细灰边、深灰文字 ---------- */
-    .btn-secondary, .btn-success, .btn-warning,
-    #chat-clear-btn {
+    .btn-secondary, .btn-success, .btn-warning {
       background: #ffffff !important;
       background-color: #ffffff !important;
       color: #4b5563 !important;
@@ -727,8 +687,7 @@
       padding: 8px 16px !important;
       font-weight: 500 !important;
     }
-    .btn-secondary:hover:not(:disabled), .btn-success:hover:not(:disabled), .btn-warning:hover:not(:disabled),
-    #chat-clear-btn:hover:not(:disabled) {
+    .btn-secondary:hover:not(:disabled), .btn-success:hover:not(:disabled), .btn-warning:hover:not(:disabled) {
       background: #f9fafb !important;
       color: #111827 !important;
       border-color: #e5e7eb !important;
@@ -772,9 +731,6 @@
     .modal-footer { display: flex !important; justify-content: flex-end !important; gap: 12px !important; }
     .batch-toolbar { display: flex !important; justify-content: flex-end !important; align-items: center !important; gap: 12px !important; }
     .batch-toolbar .batch-file-name { margin-right: auto !important; }
-    .chat-input-row { display: flex !important; align-items: flex-end !important; justify-content: flex-end !important; gap: 10px !important; }
-    .chat-input-row .chat-input { flex: 1 1 auto !important; min-width: 0; }
-    .chat-input-row .btn-primary { flex: 0 0 auto !important; }
     /* ---------- 四、左侧选中态与 Tag 防丑 ---------- */
     .menu-child.active {
       background: #f3f4f6 !important;
@@ -793,7 +749,7 @@
       box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.1) !important;
     }
     #snapshot-tbody td[colspan] { text-align: center !important; color: #9ca3af; padding: 26px 12px !important; font-size: 13px !important; }
-    .kb-empty, .chat-empty, .model-empty, #empty-state { text-align: center !important; color: #9ca3af !important; }
+    .kb-empty, .model-empty, #empty-state { text-align: center !important; color: #9ca3af !important; }
     .card-header { gap: 12px; }
 
     /* ---------- QA 回归修复：商业级质感（卡片圆角/柔和阴影 + Header 玻璃拟态） ---------- */
@@ -959,9 +915,6 @@
     .snap-preview-pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: Consolas, Monaco, "Courier New", monospace; font-size: 13px; line-height: 1.75; color: #334155; }
     .snap-preview-tip { padding: 8px 20px; font-size: 12px; color: #6b7280; border-top: 1px solid #f1f5f9; }
 
-    /* 评测页：题目列表「填入对话」按钮 */
-    .gen-q-fill-btn { margin-top: 8px; border: 1px solid #1a1a1a; background: #fff; color: #1a1a1a; border-radius: 7px; padding: 5px 12px; font-size: 12.5px; cursor: pointer; }
-    .gen-q-fill-btn:hover { background: #1a1a1a; color: #fff; }
     .multi-select-bar { position: sticky; top: 0; z-index: 6; margin: 0 12px 8px; padding: 8px 10px; border-radius: 10px; background: #f3f4f6; border: 1px solid #e5e7eb; color: #374151; font-size: 12px; display: flex; align-items: center; gap: 8px; }
     .multi-select-btn { border: 1px solid #e5e7eb; background: #fff; color: #374151; border-radius: 6px; padding: 3px 8px; font-size: 12px; cursor: pointer; }
     .multi-select-btn.danger { border-color: rgba(192, 57, 43, 0.3); color: #c0392b; background: #fff; }
@@ -1031,10 +984,6 @@
     .status-disabled { background: #fdf3f2; color: #c0392b; }
     .sysadmin-table .btn-link { margin-right: 8px; }
 
-    /* Tab3 评测：左对话模拟器 / 右评测数据面板（双栏） */
-    /* v1.60 重构：删除右侧批处理回归卡片后，左侧多轮对话卡片占满整行（单列） */
-    #main-content[data-active-tab="eval"] { display: block; }
-    #main-content[data-active-tab="eval"] > .card[data-tab="eval"] { width: 100%; margin-bottom: 0; }
 
     /* ===== V1.61 极简白底按钮体系（替代蓝底次级按钮） ===== */
     .btn-plain {
@@ -1115,11 +1064,10 @@
         </div>
       </div>
 
-      <!-- V5.0 阶段二：四大 Tab 导航 -->
+      <!-- V5.0 阶段二：三大 Tab 导航（v1.67 移除评测） -->
       <div class="tab-bar disabled" id="tab-bar">
         <button type="button" class="tab-item" data-tab="edit" onclick="switchTab('edit')">📝 提示词编辑</button>
         <button type="button" class="tab-item" data-tab="kb" onclick="switchTab('kb')">📚 知识库管理</button>
-        <button type="button" class="tab-item" data-tab="eval" onclick="switchTab('eval')">⚖️ 智能体评测</button>
         <button type="button" class="tab-item" data-tab="snapshot" onclick="switchTab('snapshot')">🕒 提交记录</button>
       </div>
 
@@ -1163,7 +1111,7 @@
               <button class="btn-link" onclick="loadKbList()">刷新列表</button>
               <button class="btn-link" id="kb-conflict-btn" onclick="detectKbConflicts()">⚠️ 冲突检测</button>
               <button class="btn-link" id="kb-import-btn" onclick="openKbImportModal()">📥 导入知识库</button>
-              <button class="btn-plain" data-dropdown data-portal-anchor type="button" onclick="toggleExportMenu(this, event, 'kb')">⬇️ 导出 ▾</button>
+              <button class="btn-plain" data-dropdown data-portal-anchor type="button" onclick="toggleExportMenu(this, event)">⬇️ 导出 ▾</button>
             </div>
           </div>
           <div class="card-body kb-main-grid">
@@ -1220,37 +1168,6 @@
           </div>
         </div>
 
-        <!-- 卡片3：多轮对话模拟器（Tab3：左对话右评测面板） -->
-        <div class="card" data-tab="eval">
-          <div class="card-header">
-            <span>🗣️ 多轮对话模拟器</span>
-            <button class="btn-link" id="chat-clear-btn" onclick="clearChat()">清空对话</button>
-          </div>
-          <div class="card-body">
-            <div class="gen-question-toolbar">
-              <button class="btn btn-secondary" id="gen-questions-btn" type="button" onclick="generateAdversarialQuestions()">AI 生成测试用例</button>
-              <span class="gen-question-status" id="gen-questions-status"></span>
-            </div>
-            <div class="eval-history" id="eval-history-panel" style="display:none;">最近评测：暂无</div>
-            <div class="gen-q-actions" id="gen-questions-actions" style="display: none;">
-              <button class="btn-plain" id="eval-export-btn" data-dropdown data-portal-anchor type="button" onclick="toggleExportMenu(this, event, 'eval')">⬇️ 导出 ▾</button>
-              <button class="btn-plain btn-plain-lg" id="regression-run-btn" type="button" onclick="runRegressionTest()">⚡ 一键执行回归测试</button>
-              <button class="btn btn-ghost" id="clear-cases-btn" type="button" onclick="clearTestCases()">🗑️ 清除测试用例</button>
-              <span class="test-progress-text" id="test-progress-text"></span>
-              <span class="gen-question-status" id="gen-questions-hint"></span>
-            </div>
-            <div class="gen-questions-result" id="gen-questions-result"></div>
-            <div class="chat-hint">使用当前系统提示词组装 System Prompt，每次发送都会请求大模型生成回复。Enter 发送，Shift+Enter 换行（中文输入法组合态下回车不会误发送）。</div>
-            <div id="chat-messages" class="chat-messages">
-              <div class="chat-empty">暂无对话，输入消息开始多轮测试</div>
-            </div>
-            <div class="chat-input-row">
-              <textarea id="chat-input" class="chat-input" rows="2" placeholder="输入消息，Enter 发送（Shift+Enter 换行）..."></textarea>
-              <button class="btn btn-primary" id="chat-send-btn" type="button" onclick="sendChatMessage()">发送</button>
-            </div>
-          </div>
-        </div>
-
         <!-- 卡片5：历史快照（Tab4，v1.60 重构：吸附操作条 + 前端分页 + 预览） -->
         <div class="card" data-tab="snapshot">
           <div class="card-header">
@@ -1278,12 +1195,11 @@
                   <th class="snap-check-col"><input type="checkbox" id="select-all-snapshots" title="全选当前页" style="display: inline-block; appearance: auto; -webkit-appearance: auto;" onchange="toggleSelectAllCurrentPage(this.checked)" aria-label="全选当前页" /></th>
                   <th>版本备注</th>
                   <th>生成时间</th>
-                  <th>评测状态</th>
                   <th>操作</th>
                 </tr>
               </thead>
               <tbody id="snapshot-tbody">
-                <tr><td colspan="5" style="text-align: center; color: #909399;">暂无提交记录</td></tr>
+                <tr><td colspan="4" style="text-align: center; color: #909399;">暂无提交记录</td></tr>
               </tbody>
             </table>
             </div>
@@ -1876,8 +1792,6 @@
           renderTree();
         }
       } catch (e) { console.error(e); }
-      // 模块四：初始化时恢复 localStorage 持久化的测试用例并同步按钮显隐
-      try { restoreTestCasesOnInit(); } catch (e) { console.error(e); }
     }
     // v1.65.1：暴露给回归测试（模拟数据刷新，验证展开态保持）
     window.fetchData = fetchData;
@@ -1938,8 +1852,6 @@
         setTimeout(() => { refreshEditorLayoutAfterTabShow(); }, 0);
       } else if (tab === 'kb') {
         loadKbList();
-      } else if (tab === 'eval') {
-        loadEvalHistory();
       } else if (tab === 'snapshot') {
         loadSnapshots();
       }
@@ -1991,7 +1903,7 @@
     /** V1.62：按生效功能隐藏入口（超管永远全开；全部关闭时给出明确提示） */
     function applyFeatureGate(features) {
       currentFeatures = features || null;
-      const tabs = ['edit', 'kb', 'eval', 'snapshot'];
+      const tabs = ['edit', 'kb', 'snapshot'];
       let firstEnabled = '';
       tabs.forEach((key) => {
         const enabled = !currentFeatures || currentFeatures[key] !== false;
@@ -2458,7 +2370,7 @@
       
       // 选中项目后，清空旧数据并重新拉取该项目的知识库和快照
       document.getElementById('kb-list-container').innerHTML = '<div class="kb-empty">加载中...</div>';
-      document.getElementById('snapshot-tbody').innerHTML = '<tr><td colspan="5" style="text-align: center; color: #909399;">加载中...</td></tr>';
+      document.getElementById('snapshot-tbody').innerHTML = '<tr><td colspan="4" style="text-align: center; color: #909399;">加载中...</td></tr>';
       // v1.60 重构：切换项目重置快照分页到第 1 页并清空跨页选中
       currentSnapshotPage = 1;
       selectedSnapshotIds = [];
@@ -2468,8 +2380,6 @@
       if (kbSearchEl) kbSearchEl.value = '';
       hideKbConflictBanner();
       setKbImportStatus('');
-      // 模块四：重置多轮对话状态
-      resetChatState();
       // 模块五：切换项目使在途的快照回滚失效，避免旧项目 layers 写入新项目编辑器
       rollbackSeq++;
       currentKbPairs = [];
@@ -2478,7 +2388,6 @@
 
       loadKbList(1);
       loadSnapshots();
-      loadEvalHistory();
 
       // 模块一：高亮层 / 高度 / Token 统计刷新（选中项目后主动刷新一次）
       refreshAllEditorMirrors();
@@ -2519,7 +2428,6 @@
             layers: [
               { layer: "SYSTEM", name: "系统提示词", content: systemPrompt }
             ],
-            evalData: { user_query: '测试', standard_answer: '测试', bot_reply: '<speak>测试</speak>' },
             remark: remarkText
           })
         });
@@ -3180,652 +3088,6 @@
       btn.innerText = '确认入库'; btn.disabled = false;
     }
 
-    // ---------- 模块四：多轮对话模拟器 ----------
-    let chatHistory = []; // 只存 {role:'user'|'assistant', content}，作为 /api/chat/reply 的 messages
-    let chatDisplay = []; // 渲染用（额外允许 error 气泡），与 chatHistory 分开以免污染上下文
-    let chatPending = false;
-    let chatSeq = 0; // 请求序号：切项目 / 重置时递增，用于丢弃在途响应，防跨项目污染
-
-    /** v1.60：当前系统提示词（与生成快照的 layers 结构一致） */
-    function getCurrentLayers() {
-      return [
-        { layer: 'SYSTEM', name: '系统提示词', content: document.getElementById('val-system').value }
-      ];
-    }
-
-    /** 重绘气泡区（全部用 textContent 渲染，防注入）；chatPending 时追加"正在思考…"占位 */
-    function renderChatBubbles() {
-      const container = document.getElementById('chat-messages');
-      if (!container) return;
-      container.innerHTML = '';
-      if (chatDisplay.length === 0) {
-        const empty = document.createElement('div');
-        empty.className = 'chat-empty';
-        empty.textContent = '暂无对话，输入消息开始多轮测试';
-        container.appendChild(empty);
-        return;
-      }
-      chatDisplay.forEach((msg) => {
-        const bubble = document.createElement('div');
-        const roleClass = msg.role === 'user' ? 'user' : (msg.role === 'error' ? 'error' : 'assistant');
-        bubble.className = 'chat-bubble ' + roleClass;
-        bubble.textContent = msg.content;
-        container.appendChild(bubble);
-      });
-      if (chatPending) {
-        const thinking = document.createElement('div');
-        thinking.className = 'chat-bubble thinking';
-        thinking.textContent = '正在思考…';
-        container.appendChild(thinking);
-      }
-      container.scrollTop = container.scrollHeight;
-    }
-
-    function resetChatState() {
-      chatSeq++; // 使在途请求失效：旧项目的响应回来后一律丢弃
-      chatHistory = [];
-      chatDisplay = [];
-      chatPending = false;
-      const input = document.getElementById('chat-input');
-      if (input) input.value = '';
-      const btn = document.getElementById('chat-send-btn');
-      if (btn) { btn.disabled = false; btn.classList.remove('loading'); }
-      renderChatBubbles();
-    }
-    window.resetChatState = resetChatState;
-
-    function clearChat() {
-      if (chatPending) { showToast('正在等待助手回复，请稍候'); return; }
-      resetChatState();
-      showToast('对话已清空');
-    }
-    window.clearChat = clearChat;
-
-    /** 发送一条消息：组装当前系统提示词 + 历史 → POST /api/chat/reply
-     *  竞态修复：chatSeq + projectId 双守卫，切项目/重置后在途响应一律丢弃。 */
-    async function sendChatMessage() {
-      if (!activeProjectId) { showToast('请先选择一个项目'); return; }
-      const input = document.getElementById('chat-input');
-      const btn = document.getElementById('chat-send-btn');
-      const content = (input ? input.value : '').trim();
-      if (!content || chatPending) return;
-      const seq = ++chatSeq;
-      const projectIdAtSend = activeProjectId;
-      chatPending = true;
-      chatHistory.push({ role: 'user', content });
-      chatDisplay.push({ role: 'user', content });
-      if (input) input.value = '';
-      if (btn) { btn.disabled = true; btn.classList.add('loading'); }
-      renderChatBubbles();
-      try {
-        const d = await safeFetchJson(`/api/chat/reply`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            project_id: projectIdAtSend,
-            layers: getCurrentLayers(),
-            messages: chatHistory.map((m) => ({ role: m.role, content: m.content }))
-          })
-        });
-        // 在途期间已切换项目 / 已重置：丢弃响应，避免旧助手气泡出现在新项目
-        if (seq !== chatSeq || activeProjectId !== projectIdAtSend) return;
-        // V1.62：试用额度用完时引导添加自己的 API Key
-        if (maybeHandleTrialExhausted(d)) return;
-        if (d && d.success && typeof d.reply === 'string') {
-          const reply = d.reply.trim();
-          if (!reply) {
-            chatDisplay.push({ role: 'error', content: 'AI 返回为空' });
-            showToast('AI 返回为空');
-          } else {
-            chatHistory.push({ role: 'assistant', content: reply });
-            chatDisplay.push({ role: 'assistant', content: reply });
-          }
-        } else {
-          const msg = (d && (d.error || d.message)) || '对话接口返回异常';
-          chatDisplay.push({ role: 'error', content: msg });
-          showToast(msg);
-        }
-      } catch (e) {
-        if (seq !== chatSeq || activeProjectId !== projectIdAtSend) return;
-        const msg = (e && e.message) || '对话请求失败';
-        chatDisplay.push({ role: 'error', content: msg });
-        showToast(msg);
-      } finally {
-        // 只有最新请求才能恢复 pending / 按钮，旧请求不得覆盖新状态
-        if (seq === chatSeq) {
-          chatPending = false;
-          if (btn) { btn.disabled = false; btn.classList.remove('loading'); }
-          renderChatBubbles();
-        }
-      }
-    }
-    window.sendChatMessage = sendChatMessage;
-
-    // ==================== V3.0 阶段四：AI 生成「刁钻测试题」（红蓝对抗出题机） ====================
-    let currentTestCases = [];      // 页面级用例数组（导出/回归/清除共用），模块四作用域红线
-    let generatingQuestions = false;
-    let isAborted = false;          // 回归中止标志：每次开始前必须重置为 false
-    let isRunningRegression = false; // 回归进行中标志（防重入）
-    const NL_STORAGE_KEY = 'nl_test_cases';
-
-    /** 稳健解析题目数组：已知字段 → 正则 /\[[\s\S]*\]/ 提取 JSON.parse → /\{[\s\S]*\}/ 兜底；失败返回 null（绝不白屏） */
-    function parseGeneratedQuestionsPayload(payload) {
-      const pickArray = (obj) => {
-        if (!obj || typeof obj !== 'object') return null;
-        if (Array.isArray(obj)) return obj;
-        if (Array.isArray(obj.questions)) return obj.questions;
-        if (Array.isArray(obj.data)) return obj.data;
-        if (obj.data && Array.isArray(obj.data.questions)) return obj.data.questions;
-        return null;
-      };
-      const direct = pickArray(payload);
-      if (direct) return direct;
-      const text = typeof payload === 'string' ? payload : JSON.stringify(payload == null ? '' : payload);
-      const arrayMatch = String(text).match(/\[[\s\S]*\]/);
-      if (arrayMatch) {
-        try {
-          const arr = JSON.parse(arrayMatch[0]);
-          if (Array.isArray(arr)) return arr;
-        } catch (e) { /* 继续对象兜底 */ }
-      }
-      const objectMatch = String(text).match(/\{[\s\S]*\}/);
-      if (objectMatch) {
-        try {
-          const obj = JSON.parse(objectMatch[0]);
-          const fromObj = pickArray(obj);
-          if (fromObj) return fromObj;
-        } catch (e) { /* 解析失败，返回 null */ }
-      }
-      return null;
-    }
-    window.parseGeneratedQuestionsPayload = parseGeneratedQuestionsPayload;
-
-    /** 归一化单题：兼容 user_query/question/query + standard_answer/answer/expected + bot_reply/reply */
-    function normalizeGeneratedQuestion(item) {
-      if (!item || typeof item !== 'object') return null;
-      const userQuery = String(item.user_query || item.question || item.query || '').trim();
-      const standardAnswer = String(item.standard_answer || item.answer || item.expected || '').trim();
-      if (!userQuery || !standardAnswer) return null;
-      return {
-        user_query: userQuery,
-        standard_answer: standardAnswer,
-        bot_reply: String(item.bot_reply || item.reply || '').trim(),
-      };
-    }
-
-    /** 渲染题目卡片列表（DOM 构建 + innerHTML 转义，杜绝注入/白屏） */
-    function renderGeneratedQuestions() {
-      const container = document.getElementById('gen-questions-result');
-      const actions = document.getElementById('gen-questions-actions');
-      const hint = document.getElementById('gen-questions-hint');
-      if (!container) return;
-      container.innerHTML = '';
-      const questions = Array.isArray(currentTestCases) ? currentTestCases : [];
-      const hasCases = questions.length > 0;
-      if (actions) actions.style.display = hasCases ? 'flex' : 'none';
-      // 模块三/四：有用例时隐藏「AI生成」按钮，无则显示；操作组（导出/回归/清除）反向显隐
-      const genBtn = document.getElementById('gen-questions-btn');
-      const genToolbar = document.querySelector('.gen-question-toolbar');
-      if (genBtn) genBtn.style.display = hasCases ? 'none' : '';
-      if (genToolbar) genToolbar.style.display = hasCases ? 'none' : '';
-      if (hint) hint.innerText = hasCases ? `已生成 ${questions.length} 道刁钻测试题，可一键填入对话` : '';
-      if (!hasCases) return;
-      questions.forEach((q, index) => {
-        const card = document.createElement('div');
-        card.className = 'gen-q-card';
-        const qRow = document.createElement('div');
-        qRow.className = 'gen-q-row';
-        qRow.innerHTML = `<span class="gen-q-k">Q${index + 1}：</span>${escapeHtml(q.user_query)}`;
-        const aRow = document.createElement('div');
-        aRow.className = 'gen-q-row answer';
-        aRow.innerHTML = `<span class="gen-q-k">标准答案：</span>${escapeHtml(q.standard_answer)}`;
-        card.appendChild(qRow);
-        card.appendChild(aRow);
-        if (q.bot_reply) {
-          const rRow = document.createElement('div');
-          rRow.className = 'gen-q-row reply';
-          rRow.innerHTML = `<span class="gen-q-k">参考回复：</span>${escapeHtml(q.bot_reply)}`;
-          card.appendChild(rRow);
-        }
-        // 每条用例独立的「填入对话」按钮
-        const btnRow = document.createElement('div');
-        const fillBtn = document.createElement('button');
-        fillBtn.type = 'button';
-        fillBtn.className = 'gen-q-fill-btn';
-        fillBtn.innerText = '👉 填入对话';
-        fillBtn.onclick = function() { fillQuestionToChat(index); };
-        btnRow.appendChild(fillBtn);
-        card.appendChild(btnRow);
-        container.appendChild(card);
-      });
-    }
-    window.renderGeneratedQuestions = renderGeneratedQuestions;
-
-    /** 把指定用例填入 chat-input 并立即触发发送（不塞进输入框停留） */
-    function fillQuestionToChat(index) {
-      const questions = Array.isArray(currentTestCases) ? currentTestCases : [];
-      const q = questions[index];
-      if (!q) { showToast('用例不存在'); return; }
-      if (chatPending) { showToast('正在等待助手回复，请稍候'); return; }
-      const input = document.getElementById('chat-input');
-      if (!input) return;
-      input.value = q.user_query;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      sendChatMessage();
-    }
-    window.fillQuestionToChat = fillQuestionToChat;
-
-    /** 出题失败统一 Toast：识别无 Key 场景；页面不再写红字 */
-    function toastGenError(msg) {
-      if (msg && /api\s*key|密钥|未配置|没有可用|模型路由/i.test(msg)) {
-        showToast('⚠️ 请先在右上角 ⚙️ 设置中配置 API Key');
-      } else {
-        showToast('生成失败，请检查网络或 API Key');
-      }
-    }
-
-    /** ✨ AI 生成刁钻测试题：POST /api/eval/generate_questions {project_id, count:15}，loading/禁用 */
-    async function generateAdversarialQuestions() {
-      if (generatingQuestions) return;
-      if (!activeProjectId) { showToast('请先选择一个项目'); return; }
-      generatingQuestions = true;
-      const btn = document.getElementById('gen-questions-btn');
-      const statusEl = document.getElementById('gen-questions-status');
-      if (btn) { btn.disabled = true; btn.innerText = '生成中...（约 10~30s）'; }
-      if (statusEl) statusEl.innerText = '正在让 AI 构造刁钻问题…';
-      try {
-        const d = await safeFetchJson('/api/eval/generate_questions', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ project_id: activeProjectId, count: 15 })
-        });
-        if (maybeHandleTrialExhausted(d)) {
-          currentTestCases = [];
-          renderGeneratedQuestions();
-          return;
-        }
-        if (!d || !d.success) {
-          const msg = (d && (d.error || d.message)) || '生成失败';
-          currentTestCases = [];
-          renderGeneratedQuestions();
-          if (statusEl) statusEl.innerText = '';   // 清除红字，改 Toast
-          toastGenError(msg);
-          return;
-        }
-        const raw = d.data || d.questions || d;
-        const parsed = parseGeneratedQuestionsPayload(raw);
-        const normalized = Array.isArray(parsed) ? parsed.map(normalizeGeneratedQuestion).filter(Boolean) : [];
-        if (normalized.length === 0) {
-          currentTestCases = [];
-          renderGeneratedQuestions();
-          if (statusEl) statusEl.innerText = '';
-          showToast('生成失败，请检查网络或 API Key');
-          return;
-        }
-        currentTestCases = normalized;
-        persistTestCases();              // 模块四：生成成功立刻持久化
-        renderGeneratedQuestions();
-        if (statusEl) statusEl.innerText = `已生成 ${normalized.length} 道刁钻测试题`;
-        showToast(`已生成 ${normalized.length} 道刁钻测试题`);
-      } catch (e) {
-        currentTestCases = [];
-        renderGeneratedQuestions();
-        const msg = (e && e.message) || '生成失败';
-        if (statusEl) statusEl.innerText = '';
-        toastGenError(msg);
-      } finally {
-        generatingQuestions = false;
-        if (btn) { btn.disabled = false; btn.innerText = 'AI 生成测试用例'; }
-      }
-    }
-    window.generateAdversarialQuestions = generateAdversarialQuestions;
-
-    /** 模块一：纯前端导出（原生 Blob + UTF-8 BOM），废弃后端导出请求；空数组拦截，字段兜底防 undefined */
-    function exportEval(format) {
-      if (!Array.isArray(currentTestCases) || currentTestCases.length === 0) {
-        showToast('暂无用例');
-        return;
-      }
-      const safeFormat = format === 'md' ? 'md' : 'txt';
-      let content = '';
-      if (safeFormat === 'md') {
-        const lines = ['# 测试用例', `> 共 ${currentTestCases.length} 条，导出时间 ${new Date().toLocaleString()}`, ''];
-        currentTestCases.forEach((item, i) => {
-          const q = item.user_query || '空';
-          const a = item.standard_answer || '空';
-          lines.push(`## 用例 ${i + 1}`, `- **用户提问**：${q}`, `- **标准答案**：${a}`, '');
-        });
-        content = lines.join('\n');
-      } else {
-        const lines = [`测试用例（共 ${currentTestCases.length} 条）`, `导出时间 ${new Date().toLocaleString()}`, ''];
-        currentTestCases.forEach((item, i) => {
-          const q = item.user_query || '空';
-          const a = item.standard_answer || '空';
-          lines.push(`用例 ${i + 1}`, `Q: ${q}`, `标准答案: ${a}`, '');
-        });
-        content = lines.join('\n');
-      }
-      // ⚠️ 必须加 ﻿ BOM 头，防记事本中文乱码
-      const blob = new Blob(['\uFEFF' + content], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `测试用例_${Date.now()}.${safeFormat}`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
-    window.exportEval = exportEval;
-
-    // ==================== 模块四：localStorage 持久化（页面级 currentTestCases） ====================
-    function persistTestCases() {
-      try { localStorage.setItem(NL_STORAGE_KEY, JSON.stringify(currentTestCases || [])); } catch (e) { /* 存储失败不阻塞主流程 */ }
-    }
-    /** 页面初始化：读取持久化用例，存在则渲染并同步按钮显隐 */
-    function restoreTestCasesOnInit() {
-      let saved = null;
-      try { saved = JSON.parse(localStorage.getItem(NL_STORAGE_KEY) || 'null'); } catch (e) { saved = null; }
-      if (Array.isArray(saved) && saved.length > 0) {
-        currentTestCases = saved;
-        renderGeneratedQuestions();   // 内部已处理：隐藏 AI生成、显示导出/回归/清除
-      } else {
-        currentTestCases = [];
-        renderGeneratedQuestions();
-      }
-    }
-    window.restoreTestCasesOnInit = restoreTestCasesOnInit;
-
-    // ==================== 模块二：一键回归测试（防刷 + 中止） ====================
-    const delay = (ms) => new Promise((r) => setTimeout(r, ms));
-
-    async function hasApiKeyConfigured() {
-      try {
-        const info = await safeFetchJson('/api/settings/api-key');
-        return !!(info && info.success && info.data && info.data.has_key);
-      } catch (e) { return false; }
-    }
-
-    /** 同一按钮入口：未在跑→开始；正在跑→中止 */
-    async function runRegressionTest() {
-      if (isRunningRegression) { abortRegressionTest(); return; }
-      if (!Array.isArray(currentTestCases) || currentTestCases.length === 0) { showToast('暂无用例'); return; }
-      if (!activeProjectId) { showToast('请先选择一个项目'); return; }
-      if (!(await hasApiKeyConfigured())) { showToast('⚠️ 请先在右上角 ⚙️ 设置中配置 API Key'); return; }
-      const totalRequests = currentTestCases.length * 2; // 每题 chat + eval 两次请求
-      if (!confirm(`将产生 ${totalRequests} 次 AI 请求，是否继续？`)) return;
-      await startRegression();
-    }
-    function abortRegressionTest() {
-      isAborted = true;
-      showToast('正在中止…');
-    }
-    window.runRegressionTest = runRegressionTest;
-    window.abortRegressionTest = abortRegressionTest;
-
-    /** 禁用/恢复「导出」与「清除」（回归按钮保持可点击用于中止） */
-    function setEvalActionButtonsDisabled(disabled) {
-      ['eval-export-btn', 'clear-cases-btn'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.disabled = disabled;
-      });
-    }
-
-    async function startRegression() {
-      // ⚠️ 模块二：开始前必须先重置中止标志，保证中止后能重新跑
-      isAborted = false;
-      const projectIdAtRun = activeProjectId;
-      isRunningRegression = true;
-      const runBtn = document.getElementById('regression-run-btn');
-      const progress = document.getElementById('test-progress-text');
-      if (runBtn) runBtn.innerText = '🛑 中止测试';   // 按钮文字临时切换，保持可点击
-      setEvalActionButtonsDisabled(true);
-      const results = [];
-      const total = currentTestCases.length;
-      try {
-        for (let i = 0; i < total; i++) {
-          if (isAborted) break;
-          const item = currentTestCases[i];
-          const q = item.user_query || '空';
-          const std = item.standard_answer || '空';
-          if (progress) progress.innerText = `测试中 ${i + 1}/${total}`;
-          try {
-            // 1) 调用 /api/chat/reply 获取机器人回答（单轮上下文，避免历史串扰）
-            const chatResp = await safeFetchJson('/api/chat/reply', {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                project_id: activeProjectId,
-                layers: getCurrentLayers(),
-                messages: [{ role: 'user', content: q }]
-              })
-            });
-            if (isAborted) break;
-            if (maybeHandleTrialExhausted(chatResp)) { isAborted = true; break; }
-            const botReply = chatResp && typeof chatResp.reply === 'string' ? chatResp.reply : '';
-            // 2) 调用 /api/eval/run 打分
-            const evalResp = await safeFetchJson('/api/eval/run', {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ user_query: q, standard_answer: std, bot_reply: botReply })
-            });
-            results.push({ user_query: q, standard_answer: std, bot_reply: botReply, l1: evalResp?.l1 || null, l2: evalResp?.l2 || null });
-          } catch (innerErr) {
-            if (isAborted) break;   // 中止导致的请求 reject：静默，不弹错误
-            results.push({ user_query: q, standard_answer: std, bot_reply: '', l1: null, l2: null, error: innerErr.message });
-          }
-          await delay(500);        // 防限流
-        }
-      } catch (e) {
-        // ⚠️ 模块二：中止场景静默退出，不弹报错窗
-        if (!isAborted) showToast('回归测试异常：' + ((e && e.message) || '未知错误'));
-      } finally {
-        // ⚠️ 模块二：finally 必须恢复按钮文字、解除禁用、清空进度
-        isRunningRegression = false;
-        if (runBtn) runBtn.innerText = '⚡ 一键执行回归测试';
-        setEvalActionButtonsDisabled(false);
-        if (progress) progress.innerText = '';
-      }
-      // V1.63：评测结果落库（只做历史可追溯，不影响提交/导出）
-      if (results.length > 0 && activeProjectId === projectIdAtRun) {
-        await saveEvalRun(results, projectIdAtRun);
-      }
-      // 非中止且有结果才弹汇总报告
-      if (!isAborted && results.length > 0) showRegressionReport(results);
-    }
-
-    /** V1.63：把回归结果保存到评测历史（服务端重算 L1） */
-    async function saveEvalRun(results, projectId) {
-      if (!projectId || !Array.isArray(results) || results.length === 0) return;
-      try {
-        const d = await safeFetchJson('/api/eval/runs', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            project_id: projectId,
-            layers: getCurrentLayers(),
-            duration_ms: 0,
-            cases: results.map((r) => ({
-              user_query: r.user_query || '',
-              standard_answer: r.standard_answer || '',
-              bot_reply: r.bot_reply || '',
-              l2: r.l2 || null,
-            })),
-          }),
-        });
-        if (d && d.success && d.data) {
-          showToast(`评测结果已保存：通过 ${d.data.case_passed}/${d.data.case_total}`);
-          loadEvalHistory();
-        } else {
-          showToast('评测结果保存失败：' + ((d && (d.error || d.message)) || '未知错误'));
-        }
-      } catch (e) {
-        showToast('评测结果保存失败：' + ((e && e.message) || '网络异常'));
-      }
-    }
-    window.saveEvalRun = saveEvalRun;
-
-    /** V1.63：显示当前项目最近 5 次评测（仅展示，不参与发布判断） */
-    async function loadEvalHistory() {
-      const el = document.getElementById('eval-history-panel');
-      if (!el) return;
-      if (!activeProjectId) { el.style.display = 'none'; return; }
-      try {
-        const d = await safeFetchJson(`/api/eval/runs?project_id=${encodeURIComponent(activeProjectId)}&limit=5`);
-        const rows = d && d.success && Array.isArray(d.data) ? d.data : [];
-        el.style.display = 'block';
-        if (rows.length === 0) {
-          el.innerHTML = '最近评测：暂无（完成一次「一键回归」后自动保存）';
-          return;
-        }
-        el.innerHTML = '最近评测：' + rows.map((run) => {
-          const time = run.created_at ? new Date(run.created_at).toLocaleString('zh-CN') : '';
-          const statusText = run.status === 'passed' ? `通过 ${run.case_passed}/${run.case_total}` : `未通过 ${run.case_passed}/${run.case_total}`;
-          return `<span class="eval-run ${run.status === 'passed' ? 'passed' : 'failed'}">${statusText} · ${escapeHtml(time)}</span>`;
-        }).join(' ｜ ');
-      } catch (e) {
-        el.style.display = 'none';
-      }
-    }
-    window.loadEvalHistory = loadEvalHistory;
-
-    // ==================== 模块三：清除测试用例（彻底清理，保留输入框/发送按钮） ====================
-    function clearTestCases() {
-      if (!confirm('确认清除全部测试用例？此操作不可撤销。')) return;
-      currentTestCases = [];
-      const resultBox = document.getElementById('gen-questions-result');
-      if (resultBox) resultBox.innerHTML = '';
-      // 只清空聊天消息（resetChatState 仅清空内容与输入框 value，不删除输入框/发送按钮元素）
-      resetChatState();
-      try { localStorage.removeItem(NL_STORAGE_KEY); } catch (e) { /* ignore */ }
-      renderGeneratedQuestions(); // currentTestCases 为空：隐藏导出/回归/清除，重新显示 AI生成
-      const input = document.getElementById('chat-input');
-      if (input) input.value = '';
-      showToast('已清除测试用例');
-    }
-    window.clearTestCases = clearTestCases;
-
-    // ==================== 模块五：Bad Case 联动与报告 ====================
-    function isCasePassed(r) {
-      const l1pass = r.l1 ? !!r.l1.pass : !r.error;
-      const l2pass = r.l2 ? !!r.l2.pass : !r.error;
-      return l1pass && l2pass;
-    }
-    function showRegressionReport(results) {
-      const passed = results.filter(isCasePassed).length;
-      const failed = results.length - passed;
-      const badCases = results.filter((r) => !isCasePassed(r));
-
-      // 移除旧报告（如有）
-      document.getElementById('regression-report-modal')?.remove();
-      const mask = document.createElement('div');
-      mask.id = 'regression-report-modal';
-      mask.className = 'modal-mask';
-      mask.style.display = 'flex';
-      mask.onclick = function(ev) { if (ev.target === mask) mask.remove(); };
-
-      const box = document.createElement('div');
-      box.className = 'modal-box';
-      box.style.maxWidth = '760px';
-      box.style.width = '92vw';
-      box.style.maxHeight = '86vh';
-      box.style.display = 'flex';
-      box.style.flexDirection = 'column';
-
-      const header = document.createElement('div');
-      header.className = 'modal-header';
-      header.innerText = `测试完成，通过 ${passed} 个，未通过 ${failed} 个`;
-      box.appendChild(header);
-
-      const body = document.createElement('div');
-      body.className = 'modal-body';
-      body.style.overflowY = 'auto';
-      if (badCases.length === 0) {
-        const ok = document.createElement('div');
-        ok.style.color = '#16a34a';
-        ok.innerText = '🎉 全部用例通过，无 Bad Case。';
-        body.appendChild(ok);
-      } else {
-        badCases.forEach((r, idx) => {
-          const card = document.createElement('div');
-          card.className = 'gen-q-card';
-          card.style.marginBottom = '10px';
-          const q = document.createElement('div');
-          q.innerHTML = `<b>Q：</b>${escapeHtml(r.user_query)}`;
-          const a = document.createElement('div');
-          a.innerHTML = `<b>标准答案：</b>${escapeHtml(r.standard_answer)}`;
-          card.appendChild(q); card.appendChild(a);
-          if (r.bot_reply) {
-            const br = document.createElement('div');
-            br.innerHTML = `<b>机器人回复：</b>${escapeHtml(r.bot_reply)}`;
-            card.appendChild(br);
-          }
-          // violations（L2 为主，合并 L1 errors）
-          const violations = []
-            .concat(r.l1 && Array.isArray(r.l1.errors) ? r.l1.errors : [])
-            .concat(r.l2 && Array.isArray(r.l2.violations) ? r.l2.violations : []);
-          if (r.error) violations.push('执行异常：' + r.error);
-          if (violations.length) {
-            const v = document.createElement('div');
-            v.style.color = '#c0392b';
-            v.innerHTML = '<b>违规点：</b>' + escapeHtml(violations.join('；'));
-            card.appendChild(v);
-          }
-          if (r.l2 && r.l2.comment) {
-            const c = document.createElement('div');
-            c.style.color = '#6b7280';
-            c.innerHTML = '<b>评价：</b>' + escapeHtml(String(r.l2.comment));
-            card.appendChild(c);
-          }
-          const copyBtn = document.createElement('button');
-          copyBtn.type = 'button';
-          copyBtn.className = 'btn-plain';
-          copyBtn.style.marginTop = '8px';
-          copyBtn.innerText = '📝 复制问题去修改';
-          copyBtn.onclick = function() { copyBadCaseText(r, mask); };
-          card.appendChild(copyBtn);
-          body.appendChild(card);
-        });
-      }
-      box.appendChild(body);
-
-      const footer = document.createElement('div');
-      footer.className = 'modal-footer';
-      const closeBtn = document.createElement('button');
-      closeBtn.className = 'btn btn-link';
-      closeBtn.style.color = '#606266';
-      closeBtn.innerText = '关闭';
-      closeBtn.onclick = function() { mask.remove(); };
-      footer.appendChild(closeBtn);
-      box.appendChild(footer);
-
-      mask.appendChild(box);
-      document.body.appendChild(mask);
-    }
-
-    /** 模块五：复制容错——clipboard API 失败则降级 execCommand */
-    async function copyBadCaseText(r, mask) {
-      const text = `用户提问：${r.user_query}\n标准答案：${r.standard_answer}`;
-      let ok = false;
-      try {
-        await navigator.clipboard.writeText(text);
-        ok = true;
-      } catch (e) {
-        try {
-          const ta = document.createElement('textarea');
-          ta.value = text;
-          ta.style.position = 'fixed';
-          ta.style.opacity = '0';
-          document.body.appendChild(ta);
-          ta.select();
-          ok = document.execCommand('copy');
-          ta.remove();
-        } catch (e2) { ok = false; }
-      }
-      if (ok) {
-        if (mask) mask.remove();
-        showToast('已复制');
-      } else {
-        showToast('复制失败，请手动选择文本');
-      }
-    }
-
-
     // 4. 历史快照
     // ==================== v1.60 重构：前端分页 + 跨页勾选 + 预览 + 批量删除 ====================
     const SNAPSHOT_PAGE_SIZE = 20;
@@ -3836,7 +3098,7 @@
     async function loadSnapshots() {
       if (!activeProjectId) return;
       const tbody = document.getElementById('snapshot-tbody');
-      tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: #909399;">加载中...</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #909399;">加载中...</td></tr>';
       try {
         const d = await safeFetchJson(`/api/snapshots/list?project_id=${encodeURIComponent(activeProjectId)}`);
         allSnapshots = (d && d.success && Array.isArray(d.data)) ? d.data : [];
@@ -3849,7 +3111,7 @@
         renderSnapshotTable();
       } catch (e) {
         allSnapshots = [];
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--danger);">${escapeHtml(e.message)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--danger);">${escapeHtml(e.message)}</td></tr>`;
         renderSnapshotPagination();
         updateSnapshotActionBar();
       }
@@ -3867,13 +3129,9 @@
       const tbody = document.getElementById('snapshot-tbody');
       const pageRows = getCurrentPageSnapshots();
       if (pageRows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: #909399;">暂无提交记录</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #909399;">暂无提交记录</td></tr>';
       } else {
         tbody.innerHTML = pageRows.map((snap) => {
-          const isPass = snap.eval_pass === 1;
-          const tagClass = isPass ? 'tag-success' : 'tag-danger';
-          const statusText = isPass ? `✅ 通过 (${snap.eval_score}分)` : `❌ 未通过 (${snap.eval_score}分)`;
-          const disabled = isPass ? '' : 'disabled';
           const checked = selectedSnapshotIds.includes(snap.id) ? 'checked' : '';
           const remark = (snap.remark || '').trim();
           // v1.65：版本备注可在列表内手动编辑（只读项目不渲染入口，后端仍 403 兜底）
@@ -3886,15 +3144,14 @@
             : remarkInner;
           return `
             <tr>
-              <td class="snap-check-col" style="text-align: center;"><input type="checkbox" class="snapshot-checkbox" value="${escapeHtml(snap.id)}" style="display: inline-block; appearance: auto; -webkit-appearance: auto;" ${checked} ${disabled} onchange="onSnapshotRowCheck(this)" aria-label="选择提交记录" /></td>
+              <td class="snap-check-col" style="text-align: center;"><input type="checkbox" class="snapshot-checkbox" value="${escapeHtml(snap.id)}" style="display: inline-block; appearance: auto; -webkit-appearance: auto;" ${checked} onchange="onSnapshotRowCheck(this)" aria-label="选择提交记录" /></td>
               <td class="snap-remark-cell">${remarkHtml}</td>
               <td>${new Date(snap.created_at).toLocaleString()}</td>
-              <td><span class="tag ${tagClass}">${statusText}</span></td>
               <td>
                 <span class="snap-row-actions">
                   <button type="button" class="snap-btn snap-btn-text" onclick="openSnapshotPreview('${escapeHtml(snap.id)}')">👁️ 预览</button>
                   <span class="snap-download-wrap">
-                    <button type="button" class="snap-btn snap-btn-txt" data-snap-id="${escapeHtml(snap.id)}" ${disabled} onclick="toggleSnapshotDownloadMenu(this, event)">下载 ▾</button>
+                    <button type="button" class="snap-btn snap-btn-txt" data-snap-id="${escapeHtml(snap.id)}" onclick="toggleSnapshotDownloadMenu(this, event)">下载 ▾</button>
                   </span>
                   <button type="button" class="snap-btn snap-btn-text" onclick="copySnapshotText('${escapeHtml(snap.id)}')">复制</button>
                 </span>
@@ -3976,9 +3233,7 @@
 
     /** 表头全选：把当前页可选项并入数组，绝不清空跨页数据；取消则移除当前页 */
     function toggleSelectAllCurrentPage(checked) {
-      const pageIds = getCurrentPageSnapshots()
-        .filter((s) => s.eval_pass === 1)
-        .map((s) => s.id);
+      const pageIds = getCurrentPageSnapshots().map((s) => s.id);
       if (checked) {
         for (const id of pageIds) {
           if (!selectedSnapshotIds.includes(id)) selectedSnapshotIds.push(id);
@@ -3994,8 +3249,8 @@
     function updateSnapshotSelectAllState() {
       const selectAll = document.getElementById('select-all-snapshots');
       if (!selectAll) return;
-      const enabledPage = getCurrentPageSnapshots().filter((s) => s.eval_pass === 1);
-      selectAll.checked = enabledPage.length > 0 && enabledPage.every((s) => selectedSnapshotIds.includes(s.id));
+      const pageRows = getCurrentPageSnapshots();
+      selectAll.checked = pageRows.length > 0 && pageRows.every((s) => selectedSnapshotIds.includes(s.id));
     }
 
     /** 吸附操作条：显示/隐藏与计数 */
@@ -4205,19 +3460,14 @@
     }
     window.toggleBatchDownloadMenu = toggleBatchDownloadMenu;
 
-    // ---------- 知识库 / 评测：统一“导出 ▾”菜单（type 区分 kb / eval，复用通用工厂，挂 .custom-dropdown） ----------
+    // ---------- 知识库：统一“导出 ▾”菜单（复用通用工厂，挂 .custom-dropdown） ----------
     const exportPortal = createPortalMenu(
       'export-portal',
       [{ label: '导出为 txt', value: 'txt' }, { label: '导出为 md', value: 'md' }],
-      (fmt) => {
-        const type = exportPortal.getAttribute('data-export-type');
-        if (type === 'kb') exportKb(fmt);
-        else if (type === 'eval') exportEval(fmt);
-      },
+      (fmt) => { exportKb(fmt); },
       'custom-dropdown'
     );
-    function toggleExportMenu(btn, event, type) {
-      exportPortal.setAttribute('data-export-type', type);
+    function toggleExportMenu(btn, event) {
       togglePortal(exportPortal, btn, event);
     }
     window.toggleExportMenu = toggleExportMenu;
@@ -4390,6 +3640,13 @@
       }).join('');
     }
     window.renderDiffRows = renderDiffRows;
+
+    /** v1.60：当前系统提示词（与生成快照的 layers 结构一致；v1.67 评测移除后由 Diff 复用） */
+    function getCurrentLayers() {
+      return [
+        { layer: 'SYSTEM', name: '系统提示词', content: document.getElementById('val-system').value }
+      ];
+    }
 
     /** 当前编辑器文本：调用 /api/prompt/assemble（与生成快照同格式），失败抛出由调用方兜底 */
     async function getCurrentAssembledPrompt() {
@@ -5608,20 +4865,7 @@
       renderKbList();
     }
 
-    /** 模块四 UI 初始化：聊天输入框 Enter 发送（中文输入法组合态必须放行给输入法上屏） */
-    function initChatUI() {
-      const input = document.getElementById('chat-input');
-      if (input) {
-        input.addEventListener('keydown', (e) => {
-          if (e.isComposing || e.keyCode === 229) return; // IME 组合中：不发送
-          if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
-            sendChatMessage();
-          }
-        });
-      }
-      renderChatBubbles();
-    }
+
 
     // ==================== V4.0 通用：手写确认框（禁止原生 confirm） ====================
     /** 复用 #global-modal 的手写确认框：title + message + 确定/取消，回调由调用方控制关闭 */
@@ -6153,7 +5397,7 @@
       if (!box) return;
       const features = defs || [
         { key: 'edit', label: '提示词编辑' }, { key: 'kb', label: '知识库管理' },
-        { key: 'eval', label: '智能体评测' }, { key: 'snapshot', label: '提交记录' },
+        { key: 'snapshot', label: '提交记录' },
       ];
       const roles = [['user', '普通用户'], ['teamadmin', '团队管理员'], ['superadmin', '超级管理员（永久全开）']];
       box.innerHTML = features.map(function (f) {
@@ -6211,7 +5455,7 @@
       if (!sel || !box) return;
       const user = systemAdminUsers.find(function (u) { return u.id === sel.value; });
       if (!user) { box.innerHTML = '<div class="sysadmin-hint">请选择账号</div>'; return; }
-      const features = [['edit', '提示词编辑'], ['kb', '知识库管理'], ['eval', '智能体评测'], ['snapshot', '提交记录']];
+      const features = [['edit', '提示词编辑'], ['kb', '知识库管理'], ['snapshot', '提交记录']];
       box.innerHTML = features.map(function (pair) {
         const key = pair[0], label = pair[1];
         const override = user.overrides && typeof user.overrides[key] === 'boolean' ? user.overrides[key] : null;
@@ -6246,7 +5490,7 @@
       const user = systemAdminUsers.find(function (u) { return u.id === sel.value; });
       if (!user) return;
       const overrides = {};
-      ['edit', 'kb', 'eval', 'snapshot'].forEach(function (key) {
+      ['edit', 'kb', 'snapshot'].forEach(function (key) {
         if (user.overrides && typeof user.overrides[key] === 'boolean') overrides[key] = user.overrides[key];
       });
       try {
@@ -7150,7 +6394,6 @@
     // 页面初始化（脚本在 body 末尾，DOM 已就绪）
     initEditorMirrors();
     initKbUI();
-    initChatUI();
     initShortcuts(); // 模块六：Ctrl/Cmd + S 快捷键
     initModelConfigUI(); // V3.0 阶段二：模型配置中心
     initGlobalEscHandler(); // V3.0 阶段四：Esc 关闭最上层弹层

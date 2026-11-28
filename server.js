@@ -7,7 +7,7 @@
  *
  * 说明：
  * - 本文件**不 import / require 任何 plugins/ 目录下的文件**，原 Cordis 插件里的
- *   全部 API 逻辑（DB 初始化、语境引擎、快照组装/导出、知识库、评测/多轮对话、
+ *   全部 API 逻辑（DB 初始化、语境引擎、快照组装/导出、知识库、
  *   发布门禁、API Key 设置）已平移/内联到本文件，作为独立应用运行。
  * - 不再需要 token 校验；静态资源直接托管 public/。
  * - v1.60：提示词扁平化（L0/L1/L3 → 单一 system_prompt）、多格式文档解析与导出、
@@ -40,7 +40,7 @@ import { parseMarkdownChunks } from './lib/markdownChunker.js'; // v1.61：本�
 // 一、常量与运行环境
 // ============================================================
 
-const APP_VERSION = '1.66.0';
+const APP_VERSION = '1.67.0';
 const PORT = Number(process.env.PORT) || 3100;
 /** V1.63：知识库单文件上传上限（MB），前端通过 /api/auth/config 读取 */
 const KB_MAX_FILE_MB = Math.max(1, Math.min(200, Number(process.env.KB_MAX_FILE_MB) || 20));
@@ -221,28 +221,26 @@ function resolveSessionSecret() {
   return generated;
 }
 
-/** 功能组定义（与前端 4 个 Tab 一一对应） */
+/** 功能组定义（与前端 3 个 Tab 一一对应；v1.67 起移除评测） */
 const FEATURE_DEFS = [
   { key: 'edit', label: '提示词编辑' },
   { key: 'kb', label: '知识库管理' },
-  { key: 'eval', label: '智能体评测' },
   { key: 'snapshot', label: '提交记录' },
 ];
 const FEATURE_KEYS = FEATURE_DEFS.map((item) => item.key);
 /** 默认矩阵：全开，升级后行为与 V1.61 完全一致 */
 const DEFAULT_FEATURE_MATRIX = {
-  user: { edit: true, kb: true, eval: true, snapshot: true },
-  teamadmin: { edit: true, kb: true, eval: true, snapshot: true },
+  user: { edit: true, kb: true, snapshot: true },
+  teamadmin: { edit: true, kb: true, snapshot: true },
 };
 /** 功能门禁只覆盖对应接口；项目树/模型/备份/系统管理属于始终可用的基线功能 */
 const FEATURE_ROUTE_RULES = [
   ['edit', /^\/api\/(context\/|prompt\/assemble|templates\/|ai\/polish)/],
   ['kb', /^\/api\/kb\//],
-  ['eval', /^\/api\/(eval\/|chat\/)/],
   ['snapshot', /^\/api\/(snapshots\/|gate\/export)/],
 ];
 
-/** 解析个人功能覆盖 JSON（只认 4 个 key 的布尔值，坏数据静默忽略） */
+/** 解析个人功能覆盖 JSON（只认 3 个 key 的布尔值，坏数据静默忽略） */
 function parseFeatureOverrides(raw) {
   if (!raw) return {};
   try {
@@ -4097,12 +4095,6 @@ route(['GET'], '/api/gate/export', async (req, res) => {
     return res.end('Snapshot Not Found');
   }
 
-  // 核心门禁：检查数据库中的评测结果
-  if (snap.eval_pass !== 1) {
-    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
-    return res.end(`【发布门禁拦截】\n该提交记录未通过评测（得分：${snap.eval_score}），禁止导出！\n请在提交时提供符合标准的模拟对话。`);
-  }
-
   // 项目名称必须在导出时实时从 DB 读取（重命名后旧快照同步生效），并清洗换行注入
   const project = db.prepare('SELECT name FROM projects WHERE id = ?').get(snap.project_id);
   const projectName = String((project && project.name) || '(未命名项目)').replace(/[\r\n]+/g, ' ').trim() || '(未命名项目)';
@@ -4113,11 +4105,11 @@ route(['GET'], '/api/gate/export', async (req, res) => {
 
   let content;
   if (isMd) {
-    const metaHeader = `# 提交记录导出 ${snap.id}\n\n- **项目 ID**：${snap.project_id}\n- **项目名称**：${projectName}\n- **评测得分**：${snap.eval_score}\n- **生成时间**：${snap.created_at}\n\n---\n\n`;
+    const metaHeader = `# 提交记录导出 ${snap.id}\n\n- **项目 ID**：${snap.project_id}\n- **项目名称**：${projectName}\n- **生成时间**：${snap.created_at}\n\n---\n\n`;
     content = metaHeader + promptBody;
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
   } else {
-    const metaHeader = `# SNAPSHOT: ${snap.id}\n# PROJECT_ID: ${snap.project_id}\n# PROJECT_NAME: ${projectName}\n# EVAL_SCORE: ${snap.eval_score}\n# CREATED_AT: ${snap.created_at}\n\n`;
+    const metaHeader = `# SNAPSHOT: ${snap.id}\n# PROJECT_ID: ${snap.project_id}\n# PROJECT_NAME: ${projectName}\n# CREATED_AT: ${snap.created_at}\n\n`;
     content = metaHeader + promptBody;
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
   }
@@ -4130,7 +4122,7 @@ route(['GET'], '/api/gate/export', async (req, res) => {
 });
 
 // ------------------------------------------------------------
-// 4.6 评测 / 多轮对话
+// 4.6 评测 / 多轮对话（v1.67：板块已从产品移除，接口仅保留向后兼容，无 UI 调用方）
 // ------------------------------------------------------------
 
 route(['POST'], '/api/eval/run', async (req, res) => {
