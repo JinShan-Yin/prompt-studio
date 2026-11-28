@@ -322,7 +322,7 @@ V1.64.0 已提交（`94c7806`）；V1.65.0 已推送（`04ff8d1`）；V1.65.1 �
 
 **V1.67.1 已提交、尚未 push**：`2c6b801`（feat：提交记录列宽修复）+ `fc0840b`（docs：Readme/HANDOVER/UPDATE_v1.67.1/QA_REPORT_v1.67.1）。
 
-**V1.68.0 已提交、尚未 push**：`dacb33a`（feat：删除功能权限/只读授权/用量看板，删 8 路由与 3 表 3 列）+ 本次 docs 提交（Readme/HANDOVER/API_REFERENCE/UPDATE_v1.68/QA_REPORT_v1.68）。
+**V1.68.0 已提交、尚未 push**：`dacb33a`（feat：删除功能权限/只读授权/用量看板，删 8 路由与 3 表 3 列）+ `6ef786b`（docs：Readme/HANDOVER/API_REFERENCE/UPDATE_v1.68/QA_REPORT_v1.68）+ 本次哈希记录提交。
 
 实际提交信息：
 
