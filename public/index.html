@@ -444,10 +444,12 @@
 
     button:disabled { opacity: .5; cursor: not-allowed; }
 
-    /* 1) 知识库编辑弹窗 */
-    .kb-edit-box { width: 640px; max-width: calc(100vw - 32px); }
-    .kb-edit-body { display: flex; flex-direction: column; gap: 12px; }
-    .kb-edit-body .form-textarea { min-height: 76px; }
+    /* 1) 知识库编辑弹窗（v1.72 微调：按画布自适应放大，正文吃掉剩余高度） */
+    .kb-edit-box { width: min(1120px, 92vw); max-width: 92vw; height: 88vh; max-height: 88vh; display: flex; flex-direction: column; }
+    .kb-edit-body { display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+    .kb-edit-body .form-textarea { min-height: 0; }
+    .kb-edit-body .kb-edit-main { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+    #kb-edit-content { flex: 1 1 auto; min-height: 44vh; line-height: 1.7; resize: vertical; }
 
     /* 6) 快照 Diff 全屏对比（固定覆盖层，纯原生） */
     .diff-mask { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.62); backdrop-filter: blur(2px); z-index: 10100; display: none; align-items: center; justify-content: center; }
@@ -706,13 +708,6 @@
       gap: 6px;
     }
     .btn-link:hover { background: #f9fafb !important; color: #111827 !important; text-decoration: none !important; }
-    /* 小尺寸危险描边按钮：白底 + 淡红边 + 沉稳红字（仅用于单行/小尺寸） */
-    .btn-danger-outline {
-      background: #ffffff !important;
-      color: #c0392b !important;
-      border: 1px solid rgba(192, 57, 43, 0.3) !important;
-    }
-    .btn-danger-outline:hover { background: #fdf3f2 !important; color: #c0392b !important; border-color: rgba(192, 57, 43, 0.45) !important; }
     /* ---------- 三、布局与对齐：按钮区 Flex 右对齐（防全宽塌陷） ---------- */
     .editor-actions {
       display: flex !important;
@@ -1333,7 +1328,7 @@
           <label class="form-label" for="kb-edit-title">标题</label>
           <input id="kb-edit-title" class="form-input" type="text" placeholder="请输入标题..." />
         </div>
-        <div class="form-group" style="margin-bottom: 0;">
+        <div class="form-group kb-edit-main" style="margin-bottom: 0;">
           <label class="form-label" for="kb-edit-content">正文（原始 Markdown 源码，原样保存）</label>
           <textarea id="kb-edit-content" class="form-textarea" rows="14" placeholder="请输入正文..."></textarea>
         </div>
@@ -2112,7 +2107,6 @@
           </div>
           <div class="kb-item-toolbar">
             <button class="btn btn-link" onclick='editKb(${escapeHtml(JSON.stringify(String(item.id)))})'>编辑</button>
-            <button class="btn btn-link btn-danger-outline" onclick='deleteKb(${escapeHtml(JSON.stringify(String(item.id)))})'>删除</button>
           </div>
         </div>`).join('');
       updateKbPager();
@@ -2227,44 +2221,6 @@
       }
     }
     window.exportKb = exportKb;
-
-    /** 删除单条知识（复用 #global-modal 确认弹窗，替代原生 confirm；刷新列表时保留搜索关键字） */
-    function deleteKb(id) {
-      if (guardPublicProject()) return;
-      const modal = document.getElementById('global-modal');
-      const titleEl = document.getElementById('modal-title');
-      const messageEl = document.getElementById('modal-message');
-      titleEl.innerText = '删除知识确认';
-      titleEl.style.color = '#303133';
-      messageEl.innerText = '确定要删除这条知识吗？删除后不可恢复。';
-      messageEl.style.display = 'block';
-      messageEl.style.maxHeight = '';
-      messageEl.style.overflowY = '';
-      messageEl.style.textAlign = '';
-      document.getElementById('modal-input-container').style.display = 'none';
-      document.getElementById('modal-company-select-container').style.display = 'none';
-      const confirmBtn = document.getElementById('modal-confirm-btn');
-      confirmBtn.className = 'btn-plain';
-      confirmBtn.style.background = '#ffffff';
-      confirmBtn.style.color = '#c0392b';
-      confirmBtn.style.border = '1px solid rgba(192, 57, 43, 0.3)';
-      confirmBtn.style.boxShadow = 'none';
-      modal.style.display = 'flex';
-      modalCallback = async () => {
-        try {
-          const d = await safeFetchJson(`/api/kb/delete`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id })
-          });
-          if (d && d.success) {
-            showToast('删除成功');
-            closeModal();
-            loadKbList(); // renderKbList 读取当前搜索框值，关键字自然保留
-          } else {
-            showToast((d && d.error) || '删除失败');
-          }
-        } catch (e) { showToast(e.message); }
-      };
-    }
 
     // ==================== V3.0 阶段四：知识库条目在线编辑 ====================
     let editingKbId = null;
