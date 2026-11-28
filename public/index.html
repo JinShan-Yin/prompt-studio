@@ -346,9 +346,8 @@
     .table tbody tr:hover { background: var(--bg-soft); }
     .table tbody tr:last-child td { border-bottom: none; }
     .table td a, .table td .btn-link { white-space: nowrap; }
-    /* 通用单元格省略号防溢出；审计表保留换行 */
+    /* 通用单元格省略号防溢出 */
     .table th, .table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .audit-table th, .audit-table td { white-space: normal; word-break: break-all; overflow: visible; text-overflow: clip; }
 
     /* ---- Tag / 状态标识 ---- */
     .tag { border-radius: 999px; font-weight: 500; }
@@ -933,30 +932,6 @@
     body.public-readonly #generate-snapshot-btn,
     body.public-readonly #kb-batch-delete-btn { opacity: .5; }
     @media (max-width: 900px) { .kb-main-grid { grid-template-columns: 1fr; } .kb-right { border-left: none; padding-left: 0; } }
-    /* 审计日志面板（仅超管） */
-    .audit-box { width: 1080px; max-width: calc(100vw - 32px); max-height: 88vh; display: flex; flex-direction: column; }
-    .audit-body { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-    .audit-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .audit-level-select { width: 160px; }
-    .audit-date-input { width: 140px; }
-    .audit-user-select { width: 150px; }
-    .audit-q-input { width: 210px; }
-    .audit-page-size { width: 92px; }
-    .audit-pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; font-size: 12px; color: #64748b; }
-    .audit-page-info { font-family: var(--font-mono); }
-    .audit-status { font-size: 12px; color: #64748b; margin-left: auto; }
-    .audit-table-wrap { overflow: auto; max-height: 60vh; border: 1px solid #e5e7eb; border-radius: 10px; }
-    .audit-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    .audit-table th { position: sticky; top: 0; background: #f8fafc; z-index: 1; white-space: nowrap; }
-    .audit-table td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: top; word-break: break-all; }
-    .audit-table tr.audit-row-warn td { background: #fffbeb; }
-    .audit-table tr.audit-row-danger td { background: #fdf3f2; }
-    .audit-level { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
-    .audit-level-info { background: #ecfdf5; color: #16a34a; border: 1px solid #bbf7d0; }
-    .audit-level-warn { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
-    .audit-level-danger { background: #fdf3f2; color: #c0392b; border: 1px solid rgba(192, 57, 43, 0.3); }
-    .audit-ip { font-family: var(--font-mono); color: #475569; white-space: nowrap; }
-    .audit-hint { font-size: 12px; color: #6b7280; line-height: 1.6; }
     /* V1.62：系统管理面板 */
     .sysadmin-box { width: 1080px; max-width: calc(100vw - 32px); max-height: 90vh; display: flex; flex-direction: column; }
     .sysadmin-body { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: hidden; }
@@ -1041,7 +1016,7 @@
       <div class="header">
         <div class="header-title">当前项目： <span id="current-name">请选择左侧项目</span><span id="public-badge" class="public-badge" style="display:none;">公共参考项目 · 只读</span></div>
         <div class="header-right">
-          <!-- V1.63：用户与权限 / 备份 / 审计 / 快捷键 / 模型配置 / 退出登录 统一收进「系统管理」 -->
+          <!-- V1.63：用户与权限 / 备份 / 快捷键 / 模型配置 / 退出登录 统一收进「系统管理」 -->
           <div class="sys-menu" id="sys-menu">
             <button type="button" class="icon-btn" id="sys-menu-btn" onclick="toggleSysMenu(event)" title="系统管理" aria-label="系统管理" aria-haspopup="true" aria-expanded="false">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
@@ -1049,7 +1024,6 @@
             <div class="sys-menu-panel" id="sys-menu-panel" role="menu">
               <button type="button" class="sys-menu-item" id="sys-menu-users" role="menuitem" onclick="openSystemAdmin('users');closeSysMenu();">用户与权限</button>
               <button type="button" class="sys-menu-item" id="sys-menu-backups" role="menuitem" onclick="openSystemAdmin('backups');closeSysMenu();">备份</button>
-              <button type="button" class="sys-menu-item" id="sys-menu-audit" role="menuitem" onclick="openAuditLogPanel();closeSysMenu();">审计日志（黑匣子）</button>
               <div class="sys-menu-divider" id="sys-menu-divider-1"></div>
               <button type="button" class="sys-menu-item" id="sys-menu-shortcuts" role="menuitem" onclick="openShortcutsModal();closeSysMenu();">快捷键面板</button>
               <button type="button" class="sys-menu-item" id="sys-menu-models" role="menuitem" onclick="openModelConfigModal();closeSysMenu();">模型配置中心</button>
@@ -1232,57 +1206,6 @@
     </div>
   </div>
 
-  <!-- V5 终极 QA F3：审计日志面板（仅超管可见；挂载 body 最外层） -->
-  <div id="audit-log-modal" class="modal-mask audit-modal-mask" onclick="if (event.target === this) closeAuditLogPanel();">
-    <div class="modal-box audit-box">
-      <div class="modal-header">
-        <span>📜 审计日志（黑匣子）</span>
-        <button type="button" class="btn-link" onclick="closeAuditLogPanel()" aria-label="关闭">✕</button>
-      </div>
-      <div class="modal-body audit-body">
-        <div class="audit-toolbar">
-          <select id="audit-level-filter" class="form-input audit-level-select" onchange="loadAuditLogs()">
-            <option value="">全部级别</option>
-            <option value="Info">Info（绿）</option>
-            <option value="Warn">Warn（黄）</option>
-            <option value="Danger">Danger（红）</option>
-          </select>
-          <input id="audit-from" type="date" class="form-input audit-date-input" title="起始日期（本地时区零点）" onchange="loadAuditLogs()" />
-          <span class="audit-hint">至</span>
-          <input id="audit-to" type="date" class="form-input audit-date-input" title="结束日期（含当天）" onchange="loadAuditLogs()" />
-          <select id="audit-user" class="form-input audit-user-select" onchange="loadAuditLogs()">
-            <option value="">全部用户</option>
-          </select>
-          <input id="audit-q" type="text" class="form-input audit-q-input" placeholder="关键词（动作/详情/对象/用户）" onchange="loadAuditLogs()" />
-          <select id="audit-page-size" class="form-input audit-page-size" onchange="loadAuditLogs()">
-            <option value="50">50/页</option>
-            <option value="100">100/页</option>
-            <option value="200">200/页</option>
-          </select>
-          <button type="button" class="btn-link" onclick="loadAuditLogs()">刷新</button>
-          <button type="button" class="btn-link" onclick="resetAuditFilters()">重置</button>
-          <span class="audit-status" id="audit-log-status"></span>
-        </div>
-        <div class="audit-table-wrap">
-          <table class="table audit-table">
-            <thead>
-              <tr><th>时间</th><th>级别</th><th>用户</th><th>动作</th><th>对象</th><th>IP</th><th>详情</th></tr>
-            </thead>
-            <tbody id="audit-log-tbody">
-              <tr><td colspan="7" style="text-align:center;color:#909399;">加载中...</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="audit-pager">
-          <button type="button" class="btn-link" id="audit-prev-btn" onclick="goAuditPage(-1)">上一页</button>
-          <span class="audit-page-info" id="audit-page-info"></span>
-          <button type="button" class="btn-link" id="audit-next-btn" onclick="goAuditPage(1)">下一页</button>
-        </div>
-        <div class="audit-hint">黑匣子只读：仅超级管理员可查看，不提供修改/删除接口；代管修改记录为 Warn，高危删除记录为 Danger。</div>
-      </div>
-    </div>
-  </div>
-
   <!-- 下拉菜单、弹窗、Toast 容器 -->
   <div id="global-dropdown" class="custom-dropdown"></div>
   <div id="kb-batch-loading" class="fullscreen-loading" style="display:none;">
@@ -1335,48 +1258,14 @@
             <div class="model-empty">加载中...</div>
           </div>
         </div>
-        <div id="model-quick-add" style="border:1px solid #dbeafe; background:#f8fafc; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px;">
-          <div style="font-size:13px; font-weight:600; color:#1e40af;">⚡ 添加我的 API Key（仅本人使用）</div>
-          <select id="quick-provider" class="form-input">
-            <option value="deepseek" selected>DeepSeek</option>
-            <option value="openai">OpenAI</option>
-            <option value="qwen">通义千问</option>
-            <option value="zhipu">智谱</option>
-            <option value="moonshot">Moonshot</option>
-            <option value="custom">自定义（需展开下方完整表单）</option>
-          </select>
-          <input id="quick-api-key" class="form-input" type="password" autocomplete="new-password" placeholder="粘贴 API Key（保存后不再显示明文）" />
-          <input id="quick-model-name" class="form-input" type="text" placeholder="模型名（留空使用厂商预设）" />
-          <div style="display:flex; align-items:center; gap:8px;">
-            <button type="button" class="btn-plain" id="quick-key-save-btn" onclick="quickSaveMyKey()">保存并启用</button>
-            <span style="font-size:12px; color:#64748b;">保存后所有 AI 功能使用你的额度，不再消耗试用次数</span>
-          </div>
-        </div>
         <div class="model-form">
           <div class="form-group">
-            <label class="form-label" for="model-provider">厂商</label>
-            <select id="model-provider" class="form-input">
-              <option value="deepseek">DeepSeek</option>
-              <option value="openai">OpenAI</option>
-              <option value="qwen">通义千问</option>
-              <option value="zhipu">智谱</option>
-              <option value="moonshot">Moonshot</option>
-              <option value="custom">自定义</option>
-            </select>
-          </div>
-          <div class="model-form-row">
-            <div class="form-group">
-              <label class="form-label" for="model-display-name">显示名称（可选）</label>
-              <input id="model-display-name" class="form-input" type="text" placeholder="如：DeepSeek 主模型" />
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="model-temperature">温度</label>
-              <input id="model-temperature" class="form-input" type="number" min="0" max="2" step="0.1" value="0.7" />
-            </div>
+            <label class="form-label">厂商</label>
+            <div class="form-input" id="model-provider-fixed" style="background:#f8fafc; color:#334155; display:flex; align-items:center;">DeepSeek</div>
           </div>
           <div class="form-group">
-            <label class="form-label" for="model-base-url">Base URL</label>
-            <input id="model-base-url" class="form-input" type="text" placeholder="https://api.deepseek.com/v1" />
+            <label class="form-label" for="model-temperature">温度</label>
+            <input id="model-temperature" class="form-input" type="number" min="0" max="2" step="0.1" value="0.7" />
           </div>
           <div class="form-group">
             <label class="form-label" for="model-name">模型名</label>
@@ -1744,14 +1633,6 @@
         const el = document.getElementById('val-' + layer.toLowerCase());
         if (el) el.addEventListener('input', () => saveEditorDrafts(activeProjectId));
       });
-      // 审计日志面板 Esc 关闭（独立于其他弹窗，避免干扰）
-      document.addEventListener('keydown', (e) => {
-        const modal = document.getElementById('audit-log-modal');
-        if (e.key === 'Escape' && modal && getComputedStyle(modal).display !== 'none') {
-          closeAuditLogPanel();
-          e.stopPropagation();
-        }
-      }, true);
       loadCurrentUser();
     }
     window.initTabsAndHeader = initTabsAndHeader;
@@ -1765,17 +1646,15 @@
         if (!d || !d.success) return;
         currentUserInfo = d.user;
         const isManager = ['superadmin', 'teamadmin'].includes(d.user.role);
-        const isSuper = d.user.role === 'superadmin';
-        // V1.63：统一「系统管理」菜单按角色显示条目
+        // V1.63：统一「系统管理」菜单按角色显示条目（v1.70 起审计日志入口已删除）
         const setVisible = (id, visible) => {
           const el = document.getElementById(id);
           if (el) el.style.display = visible ? 'block' : 'none';
         };
         setVisible('sys-menu-users', isManager);
         setVisible('sys-menu-backups', isManager);
-        setVisible('sys-menu-audit', isSuper);
         const sysDivider = document.getElementById('sys-menu-divider-1');
-        if (sysDivider) sysDivider.style.display = (isManager || isSuper) ? 'block' : 'none';
+        if (sysDivider) sysDivider.style.display = isManager ? 'block' : 'none';
       } catch (e) { /* 静默 */ }
     }
     async function logoutSession() {
@@ -1809,135 +1688,6 @@
       if (ev.key === 'Escape') closeSysMenu();
     });
 
-    // ---------- V5 终极 QA F3：审计日志（黑匣子）面板 ----------
-    const auditState = { page: 1, pageSize: 50, total: 0, totalPages: 1, usersLoaded: false };
-    function openAuditLogPanel() {
-      if (!currentUserInfo || currentUserInfo.role !== 'superadmin') { showToast('仅超级管理员可查看审计日志'); return; }
-      const modal = document.getElementById('audit-log-modal');
-      if (!modal) return;
-      modal.style.display = 'flex';
-      loadAuditUsers();
-      loadAuditLogs();
-    }
-    function closeAuditLogPanel() {
-      const modal = document.getElementById('audit-log-modal');
-      if (modal) modal.style.display = 'none';
-    }
-    /** 审计面板「用户」下拉：超管可看全部账号，只在首次打开时拉一次 */
-    async function loadAuditUsers() {
-      if (auditState.usersLoaded) return;
-      const select = document.getElementById('audit-user');
-      if (!select) return;
-      try {
-        const d = await safeFetchJson('/api/admin/users');
-        if (!d || !d.success || !Array.isArray(d.data)) return;
-        const options = d.data.map((u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.username || u.id)}</option>`).join('');
-        select.innerHTML = '<option value="">全部用户</option>' + options;
-        auditState.usersLoaded = true;
-      } catch (e) { /* 保持「全部用户」，不影响筛选 */ }
-    }
-    /** 本地日期字符串（YYYY-MM-DD）→ ISO；endOfDay=true 取当日 23:59:59.999 */
-    function auditDateBoundary(value, endOfDay) {
-      const text = String(value || '').trim();
-      if (!text) return '';
-      const parts = text.split('-').map((n) => Number(n));
-      if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return '';
-      const dt = new Date(parts[0], parts[1] - 1, parts[2], endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0, endOfDay ? 999 : 0);
-      return Number.isFinite(dt.getTime()) ? dt.toISOString() : '';
-    }
-    function updateAuditPager() {
-      const info = document.getElementById('audit-page-info');
-      const prev = document.getElementById('audit-prev-btn');
-      const next = document.getElementById('audit-next-btn');
-      if (info) info.innerText = `第 ${auditState.page} / ${auditState.totalPages} 页`;
-      if (prev) prev.disabled = auditState.page <= 1;
-      if (next) next.disabled = auditState.page >= auditState.totalPages;
-    }
-    async function loadAuditLogs(page) {
-      const tbody = document.getElementById('audit-log-tbody');
-      const status = document.getElementById('audit-log-status');
-      if (!tbody) return;
-      const levelEl = document.getElementById('audit-level-filter');
-      const userEl = document.getElementById('audit-user');
-      const qEl = document.getElementById('audit-q');
-      const sizeEl = document.getElementById('audit-page-size');
-      const level = levelEl ? levelEl.value : '';
-      const userId = userEl ? userEl.value : '';
-      const keyword = qEl ? qEl.value.trim() : '';
-      const pageSize = Math.min(200, Math.max(1, Number(sizeEl && sizeEl.value) || 50));
-      const from = auditDateBoundary(document.getElementById('audit-from') && document.getElementById('audit-from').value, false);
-      const to = auditDateBoundary(document.getElementById('audit-to') && document.getElementById('audit-to').value, true);
-      const targetPage = Math.max(1, Math.floor(Number(page) || 1));
-      auditState.pageSize = pageSize;
-      if (from && to && from > to) {
-        if (status) status.innerText = '起始日期不能晚于结束日期';
-        return;
-      }
-      const params = new URLSearchParams({ page: String(targetPage), page_size: String(pageSize) });
-      if (level) params.set('level', level);
-      if (userId) params.set('user_id', userId);
-      if (keyword) params.set('q', keyword);
-      if (from) params.set('from', from);
-      if (to) params.set('to', to);
-      if (status) status.innerText = '加载中...';
-      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#909399;">加载中...</td></tr>';
-      try {
-        const d = await safeFetchJson('/api/admin/audit-logs?' + params.toString());
-        if (!d || !d.success) throw new Error((d && d.error) || '加载失败');
-        const rows = Array.isArray(d.data) ? d.data : [];
-        const total = Number(d.total) || 0;
-        const summary = d.summary || { info: 0, warn: 0, danger: 0 };
-        auditState.page = Math.max(1, Number(d.page) || targetPage);
-        auditState.total = total;
-        auditState.totalPages = Math.max(1, Math.ceil(total / pageSize));
-        if (status) {
-          status.innerText = `共 ${total} 条（Info ${Number(summary.info) || 0} / Warn ${Number(summary.warn) || 0} / Danger ${Number(summary.danger) || 0}）`;
-        }
-        updateAuditPager();
-        if (rows.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#909399;">暂无日志</td></tr>';
-          return;
-        }
-        tbody.innerHTML = rows.map((r) => {
-          const lv = ['Info', 'Warn', 'Danger'].includes(r.level) ? r.level : 'Info';
-          const rowCls = lv === 'Warn' ? 'audit-row-warn' : (lv === 'Danger' ? 'audit-row-danger' : '');
-          let timeText = String(r.created_at || '');
-          try { timeText = new Date(r.created_at).toLocaleString('zh-CN', { hour12: false }); } catch (e) { /* keep raw */ }
-          return `<tr class="${rowCls}">
-            <td style="white-space:nowrap;">${escapeHtml(timeText)}</td>
-            <td><span class="audit-level audit-level-${lv.toLowerCase()}">${lv}</span></td>
-            <td>${escapeHtml(r.username || r.user_id || '-')}</td>
-            <td>${escapeHtml(r.action || '')}</td>
-            <td>${escapeHtml((r.target_type || '') + (r.target_id ? ':' + r.target_id : ''))}</td>
-            <td class="audit-ip">${escapeHtml(r.ip || '-')}</td>
-            <td>${escapeHtml(String(r.detail || '').slice(0, 300))}</td>
-          </tr>`;
-        }).join('');
-      } catch (e) {
-        if (status) status.innerText = '';
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#c0392b;">' + escapeHtml(e.message || '加载失败') + '</td></tr>';
-        updateAuditPager();
-      }
-    }
-    function goAuditPage(delta) {
-      const next = auditState.page + Number(delta || 0);
-      if (next < 1 || next > auditState.totalPages) return;
-      loadAuditLogs(next);
-    }
-    function resetAuditFilters() {
-      ['audit-level-filter', 'audit-user', 'audit-q', 'audit-from', 'audit-to'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.value = '';
-      });
-      const sizeEl = document.getElementById('audit-page-size');
-      if (sizeEl) sizeEl.value = '50';
-      loadAuditLogs(1);
-    }
-    window.openAuditLogPanel = openAuditLogPanel;
-    window.closeAuditLogPanel = closeAuditLogPanel;
-    window.loadAuditLogs = loadAuditLogs;
-    window.goAuditPage = goAuditPage;
-    window.resetAuditFilters = resetAuditFilters;
 
     /** V1.62：只读模式（公共参考项目），以服务端 can_write 为准 */
     function setPublicProjectMode(project) {
@@ -3998,13 +3748,9 @@
     window.openApiKeyModal = openApiKeyModal;
 
     // ==================== V3.0 阶段二：模型配置中心（多模型配置 / masked / 测试连通性） ====================
+    // v1.70：模型配置中心只保留 DeepSeek
     const MODEL_PROVIDER_PRESETS = {
       deepseek: { label: 'DeepSeek', base_url: 'https://api.deepseek.com/v1', model_name: 'deepseek-chat' },
-      openai: { label: 'OpenAI', base_url: 'https://api.openai.com/v1', model_name: 'gpt-4o-mini' },
-      qwen: { label: '通义千问', base_url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model_name: 'qwen-plus' },
-      zhipu: { label: '智谱', base_url: 'https://open.bigmodel.cn/api/paas/v4', model_name: 'glm-4-flash' },
-      moonshot: { label: 'Moonshot', base_url: 'https://api.moonshot.cn/v1', model_name: 'moonshot-v1-8k' },
-      custom: { label: '自定义', base_url: '', model_name: '' },
     };
     let modelConfigList = [];
     let editingModelId = null;
@@ -4034,17 +3780,11 @@
     function resetModelForm() {
       editingModelId = null;
       const preset = MODEL_PROVIDER_PRESETS.deepseek;
-      const providerEl = document.getElementById('model-provider');
-      const baseEl = document.getElementById('model-base-url');
       const nameEl = document.getElementById('model-name');
-      const displayEl = document.getElementById('model-display-name');
       const keyEl = document.getElementById('model-api-key');
       const tempEl = document.getElementById('model-temperature');
       const activeEl = document.getElementById('model-is-active');
-      if (providerEl) providerEl.value = 'deepseek';
-      if (baseEl) baseEl.value = preset.base_url;
       if (nameEl) nameEl.value = preset.model_name;
-      if (displayEl) displayEl.value = '';
       if (keyEl) {
         keyEl.value = '';
         keyEl.type = 'password';
@@ -4064,14 +3804,10 @@
       // V1.62：普通用户不再看到必然 403 的「.env Key」入口
       const envBtn = document.getElementById('model-quick-key-btn');
       if (envBtn) envBtn.style.display = (currentUserInfo && currentUserInfo.role === 'superadmin') ? '' : 'none';
-      const quickKey = document.getElementById('quick-api-key');
-      if (quickKey) quickKey.value = '';
-      const quickName = document.getElementById('quick-model-name');
-      if (quickName) quickName.value = '';
       loadModels();
       refreshModelTrialBar();
-      const providerEl = document.getElementById('model-provider');
-      if (providerEl && typeof providerEl.focus === 'function') providerEl.focus();
+      const nameEl = document.getElementById('model-name');
+      if (nameEl && typeof nameEl.focus === 'function') nameEl.focus();
     }
     window.openModelConfigModal = openModelConfigModal;
 
@@ -4081,8 +3817,6 @@
       // 安全：关闭时立即清空 Key 输入框，Key 不留在 DOM 中
       const keyEl = document.getElementById('model-api-key');
       if (keyEl) keyEl.value = '';
-      const quickKeyEl = document.getElementById('quick-api-key');
-      if (quickKeyEl) quickKeyEl.value = '';
       modelBusy = false;
       setModelButtonsBusy(false, '');
     }
@@ -4116,7 +3850,7 @@
       if (!Array.isArray(modelConfigList) || modelConfigList.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'model-empty';
-        empty.innerText = '暂无已配置模型。请在右侧填写厂商信息后保存，或使用 .env 中的默认 Key。';
+        empty.innerText = '暂无已配置模型。请在右侧填写模型名并保存，或使用 .env 中的默认 Key。';
         listEl.appendChild(empty);
         return;
       }
@@ -4127,7 +3861,7 @@
         const titleRow = document.createElement('div');
         titleRow.className = 'model-item-title';
         const nameSpan = document.createElement('span');
-        nameSpan.textContent = model.display_name || model.model_name || model.provider || '(未命名模型)';
+        nameSpan.textContent = model.model_name || model.display_name || '(未命名模型)';
         const badge = document.createElement('span');
         badge.className = 'model-item-badge' + (model.is_active ? '' : ' inactive');
         badge.textContent = model.is_active ? '激活中' : '未激活';
@@ -4136,7 +3870,7 @@
         const meta = document.createElement('div');
         meta.className = 'model-item-meta';
         const keyText = model.masked_key || (model.has_key ? '已配置' : '未配置');
-        meta.textContent = `${model.provider || '-'} · ${model.model_name || '-'} · ${model.base_url || '-'} · Key: ${keyText}`
+        meta.textContent = `${model.model_name || 'deepseek-chat'} · Key: ${keyText}`
           + (model.owner_username ? ` · 归属: ${model.owner_username}` : '');
         item.appendChild(titleRow);
         item.appendChild(meta);
@@ -4169,57 +3903,33 @@
       const model = modelConfigList.find((m) => String(m.id) === String(modelId));
       if (!model) return;
       editingModelId = model.id;
-      const providerEl = document.getElementById('model-provider');
-      const providerKnown = Object.prototype.hasOwnProperty.call(MODEL_PROVIDER_PRESETS, model.provider);
-      if (providerEl) providerEl.value = providerKnown ? model.provider : 'custom';
-      const baseEl = document.getElementById('model-base-url');
       const nameEl = document.getElementById('model-name');
-      const displayEl = document.getElementById('model-display-name');
       const tempEl = document.getElementById('model-temperature');
       const keyEl = document.getElementById('model-api-key');
       const activeEl = document.getElementById('model-is-active');
-      if (baseEl) baseEl.value = model.base_url || '';
       if (nameEl) nameEl.value = model.model_name || '';
-      if (displayEl) displayEl.value = model.display_name || '';
       if (tempEl) tempEl.value = model.temperature == null ? '0.7' : String(model.temperature);
       if (keyEl) {
         keyEl.value = '';
         keyEl.type = 'password';
         const currentKeyText = model.masked_key || (model.has_key ? '已配置' : '未配置');
-        keyEl.placeholder = `留空 = 保持原值（当前：${currentKeyText}）`;
+        keyEl.placeholder = '留空 = 保持原值（当前：' + currentKeyText + '）';
       }
       if (activeEl) activeEl.checked = !!model.is_active;
       setModelTestResult('', true);
-      showToast(`已载入模型：${model.display_name || model.model_name || model.provider}`);
+      showToast('已载入模型：' + (model.model_name || 'deepseek-chat'));
     }
     window.selectModelForEdit = selectModelForEdit;
 
-    /** 厂商切换 → 自动带出 base_url 与默认模型名 */
-    function onModelProviderChange() {
-      const providerEl = document.getElementById('model-provider');
-      if (!providerEl) return;
-      const preset = MODEL_PROVIDER_PRESETS[providerEl.value] || MODEL_PROVIDER_PRESETS.custom;
-      const baseEl = document.getElementById('model-base-url');
-      const nameEl = document.getElementById('model-name');
-      if (baseEl) baseEl.value = preset.base_url;
-      if (nameEl) nameEl.value = preset.model_name;
-    }
-    window.onModelProviderChange = onModelProviderChange;
 
     function collectModelFormData() {
-      const providerEl = document.getElementById('model-provider');
-      const baseEl = document.getElementById('model-base-url');
       const nameEl = document.getElementById('model-name');
-      const displayEl = document.getElementById('model-display-name');
       const keyEl = document.getElementById('model-api-key');
       const tempEl = document.getElementById('model-temperature');
       const activeEl = document.getElementById('model-is-active');
       const payload = {
-        provider: providerEl ? providerEl.value : 'custom',
-        base_url: (baseEl ? baseEl.value : '').trim(),
         model_name: (nameEl ? nameEl.value : '').trim(),
       };
-      if (displayEl && displayEl.value.trim()) payload.display_name = displayEl.value.trim();
       if (keyEl && keyEl.value.trim()) payload.api_key = keyEl.value.trim(); // 空则不带，后端回落 .env
       if (tempEl && tempEl.value !== '') payload.temperature = Number(tempEl.value);
       if (activeEl) payload.is_active = !!activeEl.checked;
@@ -4229,8 +3939,6 @@
     window.collectModelFormData = collectModelFormData;
 
     function validateModelForm(payload) {
-      if (!payload.base_url) return '请填写 Base URL';
-      if (!/^https?:\/\//i.test(payload.base_url)) return 'Base URL 必须以 http(s):// 开头';
       if (!payload.model_name) return '请填写模型名';
       if (payload.temperature != null && (isNaN(payload.temperature) || payload.temperature < 0 || payload.temperature > 2)) return '温度需在 0 ~ 2 之间';
       return '';
@@ -4242,7 +3950,7 @@
       const payload = collectModelFormData();
       const err = validateModelForm(payload);
       if (err) { setModelTestResult(err, false); showToast(err); return; }
-      const body = { provider: payload.provider, base_url: payload.base_url, model_name: payload.model_name };
+      const body = { model_name: payload.model_name };
       if (payload.api_key) body.api_key = payload.api_key;
       modelBusy = true;
       setModelButtonsBusy(true, 'test');
@@ -4333,49 +4041,6 @@
     }
     window.refreshModelTrialBar = refreshModelTrialBar;
 
-    /** V1.62：一键添加并启用个人 API Key（厂商预设自动填 Base URL / 模型名） */
-    async function quickSaveMyKey() {
-      if (modelBusy) return;
-      const providerEl = document.getElementById('quick-provider');
-      const keyEl = document.getElementById('quick-api-key');
-      const nameEl = document.getElementById('quick-model-name');
-      const provider = providerEl ? providerEl.value : 'deepseek';
-      if (provider === 'custom') { showToast('自定义厂商请使用下方完整表单填写 Base URL 与模型名'); return; }
-      const preset = MODEL_PROVIDER_PRESETS[provider] || MODEL_PROVIDER_PRESETS.deepseek;
-      const apiKey = keyEl ? keyEl.value.trim() : '';
-      if (!apiKey) { showToast('请粘贴 API Key'); return; }
-      const payload = {
-        provider,
-        base_url: preset.base_url,
-        model_name: (nameEl && nameEl.value.trim()) || preset.model_name,
-        display_name: (preset.label || provider) + '（我的）',
-        api_key: apiKey,
-        is_active: true,
-      };
-      const btn = document.getElementById('quick-key-save-btn');
-      modelBusy = true;
-      if (btn) { btn.disabled = true; btn.innerText = '保存中…'; }
-      try {
-        const d = await safeFetchJson('/api/models/save', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
-        });
-        if (d && d.success) {
-          showToast(d.message || '已保存并启用');
-          if (keyEl) keyEl.value = '';
-          if (nameEl) nameEl.value = '';
-          await loadModels();
-          await refreshModelTrialBar();
-        } else {
-          showToast((d && (d.error || d.message)) || '保存失败');
-        }
-      } catch (e) {
-        showToast((e && e.message) || '保存失败');
-      } finally {
-        modelBusy = false;
-        if (btn) { btn.disabled = false; btn.innerText = '保存并启用'; }
-      }
-    }
-    window.quickSaveMyKey = quickSaveMyKey;
 
     /** V1.62：把某个已保存模型设为当前（不填 Key，后端保留原值） */
     async function setModelActive(id) {
@@ -4387,10 +4052,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             id: model.id,
-            provider: model.provider,
-            base_url: model.base_url,
             model_name: model.model_name,
-            display_name: model.display_name,
             temperature: model.temperature,
             is_active: true,
           }),
@@ -4439,8 +4101,6 @@
         showToast(d.error || '免费试用额度已用完，请添加自己的 API Key');
         setTimeout(() => {
           openModelConfigModal();
-          const quickKey = document.getElementById('quick-api-key');
-          if (quickKey && typeof quickKey.focus === 'function') quickKey.focus();
         }, 350);
         return true;
       }
@@ -4448,10 +4108,8 @@
     }
     window.maybeHandleTrialExhausted = maybeHandleTrialExhausted;
 
-    /** 模型配置中心 UI 初始化：厂商联动 / 遮罩点击关闭 / Esc 关闭 */
+    /** 模型配置中心 UI 初始化：遮罩点击关闭 / Esc 关闭 */
     function initModelConfigUI() {
-      const providerEl = document.getElementById('model-provider');
-      if (providerEl) providerEl.addEventListener('change', onModelProviderChange);
       const modal = document.getElementById('model-config-modal');
       if (modal) {
         modal.addEventListener('click', (e) => { if (e.target === modal) closeModelConfigModal(); });
@@ -4842,13 +4500,13 @@
     window.closeShortcutsModal = closeShortcutsModal;
 
     // ==================== V4.0 阶段三：备份导出 / 导入（全表替换语义） ====================
-    /** V1.62：导出备份（business=业务数据；full=含账号/团队/审计） */
+    /** V1.62：导出备份（business=业务数据；full=含账号/团队） */
     async function exportBackup(scope) {
       const exportScope = scope === 'full' ? 'full' : 'business';
       if (exportScope === 'full') {
         openConfirmModal(
           '导出全量备份（含账号）',
-          '全量备份包含所有账号（bcrypt 哈希）、团队与审计日志，属于敏感文件，请妥善保管。确认导出？',
+          '全量备份包含所有账号（bcrypt 哈希）与团队信息，属于敏感文件，请妥善保管。确认导出？',
           () => { closeModal(); doExportBackup('full'); }
         );
         return;

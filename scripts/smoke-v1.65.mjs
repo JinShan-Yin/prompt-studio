@@ -3,9 +3,10 @@
  * V1.65 冒烟测试（零依赖）
  *   node scripts/smoke-v1.65.mjs
  * 使用临时数据目录（NEWROCK_DATA_DIR），全程不触碰生产 data/ 下的数据库。
- * 覆盖：V1.64 全部基线 + V1.65 审计分页/筛选、vendor 公共静态、版本备注编辑、文案口径。
+ * 覆盖：V1.64 全部基线 + V1.65 vendor 公共静态、版本备注编辑、文案口径。
  * V1.68：后端删除「功能权限 / 项目只读授权 / 用量看板」——移除相关断言，新增已删接口 404 与旧格式备份兼容断言。
  * V1.69：后端删除回收站（软删 → 物理删除 + 级联）——移除回收站断言，新增 6 接口 404、物理删除/级联/无孤儿与旧备份软删字段兼容断言。
+ * V1.70：删除审计日志 / 评测 / 对话 / 模板 / 语境等 16 条遗留接口，模型中心仅 DeepSeek——移除审计/评测/对话断言，新增已删接口 404、DeepSeek 约束与旧备份 audit_logs 跳过断言。
  */
 import { spawn } from 'node:child_process';
 import http from 'node:http';
@@ -223,6 +224,33 @@ async function main() {
     ok('V1.69 已删除接口 ' + removedApi.method + ' ' + removedApi.path + ' 返回 404', res.status === 404 && !!res.body && typeof res.body === 'object' && !!res.body.error, JSON.stringify({ status: res.status, body: res.body }));
   }
 
+  // ---------- 3.7) V1.70：审计/评测/对话/模板/语境等 16 条遗留接口必须 404 ----------
+  const removedV170Apis = [
+    { method: 'GET', path: '/api/admin/audit-logs?page=1' },
+    { method: 'POST', path: '/api/admin/users/assign-team', body: { user_id: 'user-x', team_id: 'team-x' } },
+    { method: 'GET', path: '/api/context/get?project_id=p1' },
+    { method: 'POST', path: '/api/context/save', body: { project_id: 'p1' } },
+    { method: 'POST', path: '/api/context/extract', body: { project_id: 'p1' } },
+    { method: 'GET', path: '/api/projects/export_zip?project_id=p1' },
+    { method: 'POST', path: '/api/companies/delete', body: { id: 'co-1' } },
+    { method: 'POST', path: '/api/eval/run', body: {} },
+    { method: 'POST', path: '/api/eval/generate_questions', body: {} },
+    { method: 'GET', path: '/api/eval/export?project_id=p1' },
+    { method: 'POST', path: '/api/chat/reply', body: {} },
+    { method: 'GET', path: '/api/templates' },
+    { method: 'POST', path: '/api/templates/save', body: {} },
+    { method: 'POST', path: '/api/templates/delete', body: {} },
+    { method: 'POST', path: '/api/templates/extract', body: {} },
+  ];
+  for (const removedApi of removedV170Apis) {
+    const res = await c.request(removedApi.path, { method: removedApi.method, cookie: adminCookie, body: removedApi.body });
+    ok('V1.70 已删除接口 ' + removedApi.method + ' ' + removedApi.path + ' 返回 404', res.status === 404 && !!res.body && typeof res.body === 'object' && !!res.body.error, JSON.stringify({ status: res.status, body: res.body }));
+  }
+  const evalRunsPost = await c.request('/api/eval/runs', { method: 'POST', cookie: adminCookie, body: {} });
+  const evalRunsGet = await c.request('/api/eval/runs?project_id=p1', { cookie: adminCookie });
+  ok('V1.70 已删除接口 POST|GET /api/eval/runs 返回 404', evalRunsPost.status === 404 && evalRunsGet.status === 404
+    && !!evalRunsPost.body && !!evalRunsPost.body.error && !!evalRunsGet.body && !!evalRunsGet.body.error,
+    JSON.stringify({ post: evalRunsPost.status, get: evalRunsGet.status }));
   // ---------- V1.63.1 备份策略 ----------
   const backupApi = await c.request('/api/admin/backups', { cookie: adminCookie });
   ok('备份策略：每日 10:00、保留 7 份', backupApi.status === 200
@@ -282,29 +310,14 @@ async function main() {
   const p1Id = p1.body.id;
   const p2Id = p2.body.id;
 
-  // ---------- 4) 评测落库与 L1 ----------
+  // ---------- 4) 提交记录（V1.70：评测接口已删除，仅保留提交） ----------
   const layersV1 = [{ layer: 'SYSTEM', name: '系统提示词', content: 'prompt v1' }];
-  const goodCases = [
-    { user_query: 'q1', standard_answer: 'a1', bot_reply: '<speak>您好，我们在一起办理业务。</speak>', l2: { score: 5, pass: true, violations: [], comment: 'ok' } },
-    { user_query: 'q2', standard_answer: 'a2', bot_reply: '<speak>十分感谢您的耐心等待。</speak>', l2: { score: 4, pass: true, violations: [], comment: 'ok' } },
-    { user_query: 'q3', standard_answer: 'a3', bot_reply: '<speak>下午三点为您安排。</speak>', l2: { score: 4, pass: true, violations: [], comment: 'ok' } },
-    { user_query: 'q4', standard_answer: 'a4', bot_reply: '<speak>千万不要着急。</speak>', l2: { score: 5, pass: true, violations: [], comment: 'ok' } },
-    { user_query: 'q5', standard_answer: 'a5', bot_reply: '<speak>请稍候。</speak>', l2: { score: 5, pass: true, violations: [], comment: 'ok' } },
-  ];
-  const evalRun = await c.request('/api/eval/runs', { method: 'POST', cookie: adminCookie, body: { project_id: p1Id, layers: layersV1, cases: goodCases } });
-  ok('评测结果落库（通过）', evalRun.status === 200 && evalRun.body.data.status === 'passed' && evalRun.body.data.case_total === 5 && evalRun.body.data.case_passed === 5, JSON.stringify(evalRun.body));
-  ok('评测 L1 不误杀常用词', evalRun.status === 200 && evalRun.body.data.p0_failures === 0);
-  const badRun = await c.request('/api/eval/runs', { method: 'POST', cookie: adminCookie, body: { project_id: p1Id, layers: layersV1, cases: [{ user_query: 'q', standard_answer: 'a', bot_reply: '<speak>电话号码幺三八</speak>', l2: { score: 3, pass: true } }, { user_query: 'q2', standard_answer: 'a2', bot_reply: '<tool>{"a":1}</tool>无播报标签', l2: { score: 3, pass: true } }] } });
-  ok('评测 L1 拦截中文数字/缺 speak', badRun.status === 200 && badRun.body.data.p0_failures === 2 && badRun.body.data.status === 'failed', JSON.stringify(badRun.body));
-  const history = await c.request('/api/eval/runs?project_id=' + p1Id + '&limit=10', { cookie: adminCookie });
-  ok('评测历史可查询', history.status === 200 && history.body.data.length >= 2);
 
   const snap1 = await c.request('/api/snapshots/create', { method: 'POST', cookie: adminCookie, body: { project_id: p1Id, layers: layersV1, remark: 'v1' } });
   ok('提交仍写死 eval_pass=1 / eval_score=5.0', snap1.status === 200 && snap1.body.success === true, JSON.stringify(snap1.body));
-  ok('提交关联同版评测 eval_run_id', snap1.status === 200 && !!snap1.body.eval_run_id, JSON.stringify(snap1.body));
+  ok('V1.70 提交响应不再返回 eval_run_id', snap1.status === 200 && snap1.body.eval_run_id === undefined, JSON.stringify(snap1.body));
   const layersV2 = [{ layer: 'SYSTEM', name: '系统提示词', content: 'prompt v2 changed' }];
   const snap2 = await c.request('/api/snapshots/create', { method: 'POST', cookie: adminCookie, body: { project_id: p1Id, layers: layersV2, remark: 'v2' } });
-  ok('改过提示词后不关联旧评测', snap2.status === 200 && !snap2.body.eval_run_id, JSON.stringify(snap2.body));
   const snapList = await c.request('/api/snapshots/list?project_id=' + p1Id, { cookie: adminCookie });
   ok('提交记录评测状态仍为通过', snapList.status === 200 && snapList.body.data.length === 2 && snapList.body.data.every(function (s) { return s.eval_pass === 1 && s.eval_score === 5; }), JSON.stringify(snapList.body));
   const gateExport = await c.request('/api/gate/export?snapshot_id=' + snap1.body.snapshot_id + '&format=txt', { cookie: adminCookie });
@@ -393,34 +406,27 @@ async function main() {
   const tooBig = await c.request('/api/kb/extract-text', { method: 'POST', cookie: adminCookie, body: { file_name: 'big.txt', file_base64: bigBase64 } });
   ok('超大文件返回 413 JSON', tooBig.status === 413 && tooBig.body && tooBig.body.code === 'FILE_TOO_LARGE', JSON.stringify(tooBig.body));
 
-  // ---------- 8) 模型配置与对话链路（V1.67 兼容） ----------
+  // ---------- 8) V1.70：模型配置中心仅 DeepSeek + LLM 调用链路 ----------
   const mock = await startMockLlm();
   try {
     const mockBase = 'http://' + HOST + ':' + mock.port + '/v1';
-    const saveModel = await c.request('/api/models/save', { method: 'POST', cookie: adminCookie, body: { provider: 'custom', display_name: 'Mock', base_url: mockBase, model_name: 'mock-model', api_key: 'sk-mock-12345678901234567890', temperature: 0, is_active: true } });
-    ok('保存 mock 模型并启用', saveModel.status === 200 && saveModel.body.is_active === 1, JSON.stringify(saveModel.body));
-    const chat = await c.request('/api/chat/reply', { method: 'POST', cookie: adminCookie, body: { project_id: p1Id, layers: layersV1, messages: [{ role: 'user', content: '你好' }] } });
-    ok('mock LLM 对话成功', chat.status === 200 && String(chat.body.reply).indexOf('<speak>') >= 0, JSON.stringify(chat.body));
+    const badProvider = await c.request('/api/models/save', { method: 'POST', cookie: adminCookie, body: { provider: 'openai', model_name: 'gpt-4o-mini', api_key: 'sk-openai-12345678901234567890' } });
+    ok('V1.70 非 DeepSeek 模型被拒（400 仅支持 DeepSeek）', badProvider.status === 400 && String(badProvider.body.error || '').indexOf('仅支持 DeepSeek') >= 0, JSON.stringify(badProvider.body));
+    const saveModel = await c.request('/api/models/save', { method: 'POST', cookie: adminCookie, body: { base_url: mockBase, model_name: 'mock-model', api_key: 'sk-mock-12345678901234567890', temperature: 0, is_active: true } });
+    ok('V1.70 缺省 provider 即 DeepSeek 且保存成功', saveModel.status === 200 && saveModel.body.is_active === 1, JSON.stringify(saveModel.body));
+    const modelList = await c.request('/api/models', { cookie: adminCookie });
+    const savedModel = (modelList.body.data || []).find(function (m) { return m.id === saveModel.body.id; });
+    ok('V1.70 模型列表 provider 固定 deepseek', !!savedModel && savedModel.provider === 'deepseek' && savedModel.base_url === mockBase, JSON.stringify(savedModel));
+    const testModel = await c.request('/api/models/test', { method: 'POST', cookie: adminCookie, body: { base_url: mockBase } });
+    ok('V1.70 连通性测试可省略 model_name（缺省 deepseek-chat）', testModel.status === 200 && testModel.body.success === true, JSON.stringify(testModel.body));
+    const testBad = await c.request('/api/models/test', { method: 'POST', cookie: adminCookie, body: { base_url: 'http://127.0.0.1:1/v1', model_name: 'x', api_key: 'sk-x-12345678901234567890' } });
+    ok('V1.70 连通性测试失败也返回 200 JSON', testBad.status === 200 && testBad.body.success === false, JSON.stringify(testBad.body));
+    const polish = await c.request('/api/ai/polish', { method: 'POST', cookie: adminCookie, body: { layer: 'SYSTEM', content: '请介绍业务' } });
+    ok('V1.70 mock LLM 调用链路（AI 润色）成功', polish.status === 200 && typeof polish.body.content === 'string' && String(polish.body.content).length > 0, JSON.stringify(polish.body));
   } finally {
     mock.server.close();
   }
 
-  // ---------- V1.69：物理删除级联（公司 → 项目 → 知识库/提交记录） ----------
-  const casCo = await c.request('/api/companies/create', { method: 'POST', cookie: adminCookie, body: { name: 'V169级联公司' } });
-  const casPj1 = await c.request('/api/projects/create', { method: 'POST', cookie: adminCookie, body: { name: 'V169级联项目1', company_id: casCo.body.id } });
-  const casPj2 = await c.request('/api/projects/create', { method: 'POST', cookie: adminCookie, body: { name: 'V169级联项目2', company_id: casCo.body.id } });
-  await c.request('/api/kb/save', { method: 'POST', cookie: adminCookie, body: { project_id: casPj1.body.id, pairs: [{ question: '级联Q1', answer: 'A1' }, { question: '级联Q2', answer: 'A2' }] } });
-  await c.request('/api/snapshots/create', { method: 'POST', cookie: adminCookie, body: { project_id: casPj1.body.id, layers: layersV1 } });
-  await c.request('/api/snapshots/create', { method: 'POST', cookie: adminCookie, body: { project_id: casPj2.body.id, layers: layersV1 } });
-  const casDel = await c.request('/api/companies/delete', { method: 'POST', cookie: adminCookie, body: { id: casCo.body.id } });
-  ok('V1.69 删除公司返回级联项目数且提示不可恢复', casDel.status === 200 && casDel.body.projects === 2 && String(casDel.body.message || '').indexOf('不可恢复') >= 0, JSON.stringify(casDel.body));
-  ok('V1.69 级联删除后公司不可见', !(await c.request('/api/companies', { cookie: adminCookie })).body.data.some(function (x) { return x.id === casCo.body.id; }));
-  ok('V1.69 级联删除后项目不可见', !(await c.request('/api/projects', { cookie: adminCookie })).body.data.some(function (x) { return x.id === casPj1.body.id || x.id === casPj2.body.id; }));
-  ok('V1.69 级联删除后知识库接口 404', (await c.request('/api/kb/list?project_id=' + casPj1.body.id, { cookie: adminCookie })).status === 404 && (await c.request('/api/kb/list?project_id=' + casPj2.body.id, { cookie: adminCookie })).status === 404);
-  ok('V1.69 级联删除后提交记录接口 404', (await c.request('/api/snapshots/list?project_id=' + casPj1.body.id, { cookie: adminCookie })).status === 404);
-  ok('V1.69 级联删除后项目再次删除 404', (await c.request('/api/projects/delete', { method: 'POST', cookie: adminCookie, body: { id: casPj1.body.id } })).status === 404);
-  ok('V1.69 级联删除后公司再次删除 404', (await c.request('/api/companies/delete', { method: 'POST', cookie: adminCookie, body: { id: casCo.body.id } })).status === 404);
-  ok('V1.69 普通用户不能删除他人公司', (await c.request('/api/companies/delete', { method: 'POST', cookie: u1Cookie, body: { id: compId } })).status === 403);
 
   // ---------- 9) 所有权移交 ----------
   const u2Login = await login(c, '13800000012', 'abc123');
@@ -450,17 +456,28 @@ async function main() {
   ok('移交后项目归超管可见', (await c.request('/api/projects', { cookie: adminCookie })).body.data.some(function (x) { return x.id === up.body.id; }));
 
   const u6 = await createUser('13800000016', 'user', teamBId);
+  const u6Login = await login(c, '13800000016', 'abc123');
+  const u6Co = await c.request('/api/companies/create', { method: 'POST', cookie: u6Login.cookie, body: { name: 'U6待删公司' } });
+  const u6Pj = await c.request('/api/projects/create', { method: 'POST', cookie: u6Login.cookie, body: { name: 'U6待删项目', company_id: u6Co.body.id } });
+  await c.request('/api/kb/save', { method: 'POST', cookie: u6Login.cookie, body: { project_id: u6Pj.body.id, pairs: [{ question: 'U6Q', answer: 'A' }] } });
   const up2 = await c.request('/api/projects/create', { method: 'POST', cookie: adminCookie, body: { name: '待删除项目2', company_id: compId } });
   await c.request('/api/projects/transfer', { method: 'POST', cookie: adminCookie, body: { project_id: up2.body.id, target_user_id: u6.body.id } });
   const forceDelete = await c.request('/api/admin/users/delete', { method: 'POST', cookie: adminCookie, body: { user_id: u6.body.id, force: true, data_mode: 'delete' } });
   ok('V1.69 强制删除（连同数据彻底删除）成功', forceDelete.status === 200 && forceDelete.body.mode === 'delete' && String(forceDelete.body.message || '').indexOf('彻底删除') >= 0, JSON.stringify(forceDelete.body));
   ok('V1.69 强制删除的项目被物理删除（不可恢复）', !(await c.request('/api/projects', { cookie: adminCookie })).body.data.some(function (x) { return x.id === up2.body.id; }), JSON.stringify(up2.body.id));
+  const companiesAfterForceDelete = await c.request('/api/companies', { cookie: adminCookie });
+  const projectsAfterForceDelete = await c.request('/api/projects', { cookie: adminCookie });
+  ok('V1.70 账号彻底删除级联其公司/项目（不可恢复）', u6Co.status === 200 && u6Pj.status === 200
+    && !(companiesAfterForceDelete.body.data || []).some(function (x) { return x.id === u6Co.body.id; })
+    && !(projectsAfterForceDelete.body.data || []).some(function (x) { return x.id === u6Pj.body.id; }),
+    JSON.stringify({ co: u6Co.body.id, pj: u6Pj.body.id }));
 
   // ---------- 11) V1.68：全量备份表集合 + 旧格式（已删表/已删字段）兼容 ----------
   const fullBackup = await c.request('/api/backup/export?scope=full', { cookie: adminCookie });
   const backupTables = Object.keys((fullBackup.body && fullBackup.body.tables) || {});
-  ok('V1.68 全量备份不含已删除表（read_grants/project_grants/llm_usage）', fullBackup.status === 200
-    && backupTables.indexOf('read_grants') < 0 && backupTables.indexOf('project_grants') < 0 && backupTables.indexOf('llm_usage') < 0, backupTables.join(','));
+  ok('V1.70 全量备份不含已删除表（read_grants/project_grants/llm_usage/audit_logs）', fullBackup.status === 200
+    && backupTables.indexOf('read_grants') < 0 && backupTables.indexOf('project_grants') < 0 && backupTables.indexOf('llm_usage') < 0
+    && backupTables.indexOf('audit_logs') < 0, backupTables.join(','));
   ok('V1.68 全量备份仍含 company_pins/users/app_settings', fullBackup.status === 200
     && backupTables.indexOf('company_pins') >= 0 && backupTables.indexOf('users') >= 0 && backupTables.indexOf('app_settings') >= 0, backupTables.join(','));
 
@@ -469,6 +486,8 @@ async function main() {
   legacyFull.tables.read_grants = [{ id: 'rg-legacy-1', user_id: 'user-legacy', project_id: p1Id }];
   legacyFull.tables.project_grants = [{ id: 'pg-legacy-1', scope_type: 'project', company_id: compId }];
   legacyFull.tables.llm_usage = [{ id: 'usage-legacy-1', model_id: 'model-legacy', prompt_tokens: 1 }];
+  // V1.70：旧全量备份仍含 audit_logs 表，验证导入时按未知表跳过
+  legacyFull.tables.audit_logs = [{ id: 'log-legacy-1', user_id: 'user-admin', action: 'login', target_type: 'user', target_id: 'user-admin', detail: 'legacy', level: 'Info', ip: '127.0.0.1', created_at: '2026-01-01T00:00:00.000Z' }];
   legacyFull.tables.users = (legacyFull.tables.users || []).map(function (row) { return Object.assign({}, row, { feature_overrides: '{"kb":true}' }); });
   // V1.69：旧备份行仍含已删软删列，验证导入时忽略
   const legacySoftFields = { deleted_at: '2026-01-01T00:00:00.000Z', deleted_by: 'user-legacy', deleted_batch: 'del-legacy' };
@@ -488,6 +507,8 @@ async function main() {
     && !!importLegacy.body && importLegacy.body.success === true
     && importLegacyText.indexOf('未知表') < 0 && importLegacyText.indexOf('未知字段') < 0 && importLegacyText.indexOf('未知数据表') < 0,
     importLegacyText.slice(0, 300));
+  const importLegacyTables = Object.keys(importLegacy.body.imported || {});
+  ok('V1.70 旧备份 audit_logs 表被接受并跳过（未导入）', importLegacy.status === 200 && importLegacyTables.indexOf('audit_logs') < 0, importLegacyTables.join(','));
   const usersAfterImport = await c.request('/api/admin/users', { cookie: adminCookie });
   const modelsAfterImport = await c.request('/api/models', { cookie: adminCookie });
   ok('V1.68 导入后已删字段被跳过（users 无 feature_overrides / models 无 price_*）',
@@ -503,40 +524,6 @@ async function main() {
     && (projectsAfterImport.body.data || []).every(function (row) { return row.deleted_at === undefined && row.deleted_by === undefined && row.deleted_batch === undefined; }),
     JSON.stringify((projectsAfterImport.body.data || [{}])[0]));
 
-  // ---------- 12) V1.65：审计日志分页 / 筛选 ----------
-  const auditBase = await c.request('/api/admin/audit-logs?page=1&page_size=10', { cookie: adminCookie });
-  ok('V1.65 审计默认分页结构', auditBase.status === 200 && Array.isArray(auditBase.body.data) && auditBase.body.data.length === 10
-    && auditBase.body.page === 1 && auditBase.body.page_size === 10 && Number(auditBase.body.total) > 10 && auditBase.body.has_more === true,
-    JSON.stringify({ total: auditBase.body.total, len: auditBase.body.data && auditBase.body.data.length, has_more: auditBase.body.has_more }));
-  const auditPage2 = await c.request('/api/admin/audit-logs?page=2&page_size=10', { cookie: adminCookie });
-  ok('V1.65 审计第 2 页与第 1 页不重复', auditPage2.status === 200 && auditPage2.body.data.length > 0
-    && !auditPage2.body.data.some(function (r) { return auditBase.body.data.some(function (x) { return x.id === r.id; }); }),
-    JSON.stringify({ p2: auditPage2.body.data.length }));
-  const auditWarn = await c.request('/api/admin/audit-logs?level=Warn&page=1&page_size=50', { cookie: adminCookie });
-  ok('V1.65 审计按级别筛选', auditWarn.status === 200 && auditWarn.body.data.every(function (r) { return r.level === 'Warn'; })
-    && Number(auditWarn.body.summary.warn) === Number(auditWarn.body.total), JSON.stringify({ total: auditWarn.body.total, summary: auditWarn.body.summary }));
-  const yesterdayIso = new Date(Date.now() - 86400000).toISOString();
-  const tomorrowIso = new Date(Date.now() + 86400000).toISOString();
-  const auditRange = await c.request('/api/admin/audit-logs?from=' + encodeURIComponent(yesterdayIso) + '&to=' + encodeURIComponent(tomorrowIso) + '&page_size=5', { cookie: adminCookie });
-  ok('V1.65 审计按时间范围筛选', auditRange.status === 200 && Number(auditRange.body.total) > 0, JSON.stringify({ total: auditRange.body.total }));
-  const auditBadRange = await c.request('/api/admin/audit-logs?from=' + encodeURIComponent(tomorrowIso) + '&to=' + encodeURIComponent(yesterdayIso), { cookie: adminCookie });
-  ok('V1.65 审计时间倒置返回 400', auditBadRange.status === 400 && auditBadRange.body.code === 'INVALID_RANGE', JSON.stringify(auditBadRange.body));
-  const auditBadDate = await c.request('/api/admin/audit-logs?from=not-a-date', { cookie: adminCookie });
-  ok('V1.65 审计非法日期返回 400', auditBadDate.status === 400 && auditBadDate.body.code === 'INVALID_RANGE', JSON.stringify(auditBadDate.body));
-  const auditUser = await c.request('/api/admin/audit-logs?user_id=' + encodeURIComponent('user-admin') + '&page_size=10', { cookie: adminCookie });
-  ok('V1.65 审计按用户筛选', auditUser.status === 200 && Number(auditUser.body.total) > 0
-    && auditUser.body.data.every(function (r) { return r.user_id === 'user-admin'; }), JSON.stringify({ total: auditUser.body.total }));
-  const auditKeyword = await c.request('/api/admin/audit-logs?q=login&page_size=10', { cookie: adminCookie });
-  ok('V1.65 审计关键词命中', auditKeyword.status === 200 && Number(auditKeyword.body.total) > 0
-    && auditKeyword.body.data.every(function (r) {
-      return [r.action, r.detail, r.target_id].some(function (v) { return String(v || '').indexOf('login') >= 0; })
-        || String(r.username || '').indexOf('login') >= 0;
-    }), JSON.stringify({ total: auditKeyword.body.total }));
-  const auditSize = await c.request('/api/admin/audit-logs?page_size=999', { cookie: adminCookie });
-  ok('V1.65 审计 page_size 归一 200', auditSize.status === 200 && auditSize.body.page_size === 200);
-  const auditSummary = auditBase.body.summary || {};
-  ok('V1.65 审计 summary 三档之和等于 total', Number(auditSummary.info) + Number(auditSummary.warn) + Number(auditSummary.danger) === Number(auditBase.body.total), JSON.stringify(auditSummary));
-  ok('V1.65 普通用户不能看审计', (await c.request('/api/admin/audit-logs?page=1', { cookie: u1Cookie })).status === 403);
 
   // ---------- 13) V1.65：vendor 公共静态（首登慢修复） ----------
   const vendorNoAuth = await fetch(c.base + '/vendor/marked.min.js');
@@ -556,8 +543,6 @@ async function main() {
   ok('V1.65 备注超长截断到 200', remarkLong.status === 200 && remarkLong.body.remark.length === 200);
   ok('V1.65 备注非字符串返回 400', (await c.request('/api/snapshots/update-remark', { method: 'POST', cookie: adminCookie, body: { id: remarkSnap.body.snapshot_id, remark: 123 } })).status === 400);
   ok('V1.65 备注不存在返回 404', (await c.request('/api/snapshots/update-remark', { method: 'POST', cookie: adminCookie, body: { id: 'snap-not-exist', remark: 'x' } })).status === 404);
-  const remarkAudit = await c.request('/api/admin/audit-logs?action=snapshot_remark_update&page_size=10', { cookie: adminCookie });
-  ok('V1.65 备注修改写审计', remarkAudit.status === 200 && Number(remarkAudit.body.total) >= 2, JSON.stringify({ total: remarkAudit.body.total }));
 
   // ---------- 15) V1.65：文案口径（提交记录，不再出现「快照」） ----------
   const missingDetail = await c.request('/api/snapshots/detail?id=snap-missing', { cookie: adminCookie });

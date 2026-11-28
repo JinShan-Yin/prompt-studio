@@ -13,7 +13,7 @@
  * - v1.60：提示词扁平化（L0/L1/L3 → 单一 system_prompt）、多格式文档解析与导出、
  *   AI 生成用例升级、历史快照多格式批量导出、品牌全面切换为 NewRock AI Workbench。
  *
- * 依赖：express@5 / cors / better-sqlite3 / dotenv / p-limit / archiver@8（纯 ESM）
+ * 依赖：express@5 / cors / better-sqlite3 / dotenv / p-limit（纯 ESM）
  *       mammoth / xlsx / pdf-parse（知识库多格式解析）
  */
 
@@ -30,7 +30,6 @@ import os from 'os';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { execSync } from 'child_process';
 import pLimit from 'p-limit';
-import { ZipArchive } from 'archiver'; // archiver@8 纯 ESM：无 default export
 import mammoth from 'mammoth'; // v1.60：.doc/.docx 解析
 import XLSX from 'xlsx'; // v1.60：.xls/.xlsx 解析
 import { PDFParse } from 'pdf-parse'; // v1.60：.pdf 解析
@@ -40,7 +39,7 @@ import { parseMarkdownChunks } from './lib/markdownChunker.js'; // v1.61：本�
 // 一、常量与运行环境
 // ============================================================
 
-const APP_VERSION = '1.69.0';
+const APP_VERSION = '1.70.0';
 const PORT = Number(process.env.PORT) || 3100;
 /** V1.63：知识库单文件上传上限（MB），前端通过 /api/auth/config 读取 */
 const KB_MAX_FILE_MB = Math.max(1, Math.min(200, Number(process.env.KB_MAX_FILE_MB) || 20));
@@ -91,11 +90,6 @@ const VAULT_KEY_PATH = path.join(DATA_DIR, '.vault-key');
 const ADMIN_DEFAULT_PASSWORD = 'newrock123';
 const TRIAL_LIMIT = 3;
 const requestContext = new AsyncLocalStorage();
-/** V1.63：把当前请求关联的项目写入请求上下文（供 LLM 用量统计使用） */
-function setRequestProjectId(projectId) {
-  const store = requestContext.getStore();
-  if (store && projectId) store.projectId = String(projectId);
-}
 
 let vaultKeyCache = null;
 function getVaultKey() {
@@ -151,46 +145,6 @@ function httpError(status, message, code) {
   e.statusCode = status;
   if (code) e.code = code;
   return e;
-}
-/** 黑匣子审计日志（登录/删除/修改/代管/备份等关键操作；分级 Info/Warn/Danger + IP） */
-function inferAuditLevel(userId, action, targetType, targetId, explicitLevel) {
-  if (explicitLevel && ['Info', 'Warn', 'Danger'].includes(explicitLevel)) return explicitLevel;
-  const act = String(action || '');
-  // 高危删除类优先 Danger
-  if (/delete|remove|reset_password|backup_import|danger/i.test(act)) return 'Danger';
-  try {
-    const actor = userId ? db.prepare('SELECT role FROM users WHERE id = ?').get(userId) : null;
-    const isManager = !!(actor && ['superadmin', 'teamadmin'].includes(actor.role));
-    if (!isManager) return 'Info';
-    let ownerId = '';
-    if (targetType === 'project') {
-      const p = db.prepare('SELECT user_id FROM projects WHERE id = ?').get(String(targetId));
-      ownerId = p ? p.user_id : '';
-    } else if (targetType === 'kb') {
-      const k = db.prepare('SELECT project_id FROM kb_items WHERE id = ?').get(String(targetId));
-      if (k) { const p = db.prepare('SELECT user_id FROM projects WHERE id = ?').get(k.project_id); ownerId = p ? p.user_id : ''; }
-    } else if (targetType === 'snapshot') {
-      const s = db.prepare('SELECT user_id, project_id FROM snapshots WHERE id = ?').get(String(targetId));
-      if (s) {
-        ownerId = s.user_id || '';
-        if (!ownerId && s.project_id) { const p = db.prepare('SELECT user_id FROM projects WHERE id = ?').get(s.project_id); ownerId = p ? p.user_id : ''; }
-      }
-    }
-    // 超管/团管修改他人数据 = 代管修改 → Warn
-    if (ownerId && ownerId !== userId) return 'Warn';
-  } catch (e) { /* 推断失败按 Info */ }
-  return 'Info';
-}
-function logAction(userId, action, targetType = '', targetId = '', detail = '', explicitLevel = '') {
-  try {
-    const store = requestContext.getStore() || {};
-    const level = inferAuditLevel(userId, action, targetType, targetId, explicitLevel);
-    const ip = String(store.ip || '').slice(0, 120);
-    db.prepare('INSERT INTO audit_logs (id, user_id, action, target_type, target_id, detail, level, ip, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run('log-' + crypto.randomUUID().split('-')[0], userId || '', String(action || ''), String(targetType || ''), String(targetId || ''), String(detail || '').slice(0, 2000), level, ip, new Date().toISOString());
-  } catch (e) {
-    console.error('[audit] 写日志失败:', e.message);
-  }
 }
 
 
@@ -404,13 +358,7 @@ const KB_CHUNK_SIZE = 500;
 
 // 阶段一固定 LLM 配置（阶段二将改为按 model_configs 动态路由）
 const DEFAULT_LLM_CONFIG = { base_url: 'https://api.deepseek.com/v1', model_name: 'deepseek-chat', temperature: 0.1 };
-const CHAT_LLM_CONFIG = { base_url: 'https://api.deepseek.com/v1', model_name: 'deepseek-chat', temperature: 0.7 };
 
-// 多轮对话参数
-const CHAT_HISTORY_LIMIT = 12;
-const CHAT_CONTENT_MAX = 4000;
-const DEFAULT_CHAT_ROLE = '你是一个专业、礼貌、高效的智能语音客服助手。';
-const CHAT_OUTPUT_CONSTRAINTS = '\n\n【输出约束】请使用自然口语回答；最终回复必须整体用 <speak>...</speak> 包裹；禁止使用 Markdown、列表符号或标题。';
 
 // ============================================================
 // 安全：模型 Base URL 校验与 API Key 注入策略（防 SSRF / .env Key 外泄）
@@ -420,9 +368,6 @@ const CHAT_OUTPUT_CONSTRAINTS = '\n\n【输出约束】请使用自然口语回�
 //    否则「任意 base_url + 自动回退 env Key」会把真实 Key 发给攻击者域名。
 // ============================================================
 const ENV_KEY_ALLOWED_HOSTS = new Set(['api.deepseek.com']);
-const KNOWN_LLM_HOSTS = new Set([
-  'api.deepseek.com', 'api.openai.com', 'dashscope.aliyuncs.com', 'open.bigmodel.cn', 'api.moonshot.cn',
-]);
 function parseModelBaseUrl(raw) {
   try { return new URL(String(raw || '')); } catch { return null; }
 }
@@ -537,7 +482,6 @@ function initDb() {
     database.exec(`
       CREATE TABLE IF NOT EXISTS teams ( id TEXT PRIMARY KEY, name TEXT, created_at TEXT );
       CREATE TABLE IF NOT EXISTS users ( id TEXT PRIMARY KEY, username TEXT UNIQUE, password_hash TEXT, role TEXT, team_id TEXT, need_change_password INTEGER, trial_count INTEGER DEFAULT 0, created_at TEXT );
-      CREATE TABLE IF NOT EXISTS audit_logs ( id TEXT PRIMARY KEY, user_id TEXT, action TEXT, target_type TEXT, target_id TEXT, detail TEXT, created_at TEXT );
       CREATE TABLE IF NOT EXISTS app_settings ( key TEXT PRIMARY KEY, value TEXT );
       CREATE TABLE IF NOT EXISTS project_pins ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, project_id TEXT NOT NULL, created_at TEXT, UNIQUE(user_id, project_id) );
     `);
@@ -568,20 +512,12 @@ function initDb() {
     // 所有业务表加 user_id（旧数据统一归属 admin）
     const V5_BUSINESS_TABLES = ['companies', 'projects', 'kb_items', 'kb_item_versions', 'snapshots', 'eval_runs', 'model_configs', 'modules', 'module_versions', 'prompt_templates'];
     for (const table of V5_BUSINESS_TABLES) addColumnIfMissing(table, 'user_id', 'TEXT');
-    // V5.0 终极 QA 修复：审计日志分级 + IP（幂等）
-    addColumnIfMissing('audit_logs', 'level', "TEXT DEFAULT 'Info'");
-    addColumnIfMissing('audit_logs', 'ip', "TEXT DEFAULT ''");
     // V1.62：账号治理
     addColumnIfMissing('users', 'status', "TEXT DEFAULT 'active'");
     addColumnIfMissing('users', 'session_version', 'INTEGER DEFAULT 1');
     addColumnIfMissing('users', 'last_login_at', "TEXT DEFAULT ''");
     // 知识库结构标记：raw=保留原结构（智能分块，标题即 question）；qa=大模型提取的问答对（默认，旧数据兼容）
     addColumnIfMissing('kb_items', 'structure_mode', "TEXT DEFAULT 'qa'");
-    try {
-      database.prepare("UPDATE audit_logs SET level = 'Info' WHERE level IS NULL OR level = ''").run();
-    } catch (e) {
-      console.error('[v5] 审计日志 level 回填失败（已跳过）:', e.message);
-    }
 
     const adminRow = database.prepare("SELECT id FROM users WHERE role = 'superadmin' ORDER BY rowid ASC LIMIT 1").get()
       || database.prepare('SELECT id FROM users ORDER BY rowid ASC LIMIT 1').get();
@@ -608,7 +544,7 @@ function initDb() {
     } catch (e) {
       console.error('[v5] 模型 Key 加密迁移失败:', e.message);
     }
-    console.log('[v5] 数据库升级完成（多租户/认证/审计表 + user_id 迁移）');
+    console.log('[v5] 数据库升级完成（多租户/认证 + user_id 迁移）');
   } catch (e) {
     console.error('[v5] 数据库升级失败（旧数据保持不变，服务继续以兼容模式运行）:', e.message);
   }
@@ -656,10 +592,6 @@ function initDb() {
       CREATE INDEX IF NOT EXISTS idx_kb_items_project ON kb_items(project_id);
       CREATE INDEX IF NOT EXISTS idx_snapshots_project ON snapshots(project_id, created_at);
       CREATE INDEX IF NOT EXISTS idx_eval_runs_project ON eval_runs(project_id, created_at);
-      -- V1.65：审计日志分页/筛选索引（此前无任何索引）
-      CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at);
-      CREATE INDEX IF NOT EXISTS idx_audit_logs_user ON audit_logs(user_id, created_at);
-      CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action, created_at);
       CREATE INDEX IF NOT EXISTS idx_company_pins_user ON company_pins(user_id);
     `);
     console.log('[v1.63] 数据库升级完成（评测历史）');
@@ -757,6 +689,29 @@ function initDb() {
     console.log('[v1.69] 数据库升级完成（移除回收站：软删除改为物理删除）');
   } catch (e) {
     console.error('[v1.69] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
+  }
+
+  // ============================================================
+  // v1.70：轻量化批次 3 —— 彻底删除审计日志（黑匣子）
+  // 破坏性迁移：审计数据已导出 CSV 并留档备份；旧备份含 audit_logs 表由「未知表接受并跳过」兼容
+  // 升级前必须先备份 data/newrock.db（含 -wal/-shm）
+  // ============================================================
+  try {
+    let droppedAudit = false;
+    database.transaction(() => {
+      for (const idx of ['idx_audit_logs_created', 'idx_audit_logs_user', 'idx_audit_logs_action']) {
+        database.exec('DROP INDEX IF EXISTS ' + idx);
+      }
+      const hasAuditTable = !!database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'audit_logs'").get();
+      if (hasAuditTable) {
+        database.exec('DROP TABLE IF EXISTS audit_logs;');
+        droppedAudit = true;
+      }
+    })();
+    if (droppedAudit) console.log('[v1.70] 已删除审计日志表 audit_logs');
+    console.log('[v1.70] 数据库升级完成（移除审计日志）');
+  } catch (e) {
+    console.error('[v1.70] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
   }
 
   return database;
@@ -1047,22 +1002,6 @@ function safeParseJson(raw) {
   }
 }
 
-/** 大模型返回内容 -> 安全语境结构（正则提取 + safeParseJson + 结构校验兜底） */
-function parseExtractResult(raw) {
-  const text = typeof raw === 'string' ? raw : JSON.stringify(raw ?? '');
-  let parsed = null;
-  const match = text.match(/\{[\s\S]*\}/);
-  if (match) {
-    try { parsed = JSON.parse(match[0]); } catch { parsed = null; }
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    try { parsed = safeParseJson(text); } catch { parsed = null; }
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('大模型返回内容无法解析为 JSON 对象');
-  }
-  return normalizeContext(parsed);
-}
 
 /** 安全读取项目语境（旧库无列 / 坏 JSON 时返回默认语境，不抛错） */
 function readProjectContext(projectId) {
@@ -1096,94 +1035,11 @@ function safeParseLayers(raw) {
   } catch { return []; }
 }
 
-/** V1.63：提示词内容哈希（评测与提交关联用，便于判断是否为同一版提示词） */
-function sha256Hex(text) {
-  return crypto.createHash('sha256').update(String(text ?? ''), 'utf8').digest('hex');
-}
-
 /** body.context_data 必须是「对象且非空」才优先于数据库 */
 function isUsableContextData(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length > 0;
 }
 
-// ---------- 3.4 评测 / 多轮对话（原 eval-runner） ----------
-
-/**
- * V1.63：中文数字播报检测（收紧规则，修掉「一起/十分/三点/千万」等常用词误判）
- * 只拦三类明确违规：≥3 位连续中文数字、中文数字 + 元、数字与中文数字混排
- */
-const CN_NUMERAL_CHARS = '零〇一二三四五六七八九十百千万亿幺';
-function detectSpokenNumbers(text) {
-  const source = String(text ?? '');
-  const patterns = [
-    new RegExp('[' + CN_NUMERAL_CHARS + ']{3,}'),
-    new RegExp('[' + CN_NUMERAL_CHARS + ']{2,}元'),
-    new RegExp('\\d[' + CN_NUMERAL_CHARS + ']|[' + CN_NUMERAL_CHARS + ']\\d'),
-  ];
-  return patterns.some((re) => re.test(source));
-}
-/** L1 确定性断言 */
-function checkL1(agentOutput) {
-  const output = typeof agentOutput === 'string' ? agentOutput : String(agentOutput ?? '');
-  const errors = [];
-  const speakIndex = output.indexOf('<speak>');
-  const toolIndex = output.indexOf('<tool>');
-  if (speakIndex === -1 && toolIndex !== -1) errors.push('违规：检测到工具调用，但缺少播报话术 <speak>');
-  else if (speakIndex !== -1 && toolIndex !== -1 && speakIndex > toolIndex) errors.push('违规时序：工具调用 <tool> 出现在了语音播报 <speak> 之前');
-  if (/\*\*|^#+\s|^\s*-\s/m.test(output)) errors.push('违规格式：包含 Markdown 标记');
-  if (detectSpokenNumbers(output)) errors.push('违规播报：检测到中文数字单位，电话号码必须逐位播报');
-  return { pass: errors.length === 0, errors };
-}
-
-/** L2 语义评测（真实调用 LLM） */
-async function evaluateL2(userQuery, standardAnswer, botReply) {
-  const systemPrompt = `你是一个极其严格的智能语音客服质量评测专家。你的任务是根据【知识库标准答案】和【机器人语音回复】，对机器人进行打分。
-【评测原则】
-1. 事实绝对优先：严格核对数字、时间、条件，必须与知识库完全一致。
-2. 忽略标点差异，重点评估是否有书面语。
-【输出格式要求】
-必须且只能输出以下 JSON 格式，不要输出 Markdown 标记：
-{"score": <1到5的整数>, "pass": <true或false>, "violations": ["错误点"], "comment": "简短评价"}`;
-  const userPrompt = `【用户提问】：${userQuery}\n【知识库标准答案】：${standardAnswer}\n【机器人语音回复】：${botReply}`;
-  const rawReply = await chatCompletion(DEFAULT_LLM_CONFIG, [
-    { role: 'system', content: systemPrompt },
-    { role: 'user', content: userPrompt },
-  ], 'eval_l2');
-  return safeParseJson(rawReply);
-}
-
-/** layers 中是否存在有效内容层 */
-function hasLayerContent(layers) {
-  return Array.isArray(layers) && layers.some((l) => String(l?.content ?? '').trim().length > 0);
-}
-
-/** 组装多轮对话 System Prompt：空 layers 回落默认角色；末尾追加输出约束 */
-function buildChatSystemPrompt(layers, contextData) {
-  if (!hasLayerContent(layers)) return `${DEFAULT_CHAT_ROLE}${CHAT_OUTPUT_CONSTRAINTS}`;
-  const assembled = applyContextReplace(assemblePrompt(layers), contextData);
-  const base = assembled.trim().length > 0 ? assembled : DEFAULT_CHAT_ROLE;
-  return `${base}${CHAT_OUTPUT_CONSTRAINTS}`;
-}
-
-/** 清洗多轮对话 messages：只留 user/assistant、字符串化、截断 4000、最近 12 条 */
-function sanitizeChatMessages(messages) {
-  if (!Array.isArray(messages)) return [];
-  const cleaned = [];
-  for (const message of messages) {
-    if (!message || typeof message !== 'object') continue;
-    if (message.role !== 'user' && message.role !== 'assistant') continue;
-    const rawContent = message.content;
-    const content = typeof rawContent === 'string' ? rawContent : rawContent == null ? '' : String(rawContent);
-    cleaned.push({ role: message.role, content: content.slice(0, CHAT_CONTENT_MAX) });
-  }
-  return cleaned.slice(-CHAT_HISTORY_LIMIT);
-}
-
-/** chat 语境：body.context_data 优先，否则安全读取 DB 项目语境 */
-function readProjectContextSafe(projectId) {
-  if (!projectId || typeof projectId !== 'string') return normalizeContext(null);
-  return readProjectContext(projectId);
-}
 
 // ---------- 3.5 LLM 调用（阶段二：多模型路由中枢 + .env 自动回退） ----------
 
@@ -1642,10 +1498,9 @@ app.use(session({
   saveUninitialized: false,
   cookie: { maxAge: SESSION_COOKIE_MAX_AGE_MS, httpOnly: true, sameSite: 'lax' }
 }));
-// 为每个请求建立用户上下文（供 chatCompletion 试用扣减/模型路由使用；并记录审计 IP）
+// 为每个请求建立用户上下文（供 chatCompletion 试用扣减/模型路由使用）
 app.use((req, res, next) => {
-  const ip = String(req.ip || (req.socket && req.socket.remoteAddress) || '');
-  requestContext.run({ userId: req.session && req.session.userId ? req.session.userId : null, ip }, next);
+  requestContext.run({ userId: req.session && req.session.userId ? req.session.userId : null }, next);
 });
 
 // 白名单：登录页 / 登录注册接口 / 启动配置 / 健康检查；其余未登录访问一律拦截
@@ -1927,7 +1782,6 @@ route(['POST'], '/api/auth/register', async (req, res) => {
     req.session.sv = Number(user.session_version) || 1;
     req.session.save((err) => {
       if (err) return sendJson(res, 500, { success: false, error: '会话保存失败，请重试' });
-      logAction(user.id, 'register', 'user', user.id, `username=${user.username}`);
       return sendJson(res, 200, { success: true, user: publicUser(user) });
     });
   });
@@ -1966,7 +1820,6 @@ route(['POST'], '/api/auth/login', async (req, res) => {
     req.session.cookie.maxAge = remember ? REMEMBER_ME_MAX_AGE_MS : SESSION_COOKIE_MAX_AGE_MS;
     req.session.save((err) => {
       if (err) return sendJson(res, 500, { success: false, error: '会话保存失败，请重试' });
-      logAction(user.id, 'login', 'user', user.id, `role=${user.role}`);
       return sendJson(res, 200, { success: true, user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(user.id)) });
     });
   });
@@ -1974,7 +1827,6 @@ route(['POST'], '/api/auth/login', async (req, res) => {
 
 route(['POST'], '/api/auth/logout', async (req, res) => {
   const user = getSessionUser(req);
-  if (user) logAction(user.id, 'logout', 'user', user.id, '');
   req.session.destroy(() => {
     res.clearCookie('newrock.sid');
     return sendJson(res, 200, { success: true, message: '已退出登录' });
@@ -2013,7 +1865,6 @@ route(['POST'], '/api/auth/change-password', async (req, res) => {
   }
   if (newPassword.length < 6) return sendJson(res, 400, { success: false, error: '新密码至少 6 位' });
   db.prepare('UPDATE users SET password_hash = ?, need_change_password = 0 WHERE id = ?').run(bcrypt.hashSync(newPassword, 10), user.id);
-  logAction(user.id, 'change_password', 'user', user.id, '');
   return sendJson(res, 200, { success: true, message: '密码已修改' });
 });
 
@@ -2035,7 +1886,6 @@ route(['POST'], '/api/teams/create', async (req, res) => {
   if (!name) return sendJson(res, 400, { success: false, error: '团队名称不能为空' });
   const id = 'team-' + crypto.randomUUID().split('-')[0];
   db.prepare('INSERT INTO teams (id, name, created_at) VALUES (?, ?, ?)').run(id, name, new Date().toISOString());
-  logAction(user.id, 'team_create', 'team', id, name);
   sendJson(res, 200, { success: true, id, message: '团队创建成功' });
 });
 
@@ -2099,7 +1949,6 @@ route(['POST'], '/api/admin/users/create', async (req, res) => {
   } catch (e) {
     return sendJson(res, 409, { success: false, error: '创建失败：账号已存在' });
   }
-  logAction(admin.id, 'admin_create_user', 'user', id, `username=${username} role=${role} team=${teamId}`);
   return sendJson(res, 200, { success: true, id, message: '账号已创建' });
 });
 
@@ -2119,7 +1968,6 @@ route(['POST'], '/api/admin/users/status', async (req, res) => {
     return sendJson(res, 403, { success: false, error: '团管只能管理本团队普通用户' });
   }
   db.prepare('UPDATE users SET status = ?, session_version = COALESCE(session_version, 1) + 1 WHERE id = ?').run(status, target.id);
-  logAction(admin.id, status === 'disabled' ? 'admin_disable_user' : 'admin_enable_user', 'user', target.id, status, status === 'disabled' ? 'Danger' : 'Warn');
   return sendJson(res, 200, { success: true, message: status === 'disabled' ? '账号已禁用，在线会话已失效' : '账号已启用' });
 });
 
@@ -2136,7 +1984,6 @@ route(['POST'], '/api/admin/users/kick', async (req, res) => {
     return sendJson(res, 403, { success: false, error: '团管只能管理本团队普通用户' });
   }
   db.prepare('UPDATE users SET session_version = COALESCE(session_version, 1) + 1 WHERE id = ?').run(target.id);
-  logAction(admin.id, 'admin_kick_user', 'user', target.id, '');
   return sendJson(res, 200, { success: true, message: '已强制下线，该账号下次请求需重新登录' });
 });
 
@@ -2182,7 +2029,6 @@ route(['POST'], '/api/admin/users/delete', async (req, res) => {
         db.prepare('DELETE FROM model_configs WHERE user_id = ?').run(target.id);
         db.prepare('DELETE FROM users WHERE id = ?').run(target.id);
       })();
-      logAction(admin.id, 'admin_delete_user', 'user', target.id, `username=${target.username} mode=empty`, 'Danger');
       return sendJson(res, 200, { success: true, message: '账号已删除' });
     }
     if (dataMode === 'transfer') {
@@ -2194,7 +2040,6 @@ route(['POST'], '/api/admin/users/delete', async (req, res) => {
         db.prepare('DELETE FROM company_pins WHERE user_id = ?').run(target.id);
         db.prepare('DELETE FROM users WHERE id = ?').run(target.id);
       })();
-      logAction(admin.id, 'admin_force_delete_user', 'user', target.id, `username=${target.username} mode=transfer counts=${JSON.stringify(counts)}`, 'Danger');
       return sendJson(res, 200, { success: true, mode: 'transfer', message: `账号已删除，${total} 条业务数据已移交给当前超管` });
     }
     // 连同数据删除（V1.69：物理删除，立即不可恢复；公司/项目级联清理 KB/提交记录/置顶）
@@ -2213,7 +2058,6 @@ route(['POST'], '/api/admin/users/delete', async (req, res) => {
       db.prepare('DELETE FROM company_pins WHERE user_id = ?').run(target.id);
       db.prepare('DELETE FROM users WHERE id = ?').run(target.id);
     })();
-    logAction(admin.id, 'admin_force_delete_user', 'user', target.id, `username=${target.username} mode=delete counts=${JSON.stringify(counts)}`, 'Danger');
     return sendJson(res, 200, { success: true, mode: 'delete', message: `账号已删除，${total} 条业务数据已彻底删除（不可恢复）` });
   } catch (e) {
     return sendJson(res, 500, { success: false, error: '删除失败：' + e.message });
@@ -2236,7 +2080,6 @@ route(['POST'], '/api/admin/users/role', async (req, res) => {
   if (role === 'teamadmin' && !teamId) return sendJson(res, 400, { success: false, error: '团队管理员必须选择所属团队' });
   if (teamId && !db.prepare('SELECT id FROM teams WHERE id = ?').get(teamId)) return sendJson(res, 404, { success: false, error: '团队不存在' });
   db.prepare('UPDATE users SET role = ?, team_id = ?, session_version = COALESCE(session_version, 1) + 1 WHERE id = ?').run(role, teamId, target.id);
-  logAction(admin.id, 'admin_user_role', 'user', target.id, `role=${role} team=${teamId}`, 'Warn');
   return sendJson(res, 200, { success: true, message: `已更新为${role === 'teamadmin' ? '团队管理员' : '普通用户'}，该账号需重新登录` });
 });
 
@@ -2254,28 +2097,9 @@ route(['POST'], '/api/admin/users/reset-password', async (req, res) => {
   }
   db.prepare('UPDATE users SET password_hash = ?, need_change_password = 0, session_version = COALESCE(session_version, 1) + 1 WHERE id = ?')
     .run(bcrypt.hashSync('123456', 10), target.id);
-  logAction(admin.id, 'admin_reset_password', 'user', target.id, 'reset to 123456');
   sendJson(res, 200, { success: true, message: '密码已重置为 123456，该账号在线会话已失效' });
 });
 
-route(['POST'], '/api/admin/users/assign-team', async (req, res) => {
-  const admin = currentSessionUser(req);
-  if (!admin || admin.role !== 'superadmin') return sendJson(res, 403, { success: false, error: '仅超级管理员可分配团队' });
-  const body = req.body || {};
-  const targetId = typeof body.user_id === 'string' ? body.user_id.trim() : '';
-  const teamId = typeof body.team_id === 'string' ? body.team_id.trim() : '';
-  const target = targetId ? db.prepare('SELECT * FROM users WHERE id = ?').get(targetId) : null;
-  if (!target) return sendJson(res, 404, { success: false, error: '用户不存在' });
-  if (target.role === 'superadmin') return sendJson(res, 403, { success: false, error: '不能修改超级管理员' });
-  if (teamId && !db.prepare('SELECT id FROM teams WHERE id = ?').get(teamId)) return sendJson(res, 404, { success: false, error: '团队不存在' });
-  // V1.63：显式角色优先，不再隐式把团队管理员降级为普通用户
-  const explicitRole = body.role === 'teamadmin' ? 'teamadmin' : body.role === 'user' ? 'user' : '';
-  const nextRole = explicitRole || target.role;
-  if (nextRole === 'teamadmin' && !teamId) return sendJson(res, 400, { success: false, error: '团队管理员必须分配团队' });
-  db.prepare('UPDATE users SET team_id = ?, role = ?, session_version = COALESCE(session_version, 1) + 1 WHERE id = ?').run(teamId, nextRole, target.id);
-  logAction(admin.id, 'assign_team', 'user', target.id, `team=${teamId} role=${nextRole}`, 'Warn');
-  sendJson(res, 200, { success: true, message: '团队分配成功' });
-});
 
 /** V1.62：备份列表 / 立即备份（仅超管） */
 route(['GET'], '/api/admin/backups', async (req, res) => {
@@ -2304,7 +2128,6 @@ route(['POST'], '/api/admin/backups/prune', async (req, res) => {
   if (!admin || admin.role !== 'superadmin') return sendJson(res, 403, { success: false, error: '仅超级管理员可清理备份' });
   try {
     const result = pruneAllBackups();
-    logAction(admin.id, 'admin_backup_prune', 'backup', 'all', JSON.stringify(result), 'Danger');
     return sendJson(res, 200, {
       success: true,
       ...result,
@@ -2320,7 +2143,6 @@ route(['POST'], '/api/admin/backups/run', async (req, res) => {
   if (!admin || admin.role !== 'superadmin') return sendJson(res, 403, { success: false, error: '仅超级管理员可手动备份' });
   try {
     const file = await createDatabaseBackup('auto');
-    logAction(admin.id, 'admin_backup_run', 'backup', file, 'manual');
     return sendJson(res, 200, { success: true, file: path.basename(file), message: '备份已完成' });
   } catch (e) {
     console.error('[backup] 手动备份失败:', e.message);
@@ -2328,135 +2150,7 @@ route(['POST'], '/api/admin/backups/run', async (req, res) => {
   }
 });
 
-/**
- * V1.65：审计日志分页 + 条件筛选（仅超管）
- * 入参：page / page_size(=limit) / level / action / user_id / q / from / to(ISO)
- * 出参：{ success, data, total, page, page_size, has_more, summary:{info,warn,danger} }
- * 说明：from/to 由前端把本地日期边界转成 ISO 后传入，服务端只做 UTC 字符串比较。
- */
-route(['GET'], '/api/admin/audit-logs', async (req, res) => {
-  const admin = currentSessionUser(req);
-  if (!admin || admin.role !== 'superadmin') return sendJson(res, 403, { success: false, error: '仅超级管理员可查看审计日志' });
-  const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
-  const pageSize = Math.min(200, Math.max(1, Math.floor(Number(req.query.page_size || req.query.limit) || 50)));
-  const level = String(req.query.level || '').trim();
-  const action = String(req.query.action || '').trim();
-  const userId = String(req.query.user_id || '').trim();
-  const keyword = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
-  const fromRaw = String(req.query.from || '').trim();
-  const toRaw = String(req.query.to || '').trim();
-  let fromIso = '';
-  let toIso = '';
-  if (fromRaw) {
-    const ts = Date.parse(fromRaw);
-    if (!Number.isFinite(ts)) return sendJson(res, 400, { success: false, code: 'INVALID_RANGE', error: '起始时间不是合法时间' });
-    fromIso = new Date(ts).toISOString();
-  }
-  if (toRaw) {
-    const ts = Date.parse(toRaw);
-    if (!Number.isFinite(ts)) return sendJson(res, 400, { success: false, code: 'INVALID_RANGE', error: '结束时间不是合法时间' });
-    toIso = new Date(ts).toISOString();
-  }
-  if (fromIso && toIso && fromIso > toIso) {
-    return sendJson(res, 400, { success: false, code: 'INVALID_RANGE', error: '起始时间不能晚于结束时间' });
-  }
-  const where = [];
-  const params = [];
-  const sqlLevel = "COALESCE(NULLIF(level, ''), 'Info')";
-  if (['Info', 'Warn', 'Danger'].includes(level)) { where.push(`${sqlLevel} = ?`); params.push(level); }
-  if (action) { where.push('action = ?'); params.push(action); }
-  if (userId) { where.push('user_id = ?'); params.push(userId); }
-  if (fromIso) { where.push('created_at >= ?'); params.push(fromIso); }
-  if (toIso) { where.push('created_at <= ?'); params.push(toIso); }
-  if (keyword) {
-    const like = '%' + keyword.replace(/[\\%_]/g, (ch) => '\\' + ch) + '%';
-    where.push("(action LIKE ? ESCAPE '\\' OR detail LIKE ? ESCAPE '\\' OR target_id LIKE ? ESCAPE '\\' OR user_id IN (SELECT id FROM users WHERE username LIKE ? ESCAPE '\\'))");
-    params.push(like, like, like, like);
-  }
-  const whereSql = where.length ? ' WHERE ' + where.join(' AND ') : '';
-  try {
-    const totalRow = db.prepare('SELECT COUNT(*) AS c FROM audit_logs' + whereSql).get(...params);
-    const total = totalRow ? Number(totalRow.c) || 0 : 0;
-    const summary = { info: 0, warn: 0, danger: 0 };
-    for (const row of db.prepare(`SELECT ${sqlLevel} AS lv, COUNT(*) AS c FROM audit_logs${whereSql} GROUP BY lv`).all(...params)) {
-      const key = String(row.lv || 'Info').toLowerCase();
-      if (key === 'info') summary.info = Number(row.c) || 0;
-      else if (key === 'warn') summary.warn = Number(row.c) || 0;
-      else if (key === 'danger') summary.danger = Number(row.c) || 0;
-    }
-    const offset = (page - 1) * pageSize;
-    const usernames = new Map();
-    try {
-      for (const u of db.prepare('SELECT id, username, role FROM users').all()) usernames.set(u.id, u);
-    } catch (e) { /* ignore */ }
-    const rows = db.prepare('SELECT * FROM audit_logs' + whereSql + ' ORDER BY rowid DESC LIMIT ? OFFSET ?')
-      .all(...params, pageSize, offset)
-      .map((r) => ({
-        ...r,
-        level: r.level || 'Info',
-        ip: r.ip || '',
-        username: (usernames.get(r.user_id) && usernames.get(r.user_id).username) || r.user_id || '',
-      }));
-    sendJson(res, 200, { success: true, data: rows, total, page, page_size: pageSize, has_more: offset + rows.length < total, summary });
-  } catch (e) {
-    sendJson(res, 500, { success: false, error: '读取审计日志失败：' + e.message });
-  }
-});
 
-// ------------------------------------------------------------
-// 4.1 语境接口
-// ------------------------------------------------------------
-
-route(['GET'], '/api/context/get', async (req, res) => {
-  const projectId = String(req.query.project_id || (req.body && req.body.project_id) || '');
-  if (!projectId) return sendJson(res, 400, { success: false, error: '缺少 project_id' });
-  requireProjectAccess(projectId, currentSessionUser(req));
-  sendJson(res, 200, { success: true, data: readProjectContext(projectId) });
-});
-
-route(['POST'], '/api/context/save', async (req, res) => {
-  const body = req.body || {};
-  const projectId = body.project_id || req.query.project_id || '';
-  if (!projectId) return sendJson(res, 400, { success: false, error: '缺少 project_id' });
-  const user = currentSessionUser(req);
-  requireProjectWritable(projectId, user);
-  const context = normalizeContext(body.context_data);
-  const info = db.prepare('UPDATE projects SET context_json = ? WHERE id = ?').run(JSON.stringify(context), projectId);
-  logAction(user.id, 'context_save', 'project', projectId, '');
-  sendJson(res, 200, { success: true, updated: info.changes > 0, data: context });
-});
-
-route(['POST'], '/api/context/extract', async (req, res) => {
-  const body = req.body || {};
-  const projectId = body.project_id || req.query.project_id || '';
-  if (!projectId) return sendJson(res, 400, { success: false, error: '缺少 project_id' });
-  requireProjectAccess(projectId, currentSessionUser(req));
-
-  const rows = db.prepare("SELECT question, answer FROM kb_items WHERE project_id = ?").all(projectId);
-  if (rows.length === 0) {
-    return sendJson(res, 200, { success: false, message: '知识库为空，请先解析入库知识库' });
-  }
-
-  let kbText = rows.map((r, i) => `【${i + 1}】Q: ${r.question ?? ''}\nA: ${r.answer ?? ''}`).join('\n\n');
-  let truncated = false;
-  if (kbText.length > KB_TEXT_MAX) { kbText = kbText.slice(0, KB_TEXT_MAX); truncated = true; }
-
-  const systemPrompt = `你是一个企业智能语音客服的语境分析专家。下面会给你某个项目的知识库问答内容，请从中归纳该项目的【行业主体】、【业务场景标签】和【核心目标标签】。
-【输出格式要求】
-必须且只能输出一个 JSON 对象，不要输出 Markdown 标记，不要输出任何解释文字：
-{"industry":"一句话行业或主体名称","business_scene":["场景标签1","场景标签2"],"core_goal":["目标标签1","目标标签2"]}
-【规则】
-1. industry 是单个字符串，尽量使用知识库中出现的主体名称或明确的行业名称；无法判断时输出空字符串。
-2. business_scene 与 core_goal 是字符串数组，每个标签简短（不超过 12 个字），各 3-6 个为宜。
-3. 所有内容必须来自知识库，不要编造任何事实。`;
-
-  const userPrompt = `以下是该项目 ${rows.length} 条知识库问答${truncated ? '（内容过长已截断）' : ''}：\n\n${kbText}`;
-  const rawReply = await chatCompletion(DEFAULT_LLM_CONFIG, [
-    { role: 'system', content: systemPrompt },
-    { role: 'user', content: userPrompt },
-  ], 'context_extract');
-  sendJson(res, 200, { success: true, data: parseExtractResult(rawReply), message: '语境提取成功' });
-});
 
 // ------------------------------------------------------------
 // 4.2 知识库接口
@@ -2561,7 +2255,6 @@ route(['POST'], '/api/kb/save', async (req, res) => {
       insertVer.run(versionId, itemId, hash, contentStr, ownerId);
     }
   })();
-  logAction(user.id, 'kb_save', 'project', project_id, `count=${pairs.length}`);
   sendJson(res, 200, { success: true, message: `已成功入库 ${pairs.length} 条` });
 });
 
@@ -2594,7 +2287,6 @@ route(['POST'], '/api/kb/delete', async (req, res) => {
   const kbAccess = requireKbAccess(body.id, user);
   assertProjectWritableByRow(kbAccess.project, user);
   deleteKbItemCascade(body.id);
-  logAction(user.id, 'kb_delete', 'kb', body.id, 'physical=1');
   sendJson(res, 200, { success: true, message: '已删除（不可恢复）' });
 });
 
@@ -2620,7 +2312,6 @@ route(['POST'], '/api/kb/update', async (req, res) => {
     db.prepare('INSERT INTO kb_item_versions (id, item_id, version_hash, content, is_deleted) VALUES (?, ?, ?, ?, 0)')
       .run('v-' + crypto.randomUUID().split('-')[0], id, versionHash, contentStr);
   })();
-  logAction(kbUser.id, 'kb_update', 'kb', id, question.slice(0, 120));
 
   sendJson(res, 200, { success: true, message: '更新成功' });
 });
@@ -2661,24 +2352,12 @@ route(['POST'], '/api/snapshots/create', async (req, res) => {
   // V1.63：eval_pass / eval_score 口径保持不变（1 / 5.0），仅额外关联同版提示词的最近评测记录
   db.prepare('INSERT INTO snapshots (id, project_id, module_versions_json, final_prompt_content, created_at, eval_pass, eval_score, user_id, remark) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(snapshotId, project_id, JSON.stringify(layers), prompt, now, 1, 5.0, snapshotUser.id, snapshotRemark);
-  let linkedEvalRunId = '';
-  try {
-    const promptHash = sha256Hex(prompt);
-    const matchedRun = db.prepare('SELECT id FROM eval_runs WHERE project_id = ? AND prompt_hash = ? ORDER BY rowid DESC LIMIT 1').get(project_id, promptHash);
-    if (matchedRun) {
-      linkedEvalRunId = matchedRun.id;
-      db.prepare('UPDATE snapshots SET eval_run_id = ? WHERE id = ?').run(linkedEvalRunId, snapshotId);
-    }
-  } catch (e) {
-    console.warn('[v1.63] 评测记录关联失败（不影响提交）:', e.message);
-  }
 
   sendJson(res, 200, {
     success: true,
     snapshot_id: snapshotId,
     final_prompt: prompt,
     context_applied: contextToReplacements(context),
-    eval_run_id: linkedEvalRunId,
     message: '提交成功',
   });
 });
@@ -2721,7 +2400,6 @@ route(['POST'], '/api/snapshots/delete', async (req, res) => {
   // 再确认其所属项目可写（公共只读项目禁止删除）
   if (snapshot.project_id) requireProjectWritable(snapshot.project_id, delUser);
   deleteSnapshotCascade(id);
-  logAction(delUser.id, 'snapshot_delete', 'snapshot', id, 'physical=1');
   sendJson(res, 200, { success: true, deleted: 1, id, message: '已删除（不可恢复）' });
 });
 
@@ -2742,7 +2420,6 @@ route(['POST'], '/api/snapshots/update-remark', async (req, res) => {
   if (snapshot.project_id) requireProjectWritable(snapshot.project_id, user);
   const info = db.prepare('UPDATE snapshots SET remark = ? WHERE id = ?').run(remark, id);
   if (!info || info.changes === 0) return sendJson(res, 404, { success: false, error: '提交记录不存在' });
-  logAction(user.id, 'snapshot_remark_update', 'snapshot', id, `len=${remark.length} remark=${remark}`);
   sendJson(res, 200, { success: true, id, remark, message: '版本备注已更新' });
 });
 
@@ -2764,51 +2441,6 @@ route(['POST'], '/api/prompt/assemble', async (req, res) => {
   });
 });
 
-route(['GET'], '/api/projects/export_zip', async (req, res) => {
-  const projectId = req.query.project_id;
-  if (!projectId) return sendJson(res, 400, { success: false, error: '缺少 project_id' });
-  requireProjectAccess(projectId, currentSessionUser(req));
-
-  const project = db.prepare('SELECT id, name FROM projects WHERE id = ?').get(projectId);
-  if (!project) return sendJson(res, 404, { success: false, error: '项目不存在' });
-
-  const snapshots = db.prepare("SELECT id, created_at, eval_pass, eval_score, final_prompt_content FROM snapshots WHERE project_id = ? ORDER BY created_at ASC").all(projectId);
-  if (snapshots.length === 0) return sendJson(res, 404, { success: false, error: '该项目暂无提交记录可导出' });
-
-  const manifest = {
-    project_id: project.id,
-    project_name: project.name,
-    exported_at: new Date().toISOString(),
-    count: snapshots.length,
-    snapshots: snapshots.map((s) => ({
-      id: s.id,
-      created_at: s.created_at,
-      eval_pass: s.eval_pass,
-      eval_score: s.eval_score,
-      file: `snapshots/${s.id}.txt`,
-    })),
-  };
-
-  // 原生 res 流式输出 Zip：先写头，再 pipe archive（不能用 JSON 二次写头）
-  res.writeHead(200, {
-    'Content-Type': 'application/zip',
-    'Content-Disposition': `attachment; filename="project-${project.id}-snapshots.zip"`,
-    'Access-Control-Allow-Origin': '*',
-    'Cache-Control': 'no-store',
-  });
-
-  const archive = new ZipArchive({ zlib: { level: 9 } });
-  archive.on('error', (err) => {
-    console.error('[server] 导出 Zip 失败:', err.message);
-    res.destroy(err);
-  });
-  archive.pipe(res);
-  archive.append(JSON.stringify(manifest, null, 2), { name: 'manifest.json' });
-  for (const s of snapshots) {
-    archive.append(String(s.final_prompt_content ?? ''), { name: `snapshots/${s.id}.txt` });
-  }
-  await archive.finalize();
-});
 
 // ------------------------------------------------------------
 // 4.4 公司 / 项目接口
@@ -2877,7 +2509,6 @@ route(['POST'], '/api/companies/create', async (req, res) => {
   if (!name) return sendJson(res, 400, { success: false, error: '名称不能为空' });
   const id = 'comp-' + crypto.randomUUID().split('-')[0];
   db.prepare('INSERT INTO companies (id, name, category, user_id) VALUES (?, ?, ?, ?)').run(id, name, '默认', user.id);
-  logAction(user.id, 'company_create', 'company', id, name);
   sendJson(res, 200, { success: true, id, message: '创建成功' });
 });
 
@@ -2888,18 +2519,9 @@ route(['POST'], '/api/companies/update', async (req, res) => {
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   if (!name) return sendJson(res, 400, { success: false, error: '名称不能为空' });
   db.prepare('UPDATE companies SET name = ? WHERE id = ?').run(name, body.id);
-  logAction(user.id, 'company_update', 'company', body.id, name);
   sendJson(res, 200, { success: true, message: '修改成功' });
 });
 
-route(['POST'], '/api/companies/delete', async (req, res) => {
-  const body = req.body || {};
-  const user = currentSessionUser(req);
-  requireCompanyAccess(body.id, user);
-  const result = deleteCompanyCascade(body.id);
-  logAction(user.id, 'company_delete', 'company', body.id, `projects=${result.projects} physical=1`, 'Warn');
-  sendJson(res, 200, { success: true, message: '已删除（不可恢复）', projects: result.projects });
-});
 
 /** V1.62：给项目行补充 pinned / can_write（前端只读模式与置顶分区依赖这两个字段） */
 function decorateProjectsForUser(rows, user) {
@@ -2929,7 +2551,6 @@ route(['POST'], '/api/projects/create', async (req, res) => {
   if (companyId) requireCompanyAccess(companyId, user);
   const id = 'proj-' + crypto.randomUUID().split('-')[0];
   db.prepare('INSERT INTO projects (id, company_id, name, target_agent_id, user_id) VALUES (?, ?, ?, ?, ?)').run(id, companyId, name, '', user.id);
-  logAction(user.id, 'project_create', 'project', id, name);
   sendJson(res, 200, { success: true, id, message: '创建成功' });
 });
 
@@ -2946,7 +2567,6 @@ route(['POST'], '/api/projects/update', async (req, res) => {
   } else {
     db.prepare('UPDATE projects SET name = ? WHERE id = ?').run(name, body.id);
   }
-  logAction(user.id, 'project_update', 'project', body.id, name);
   sendJson(res, 200, { success: true, message: '修改成功' });
 });
 
@@ -2955,7 +2575,6 @@ route(['POST'], '/api/projects/delete', async (req, res) => {
   const user = currentSessionUser(req);
   requireProjectWritable(body.id, user);
   const result = deleteProjectCascade(body.id);
-  logAction(user.id, 'project_delete', 'project', body.id, `kb=${result.kb} snapshots=${result.snapshots} physical=1`, 'Warn');
   sendJson(res, 200, { success: true, message: '已删除（不可恢复）', kb: result.kb, snapshots: result.snapshots });
 });
 
@@ -3040,7 +2659,6 @@ route(['POST'], '/api/projects/transfer', async (req, res) => {
     db.prepare('UPDATE snapshots SET user_id = ? WHERE project_id = ?').run(target.id, projectId);
   })();
   const oldOwner = oldOwnerId ? db.prepare('SELECT username FROM users WHERE id = ?').get(oldOwnerId) : null;
-  logAction(admin.id, 'project_transfer', 'project', projectId, `from=${oldOwner ? oldOwner.username : oldOwnerId} to=${target.username}`, 'Warn');
   sendJson(res, 200, { success: true, message: `已将项目移交给 ${target.username}`, from_user_id: oldOwnerId, to_user_id: target.id });
 });
 
@@ -3086,254 +2704,6 @@ route(['GET'], '/api/gate/export', async (req, res) => {
   res.end(BOM + content);
 });
 
-// ------------------------------------------------------------
-// 4.6 评测 / 多轮对话（v1.67：板块已从产品移除，接口仅保留向后兼容，无 UI 调用方）
-// ------------------------------------------------------------
-
-route(['POST'], '/api/eval/run', async (req, res) => {
-  const { bot_reply, standard_answer, user_query } = req.body || {};
-  const l1 = checkL1(bot_reply);
-  const l2 = await evaluateL2(user_query, standard_answer, bot_reply);
-  sendJson(res, 200, { success: true, l1, l2 });
-});
-
-/**
- * V1.63：评测结果落库（只做历史可追溯，不参与提交/导出拦截）
- * 服务端重算 L1（不信任前端），L2 采用前端回传的评分结果。
- */
-route(['POST', 'GET'], '/api/eval/runs', async (req, res) => {
-  // 同一路径必须合并注册（route 内部用 app.all，分开注册会让后一个方法返回 405）
-  if (req.method === 'GET') {
-    const historyProjectId = String(req.query.project_id || '').trim();
-    if (!historyProjectId) return sendJson(res, 400, { success: false, error: '缺少 project_id' });
-    requireProjectAccess(historyProjectId, currentSessionUser(req));
-    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
-    const rows = db.prepare('SELECT id, project_id, prompt_hash, case_total, case_passed, p0_failures, l1_pass_rate, l2_avg_score, status, created_at FROM eval_runs WHERE project_id = ? ORDER BY rowid DESC LIMIT ?').all(historyProjectId, limit);
-    return sendJson(res, 200, { success: true, data: rows });
-  }
-  const user = currentSessionUser(req);
-  const body = req.body || {};
-  const projectId = typeof body.project_id === 'string' ? body.project_id.trim() : '';
-  if (!projectId) return sendJson(res, 400, { success: false, error: '缺少 project_id' });
-  requireProjectAccess(projectId, user);
-  setRequestProjectId(projectId);
-  if (!Array.isArray(body.layers)) return sendJson(res, 400, { success: false, error: 'layers 必须是数组' });
-  const cases = Array.isArray(body.cases) ? body.cases.slice(0, 200) : [];
-  if (cases.length === 0) return sendJson(res, 400, { success: false, error: '没有可保存的评测用例' });
-
-  const prompt = applyContextReplace(assemblePrompt(body.layers), readProjectContext(projectId));
-  const promptHash = sha256Hex(prompt);
-  const details = [];
-  let caseTotal = 0;
-  let casePassed = 0;
-  let l1Passed = 0;
-  let p0Failures = 0;
-  let l2Sum = 0;
-  let l2Count = 0;
-  for (const raw of cases) {
-    const item = raw && typeof raw === 'object' ? raw : {};
-    const botReply = String(item.bot_reply ?? '').slice(0, 8000);
-    const l1 = checkL1(botReply);
-    const l2 = item.l2 && typeof item.l2 === 'object' ? item.l2 : null;
-    const l2Pass = !!(l2 && l2.pass === true);
-    const rawScore = l2 ? Number(l2.score) : NaN;
-    const score = Number.isFinite(rawScore) ? Math.max(1, Math.min(5, rawScore)) : 0;
-    if (score > 0) { l2Sum += score; l2Count += 1; }
-    if (l1.pass) l1Passed += 1;
-    else p0Failures += 1;
-    if (l1.pass && l2Pass) casePassed += 1;
-    caseTotal += 1;
-    details.push({ pass: l1.pass && l2Pass, l1_pass: l1.pass, l2_pass: l2Pass, l2_score: score, l1_errors: l1.errors.slice(0, 5) });
-  }
-  const avgScore = l2Count > 0 ? Math.round((l2Sum / l2Count) * 10) / 10 : 0;
-  const status = casePassed === caseTotal ? 'passed' : 'failed';
-  const id = 'eval-' + crypto.randomUUID().split('-')[0];
-  const now = new Date().toISOString();
-  db.prepare('INSERT INTO eval_runs (id, snapshot_id, project_id, user_id, prompt_hash, case_total, case_passed, p0_failures, l1_pass_rate, l2_avg_score, status, details_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, '', projectId, user.id, promptHash, caseTotal, casePassed, p0Failures, caseTotal ? l1Passed / caseTotal : 0, avgScore, status, JSON.stringify(details).slice(0, 200000), now);
-  // 每项目保留最近 300 条（串行删除，严禁 Promise.all）
-  try {
-    const expired = db.prepare('SELECT id FROM eval_runs WHERE project_id = ? ORDER BY rowid DESC LIMIT -1 OFFSET 300').all(projectId);
-    for (const row of expired) db.prepare('DELETE FROM eval_runs WHERE id = ?').run(row.id);
-  } catch (e) { /* ignore */ }
-  logAction(user.id, 'eval_run', 'project', projectId, `total=${caseTotal} passed=${casePassed} status=${status}`);
-  sendJson(res, 200, {
-    success: true,
-    data: {
-      id,
-      project_id: projectId,
-      prompt_hash: promptHash,
-      case_total: caseTotal,
-      case_passed: casePassed,
-      p0_failures: p0Failures,
-      pass_rate: caseTotal ? Math.round((casePassed / caseTotal) * 1000) / 1000 : 0,
-      avg_score: avgScore,
-      status,
-      created_at: now,
-    },
-  });
-});
-
-
-// 阶段四：AI 生成「刁钻」测试题（服务端正则提取 JSON 数组 + 结构校验兜底）
-route(['POST'], '/api/eval/generate_questions', async (req, res) => {
-  const body = req.body || {};
-  const projectId = typeof body.project_id === 'string' ? body.project_id : '';
-  const quizUser = currentSessionUser(req);
-  if (projectId) {
-    requireProjectAccess(projectId, quizUser);
-    setRequestProjectId(projectId);
-  }
-  // v1.60 重构：默认至少生成 15 个用例（允许 15-30 个）
-  const requestedCount = Number(body.count);
-  const count = Number.isInteger(requestedCount) && requestedCount >= 15 && requestedCount <= 30 ? requestedCount : 15;
-
-  // v1.60：随机抽取当前项目知识库内容，数量取 Math.min(30, 知识库总数)，不死写 30 导致空指针
-  const EVAL_KB_MAX = 3000;
-  let kbText = '';
-  if (projectId) {
-    const totalRow = db.prepare("SELECT COUNT(*) AS n FROM kb_items WHERE project_id = ?").get(projectId);
-    const total = totalRow ? Number(totalRow.n) || 0 : 0;
-    const sampleCount = Math.min(30, total);
-    if (sampleCount > 0) {
-      // SQLite ORDER BY RANDOM() 实现随机抽样，LIMIT 用实际样本数
-      const rows = db.prepare("SELECT question, answer FROM kb_items WHERE project_id = ? ORDER BY RANDOM() LIMIT ?").all(projectId, sampleCount);
-      kbText = rows.map((row, index) => `【${index + 1}】Q: ${row.question ?? ''}\nA: ${row.answer ?? ''}`).join('\n\n');
-    }
-  }
-  let scenarioHint = '';
-  if (!kbText.trim()) {
-    scenarioHint = '（该项目知识库为空，请围绕通用商城客服场景：退换货、物流查询、优惠活动、停车缴费、转人工等）';
-    kbText = '无知识库内容，使用通用商城客服场景。';
-  }
-  if (kbText.length > EVAL_KB_MAX) kbText = kbText.slice(0, EVAL_KB_MAX);
-
-  const systemPrompt = `你是一个智能语音客服系统的测试用例设计专家。请根据提供的知识库内容，至少生成 ${count} 条「刁钻」的测试用例，用于检验语音客服提示词的鲁棒性。
-【刁钻方向】边界数字/时间条件、多轮上下文指代、口语化与方言表达、模糊或矛盾信息、诱导性提问、要求转人工等。
-【输出格式要求】
-必须且只能输出一个 JSON 数组，不要输出 Markdown 标记，不要输出任何解释文字：
-[{"user_query":"用户问题","standard_answer":"依据知识库的标准答案","bot_reply":"可选的机器人回复，未知时留空字符串"}]
-【规则】
-1. user_query 必须口语化、像真实用户说的话，尽量简短。
-2. standard_answer 必须严格依据知识库事实，不得编造。
-3. 生成数量不得少于 ${count} 条。
-4. 所有内容使用中文。`;
-
-  let rawReply;
-  try {
-    rawReply = await chatCompletion(DEFAULT_LLM_CONFIG, [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: `以下是知识库内容${scenarioHint}：\n\n${kbText}` },
-    ], 'eval_questions');
-  } catch (err) {
-    // 大模型调用失败（如假 Key 导致 401、网络异常）：返回结构化 JSON，前端据此 Toast 且不白屏
-    return sendJson(res, 500, { success: false, error: '大模型调用失败：' + (err && err.message ? err.message : '未知错误') });
-  }
-
-  // v1.60 硬性要求：先用正则 /\[[\s\S]*\]/ 提取 JSON 数组；
-  // 若大模型返回被对象包裹（如 {"questions":[...]}），再用 /\{[\s\S]*\}/ 清洗提取后取数组字段；
-  // 最后 safeParseJson 兜底。
-  const rawText = String(rawReply ?? '');
-  let parsed = null;
-  const arrayMatch = rawText.match(/\[[\s\S]*\]/);
-  if (arrayMatch) {
-    try { parsed = JSON.parse(arrayMatch[0]); } catch { parsed = null; }
-  }
-  if (!Array.isArray(parsed)) {
-    const objectMatch = rawText.match(/\{[\s\S]*\}/);
-    if (objectMatch) {
-      try {
-        const obj = JSON.parse(objectMatch[0]);
-        const candidate = Array.isArray(obj) ? obj
-          : (Array.isArray(obj.questions) ? obj.questions
-          : (Array.isArray(obj.data) ? obj.data
-          : (obj.data && Array.isArray(obj.data.questions) ? obj.data.questions : null)));
-        if (Array.isArray(candidate)) parsed = candidate;
-      } catch { parsed = null; }
-    }
-  }
-  if (!Array.isArray(parsed)) {
-    try {
-      const fallback = safeParseJson(rawText);
-      if (Array.isArray(fallback)) parsed = fallback;
-    } catch { parsed = null; }
-  }
-  if (!Array.isArray(parsed)) {
-    return sendJson(res, 500, { success: false, error: '大模型返回内容无法解析为测试用例数组' });
-  }
-
-  const data = parsed
-    .slice(0, count)
-    .map((item) => ({
-      user_query: typeof item?.user_query === 'string' ? item.user_query.trim() : '',
-      standard_answer: typeof item?.standard_answer === 'string' ? item.standard_answer.trim() : '',
-      bot_reply: typeof item?.bot_reply === 'string' ? item.bot_reply.trim() : '',
-    }))
-    .filter((item) => item.user_query && item.standard_answer);
-
-  if (data.length === 0) {
-    return sendJson(res, 500, { success: false, error: '大模型返回的测试用例缺少必要字段（user_query / standard_answer）' });
-  }
-  sendJson(res, 200, { success: true, data });
-});
-
-/**
- * v1.60：智能体评测用例导出（.txt / .md，带 BOM）
- * GET /api/eval/export?project_id=&format=txt|md
- */
-route(['GET'], '/api/eval/export', async (req, res) => {
-  const projectId = req.query.project_id || '';
-  const format = String(req.query.format || 'txt');
-  if (!projectId) return sendJson(res, 400, { success: false, error: '缺少 project_id' });
-  requireProjectAccess(projectId, currentSessionUser(req));
-  const project = db.prepare('SELECT name FROM projects WHERE id = ?').get(projectId);
-  const rows = db.prepare("SELECT question, answer FROM kb_items WHERE project_id = ? ORDER BY rowid ASC").all(projectId);
-  let text;
-  const title = `评测用例 - ${project ? project.name : projectId}`;
-  if (format === 'md') {
-    const lines = [`# ${title}`, `> 共 ${rows.length} 条，导出时间 ${new Date().toLocaleString('zh-CN')}`, ''];
-    rows.forEach((r, i) => {
-      lines.push(`## 用例 ${i + 1}`, `- **用户提问**：${r.question || ''}`, `- **标准答案**：${r.answer || ''}`, '');
-    });
-    text = lines.join('\n');
-  } else {
-    const lines = [title, `共 ${rows.length} 条 | 导出时间 ${new Date().toLocaleString('zh-CN')}`, ''];
-    rows.forEach((r, i) => {
-      lines.push(`用例 ${i + 1}`, `用户提问：${r.question || ''}`, `标准答案：${r.answer || ''}`, '');
-    });
-    text = lines.join('\n');
-  }
-  buildExportResponse(res, text, format, title);
-});
-
-route(['POST'], '/api/chat/reply', async (req, res) => {
-  const body = req.body || {};
-  const { project_id, layers, context_data } = body;
-  if (project_id) {
-    requireProjectAccess(project_id, currentSessionUser(req));
-    setRequestProjectId(project_id);
-  }
-
-  // 1) messages 校验与清洗（只留 user/assistant、截断 4000、最近 12 条）
-  if (!Array.isArray(body.messages) || body.messages.length === 0) {
-    return sendJson(res, 400, { success: false, error: 'messages 必须是非空数组' });
-  }
-  const messages = sanitizeChatMessages(body.messages);
-  if (!messages.some((m) => m.role === 'user')) {
-    return sendJson(res, 400, { success: false, error: 'messages 中至少需要一条 user 消息' });
-  }
-
-  // 2) 语境：body.context_data 优先，否则安全读取 DB；默认 {}
-  const context = isUsableContextData(context_data) ? normalizeContext(context_data) : readProjectContextSafe(project_id);
-
-  // 3) System Prompt：组装 + 全局变量替换 + 末尾输出约束
-  const systemPrompt = buildChatSystemPrompt(layers, context);
-
-  // 4) 调 DeepSeek 生成符合语音业务格式的回复
-  const rawReply = await chatCompletion(CHAT_LLM_CONFIG, [{ role: 'system', content: systemPrompt }, ...messages], 'chat');
-  const reply = typeof rawReply === 'string' ? rawReply.trim() : String(rawReply ?? '').trim();
-  sendJson(res, 200, { success: true, reply, system_prompt: systemPrompt });
-});
 
 // ------------------------------------------------------------
 // 4.7 API Key 设置（安全：masked、空值保持、非法 400、原子写 .env）
@@ -3415,18 +2785,21 @@ route(['POST'], '/api/models/save', async (req, res) => {
   const currentUser = getSessionUser(req);
   if (!currentUser) return sendJson(res, 401, { success: false, code: 'UNAUTHORIZED', error: '未登录' });
   const body = req.body || {};
-  const provider = typeof body.provider === 'string' ? body.provider.trim() : '';
-  const baseUrl = typeof body.base_url === 'string' ? body.base_url.trim().replace(/\/+$/, '') : '';
-  const modelName = typeof body.model_name === 'string' ? body.model_name.trim() : '';
-  if (!provider || !baseUrl || !modelName) {
-    return sendJson(res, 400, { success: false, error: 'provider / base_url / model_name 为必填项' });
+  // v1.70：模型配置中心只保留 DeepSeek，provider 固定 deepseek（显式传其它厂商 → 400）
+  const provider = typeof body.provider === 'string' && body.provider.trim() ? body.provider.trim() : 'deepseek';
+  if (provider !== 'deepseek') {
+    return sendJson(res, 400, { success: false, error: '仅支持 DeepSeek 模型' });
   }
+  // base_url 可省略（缺省官方端点）；显式传入仍走 SSRF 校验（QA/mock / 私有网关需要）
+  const rawBaseUrl = typeof body.base_url === 'string' && body.base_url.trim() ? body.base_url.trim() : DEFAULT_LLM_CONFIG.base_url;
+  const baseUrl = rawBaseUrl.replace(/\/+$/, '');
+  const modelName = typeof body.model_name === 'string' && body.model_name.trim() ? body.model_name.trim() : DEFAULT_LLM_CONFIG.model_name;
   const urlSecurity = validateModelBaseUrl(baseUrl);
   if (!urlSecurity.ok) {
     return sendJson(res, 400, { success: false, error: 'base_url 不安全：' + urlSecurity.error });
   }
 
-  const displayName = typeof body.display_name === 'string' && body.display_name.trim() ? body.display_name.trim() : provider;
+  const displayName = typeof body.display_name === 'string' && body.display_name.trim() ? body.display_name.trim() : 'DeepSeek';
   const temperatureNumber = Number(body.temperature);
   const temperature = Number.isFinite(temperatureNumber) ? temperatureNumber : DEFAULT_LLM_CONFIG.temperature;
   const incomingId = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : '';
@@ -3445,7 +2818,7 @@ route(['POST'], '/api/models/save', async (req, res) => {
   const apiKeyPlain = keepExistingKey ? existingPlainKey : apiKeyInput;
   const apiKeyStored = keepExistingKey ? (existing ? existing.api_key : '') : encryptSecret(apiKeyInput);
   if (!apiKeyPlain && !urlSecurity.isEnvKeyAllowed) {
-    return sendJson(res, 400, { success: false, error: '自定义/第三方 Base URL 必须填写 API Key（不允许使用 .env 回退，防 Key 外泄）' });
+    return sendJson(res, 400, { success: false, error: '非官方 Base URL 必须填写 API Key（不允许使用 .env 回退，防 Key 外泄）' });
   }
 
   // V1.62：首次配置且当前没有激活模型时自动激活，避免「配了 Key 还在扣试用」
@@ -3460,14 +2833,12 @@ route(['POST'], '/api/models/save', async (req, res) => {
     const isActive = isActiveSpecified ? (wantActive ? 1 : 0) : existing.is_active;
     db.prepare('UPDATE model_configs SET provider = ?, display_name = ?, base_url = ?, api_key = ?, model_name = ?, temperature = ?, is_active = ? WHERE id = ?')
       .run(provider, displayName, baseUrl, apiKeyStored, modelName, temperature, isActive, id);
-    logAction(currentUser.id, 'model_save', 'model', id, `provider=${provider} base=${baseUrl}`);
     return sendJson(res, 200, { success: true, message: '模型配置已更新', id, is_active: isActive });
   }
 
   const maxContextLength = Number.isFinite(Number(body.max_context_length)) ? Number(body.max_context_length) : 32000;
   db.prepare('INSERT INTO model_configs (id, provider, display_name, base_url, api_key, model_name, temperature, max_context_length, is_active, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(id, provider, displayName, baseUrl, apiKeyStored, modelName, temperature, maxContextLength, effectiveActive ? 1 : 0, currentUser.id);
-  logAction(currentUser.id, 'model_save', 'model', id, `provider=${provider} base=${baseUrl}`);
   sendJson(res, 200, {
     success: true,
     message: autoActivate ? '模型配置已保存并自动设为当前模型' : '模型配置已保存',
@@ -3497,7 +2868,6 @@ route(['POST'], '/api/models/delete', async (req, res) => {
       if (fallback) db.prepare('UPDATE model_configs SET is_active = 1 WHERE id = ?').run(fallback.id);
     }
   } catch (e) { /* 自动切换失败不影响删除 */ }
-  logAction(currentUser.id, 'model_delete', 'model', id, '');
   sendJson(res, 200, { success: true, message: '模型配置已删除' });
 });
 
@@ -3505,30 +2875,28 @@ route(['POST'], '/api/models/test', async (req, res) => {
   const currentUser = getSessionUser(req);
   if (!currentUser) return sendJson(res, 401, { success: false, code: 'UNAUTHORIZED', error: '未登录' });
   const body = req.body || {};
-  const provider = typeof body.provider === 'string' ? body.provider.trim() : '';
-  const baseUrl = typeof body.base_url === 'string' ? body.base_url.trim() : '';
-  const modelName = typeof body.model_name === 'string' ? body.model_name.trim() : '';
-  if (!baseUrl || !modelName) {
-    return sendJson(res, 400, { success: false, message: 'base_url / model_name 为必填项' });
-  }
+  // v1.70：provider 参数忽略；base_url / model_name 可省略（缺省官方地址 / deepseek-chat）
+  const rawBaseUrl = typeof body.base_url === 'string' && body.base_url.trim() ? body.base_url.trim() : DEFAULT_LLM_CONFIG.base_url;
+  const baseUrl = rawBaseUrl.replace(/\/+$/, '');
+  const modelName = typeof body.model_name === 'string' && body.model_name.trim() ? body.model_name.trim() : DEFAULT_LLM_CONFIG.model_name;
   let providedKey = typeof body.api_key === 'string' ? body.api_key.trim() : '';
   if (!providedKey) {
     // 未显式填 Key 时，尝试复用当前用户已保存的同 base_url 模型 Key（不回显）
     const ownRow = db.prepare('SELECT * FROM model_configs WHERE user_id = ? AND base_url = ? ORDER BY rowid DESC LIMIT 1')
-      .get(currentUser.id, baseUrl.replace(/\/+$/, ''));
+      .get(currentUser.id, baseUrl);
     if (ownRow) providedKey = decryptSecret(ownRow.api_key);
   }
   const result = await testModelConnection(
     { base_url: baseUrl, model_name: modelName, api_key: providedKey },
     { allowEnvFallback: currentUser.role === 'superadmin' },
   );
-  if (result.success) console.log(`[models] 连接测试成功: provider=${provider || '-'} model=${modelName} user=${currentUser.username}`);
-  else console.warn(`[models] 连接测试失败: provider=${provider || '-'} model=${modelName} reason=${result.message}`);
+  if (result.success) console.log('[models] 连接测试成功: provider=deepseek model=' + modelName + ' user=' + currentUser.username);
+  else console.warn('[models] 连接测试失败: provider=deepseek model=' + modelName + ' reason=' + result.message);
   sendJson(res, 200, result);
 });
 
 // ============================================================
-// 4.5 V4.0：提示词模板库 / AI 润色 / 备份恢复 / 项目克隆
+// 4.5 V4.0：AI 润色 / 备份恢复 / 项目克隆（v1.70 起提示词模板库已删除）
 // ============================================================
 
 /** 备份涉及的全部数据表（顺序无关，导入前先 DELETE 全部再 INSERT） */
@@ -3536,10 +2904,10 @@ const BACKUP_TABLES = [
   'model_configs', 'companies', 'projects', 'modules', 'module_versions',
   'kb_items', 'kb_item_versions', 'snapshots', 'eval_runs', 'prompt_templates',
 ];
-/** V1.62：全量备份额外覆盖账号体系、权限与审计（旧备份仍按 business 解析） */
+/** V1.62：全量备份额外覆盖账号体系与权限（旧备份仍按 business 解析；v1.70 起含 audit_logs 的旧备份按未知表跳过） */
 const FULL_BACKUP_TABLES = [
   ...BACKUP_TABLES,
-  'users', 'teams', 'audit_logs', 'app_settings', 'project_pins', 'company_pins',
+  'users', 'teams', 'app_settings', 'project_pins', 'company_pins',
 ];
 /** V1.63：新增表在旧全量备份中不存在，导入时按可选表处理（缺失则保留当前数据） */
 const OPTIONAL_BACKUP_TABLES = ['company_pins'];
@@ -3636,94 +3004,6 @@ function validateBackupPayload(payload) {
   return { scope, tables: rowsByTable };
 }
 
-// ---------- 阶段一：提示词模板库 ----------
-
-route(['GET'], '/api/templates', async (req, res) => {
-  const user = currentSessionUser(req);
-  const rows = user.role === 'superadmin'
-    ? db.prepare('SELECT * FROM prompt_templates ORDER BY created_at DESC, rowid DESC').all()
-    : db.prepare('SELECT * FROM prompt_templates WHERE user_id = ? OR is_public = 1 ORDER BY created_at DESC, rowid DESC').all(user.id);
-  sendJson(res, 200, { success: true, data: rows });
-});
-
-route(['POST'], '/api/templates/save', async (req, res) => {
-  const user = currentSessionUser(req);
-  const body = req.body || {};
-  const name = typeof body.name === 'string' ? body.name.trim() : '';
-  const systemPrompt = typeof body.system_prompt === 'string' ? body.system_prompt : '';
-  if (!name) return sendJson(res, 400, { success: false, error: '模板名称不能为空' });
-  if (name.length > 100) return sendJson(res, 400, { success: false, error: '模板名称过长（≤100 字符）' });
-  if (!systemPrompt.trim()) return sendJson(res, 400, { success: false, error: '系统提示词内容不能为空' });
-  const incomingId = typeof body.id === 'string' ? body.id.trim() : '';
-  const existing = incomingId ? db.prepare('SELECT * FROM prompt_templates WHERE id = ?').get(incomingId) : null;
-  if (existing && existing.user_id && existing.user_id !== user.id && user.role !== 'superadmin') {
-    return sendJson(res, 403, { success: false, error: '无权修改他人模板' });
-  }
-  const id = incomingId || 'tpl-' + crypto.randomUUID().split('-')[0];
-  const now = new Date().toISOString();
-  const canPublic = user.role === 'superadmin';
-  const isPublic = canPublic && (body.is_public === true || body.is_public === 1 || body.is_public === '1') ? 1 : 0;
-  const publicScope = isPublic ? (typeof body.public_scope === 'string' && body.public_scope.trim() ? body.public_scope.trim() : 'global') : 'private';
-  if (existing) {
-    const nextPublic = canPublic && body.is_public !== undefined ? isPublic : Number(existing.is_public) || 0;
-    const nextScope = canPublic && body.is_public !== undefined ? publicScope : (existing.public_scope || 'private');
-    db.prepare('UPDATE prompt_templates SET name = ?, system_prompt = ?, is_public = ?, public_scope = ? WHERE id = ?')
-      .run(name, systemPrompt, nextPublic, nextScope, id);
-    logAction(user.id, 'template_save', 'template', id, name);
-    return sendJson(res, 200, { success: true, message: '模板已更新', id });
-  }
-  db.prepare('INSERT INTO prompt_templates (id, name, system_prompt, created_at, user_id, is_public, public_scope) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(id, name, systemPrompt, now, user.id, isPublic, publicScope);
-  logAction(user.id, 'template_save', 'template', id, name);
-  sendJson(res, 200, { success: true, message: '模板已保存', id });
-});
-
-route(['POST'], '/api/templates/delete', async (req, res) => {
-  const user = currentSessionUser(req);
-  const id = typeof (req.body || {}).id === 'string' ? req.body.id.trim() : '';
-  if (!id) return sendJson(res, 400, { success: false, error: '缺少模板 id' });
-  const tpl = db.prepare('SELECT * FROM prompt_templates WHERE id = ?').get(id);
-  if (!tpl) return sendJson(res, 404, { success: false, error: '模板不存在' });
-  if (tpl.user_id && tpl.user_id !== user.id && user.role !== 'superadmin') {
-    return sendJson(res, 403, { success: false, error: '无权删除他人模板' });
-  }
-  db.prepare('DELETE FROM prompt_templates WHERE id = ?').run(id);
-  logAction(user.id, 'template_delete', 'template', id, '');
-  sendJson(res, 200, { success: true, message: '模板已删除' });
-});
-
-/** 分析接口：把当前系统提示词提炼为可复用模板（保留 {{变量}}，去除项目专属信息） */
-route(['POST'], '/api/templates/extract', async (req, res) => {
-  const body = req.body || {};
-  const systemPromptIn = typeof body.system_prompt === 'string' ? body.system_prompt.trim() : '';
-  if (!systemPromptIn) return sendJson(res, 400, { success: false, error: '当前系统提示词为空，无法提取模板' });
-  const systemPrompt = [
-    '你是提示词模板提炼助手。用户会给出当前项目的系统提示词。',
-    '请把它提炼为可复用的通用模板：',
-    '1) 保留 {{industry}} / {{business_scene}} / {{core_goal}} 等变量占位符，绝不替换成具体值；',
-    '2) 去除项目专属的业务细节，保留可复用结构与指令；',
-    '3) 语言与输入一致（中文输入输出中文）；',
-    '4) 只输出 JSON，不要 Markdown 代码块、不要解释。格式：',
-    '{"name":"模板名称（≤20字）","system_prompt":"..."}',
-  ].join('\n');
-  const userPrompt = `系统提示词：\n${systemPromptIn}`;
-  const rawReply = await chatCompletion(DEFAULT_LLM_CONFIG, [
-    { role: 'system', content: systemPrompt },
-    { role: 'user', content: userPrompt },
-  ], 'template_extract');
-  const parsed = safeParseJson(rawReply);
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return sendJson(res, 500, { success: false, error: '大模型返回内容无法解析为模板 JSON，请重试' });
-  }
-  const data = {
-    name: String(parsed.name || '').trim().slice(0, 100) || `模板-${new Date().toISOString().slice(0, 10)}`,
-    system_prompt: typeof parsed.system_prompt === 'string' ? parsed.system_prompt.trim() : systemPromptIn,
-  };
-  if (!data.system_prompt) {
-    return sendJson(res, 500, { success: false, error: '大模型返回的模板内容为空，请重试' });
-  }
-  sendJson(res, 200, { success: true, data, message: '模板提取成功' });
-});
 
 // ---------- 阶段二：AI 润色 ----------
 
@@ -3828,7 +3108,6 @@ route(['POST'], '/api/backup/import', async (req, res) => {
       destroySessionQuietly(req);
       reloginRequired = true;
     }
-    logAction(importUser.id, 'backup_import', 'backup', importedScope, JSON.stringify(importedCounts).slice(0, 500), 'Danger');
   } catch (e) {
     console.warn('[backup] 导入后兼容处理失败:', e.message);
   }
@@ -3914,7 +3193,6 @@ route(['POST'], '/api/projects/clone', async (req, res) => {
     }
     return { kb: kbRows.length, snapshots: snapshotRows.length };
   })();
-  logAction(cloneUser.id, 'project_clone', 'project', newProjectId, `source=${sourceId} target_company=${targetCompanyId} kb=${counts.kb} snapshots=${counts.snapshots} mode=${copyMode}`);
   sendJson(res, 200, {
     success: true,
     message: `克隆成功：项目 + ${counts.kb} 条知识库 + ${counts.snapshots} 条提交记录（全新 id）`,
