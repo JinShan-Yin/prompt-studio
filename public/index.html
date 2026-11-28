@@ -119,10 +119,6 @@
     .btn { padding: 8px 16px; border: none; border-radius: 4px; font-size: 14px; cursor: pointer; transition: all 0.3s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
     .btn-primary { background: #1a1a1a; color: #fff; }
     .btn-primary:hover { background: #333333; }
-    .btn-success { background: #67c23a; color: #fff; }
-    .btn-success:hover { background: #85ce61; }
-    .btn-warning { background: var(--warning-strong); color: #fff; }
-    .btn-warning:hover { background: #92400e; }
     .btn-link { background: transparent; color: #1a1a1a; padding: 0; border: none; font-size: 13px; cursor: pointer; }
     .btn-link:hover { text-decoration: underline; }
     
@@ -166,9 +162,6 @@
     #snap-download-portal button:hover, #snap-batch-download-portal button:hover, .portal-menu button:hover { background: #f3f4f6; }
     
     /* 状态标签 */
-    .tag { padding: 2px 8px; border-radius: 12px; font-size: 12px; }
-    .tag-success { background: #f0f9eb; color: #67c23a; border: 1px solid #e1f3d8; }
-    .tag-danger { background: var(--danger-light); color: var(--danger); border: 1px solid rgba(192, 57, 43, 0.2); }
 
     /* 知识库列表 */
     .kb-item { padding: 12px; background: #f8f9fa; border-radius: 6px; margin-bottom: 12px; border: 1px solid #ebeef5; display: flex; justify-content: space-between; align-items: flex-start; }
@@ -258,22 +251,6 @@
 
 
     /* ==================== 模块四：批处理回归测试 ==================== */
-    .batch-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
-    .batch-file-name { font-size: 12px; color: #909399; }
-    .batch-hint { font-size: 12px; color: #909399; line-height: 1.8; margin-bottom: 12px; }
-    .batch-hint code { background: #f8f9fa; border: 1px solid #ebeef5; border-radius: 3px; padding: 1px 4px; font-family: Consolas, Monaco, monospace; color: #e6a23c; }
-    .batch-progress { display: none; margin-bottom: 12px; }
-    .batch-progress-track { height: 10px; background: #ebeef5; border-radius: 5px; overflow: hidden; }
-    .batch-progress-fill { height: 100%; width: 0; background: linear-gradient(90deg, #1a1a1a, #4b5563); border-radius: 5px; transition: width 0.25s ease; }
-    .batch-progress-text { font-size: 12px; color: #606266; margin-top: 6px; }
-    .batch-report { display: none; }
-    .batch-rate { font-size: 15px; font-weight: bold; margin-bottom: 10px; }
-    .batch-rate.pass { color: #67c23a; }
-    .batch-rate.fail { color: var(--danger); }
-    .batch-fail-item { padding: 10px 12px; background: #fef0f0; border: 1px solid #fde2e2; border-radius: 4px; margin-bottom: 10px; font-size: 12px; color: #606266; line-height: 1.7; }
-    .batch-fail-item .batch-fail-title { color: var(--danger); font-weight: bold; margin-bottom: 4px; }
-    .batch-fail-item .batch-k { color: #909399; }
-    .batch-all-pass { padding: 14px; text-align: center; background: #f0f9eb; border: 1px solid #e1f3d8; border-radius: 4px; color: #67c23a; font-size: 14px; font-weight: bold; }
 
     /* ==================== Sprint3 模块七：UI 规范 v2.0 统一精修 ==================== */
     /* ---- 侧边栏：深色主题 + 选中项左侧指示条 ---- */
@@ -299,7 +276,6 @@
     .header-title { color: var(--text-secondary); }
     .header-title span { color: var(--primary); font-weight: 700; }
     .header-right { display: flex; align-items: center; gap: 12px; }
-    .env-badge { color: var(--success); background: var(--success-light); padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 1px solid #d1fae5; }
     .icon-btn { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-card); color: var(--text-secondary); cursor: pointer; transition: var(--transition); }
     .icon-btn:hover { color: var(--text-main); border-color: var(--border-strong); background: #f4f7f9; }
     .icon-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--primary-ring); }
@@ -325,10 +301,6 @@
     .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--primary-ring); }
     .btn-primary { background: var(--primary); color: #fff; box-shadow: 0 1px 2px rgba(79, 70, 229, 0.22); }
     .btn-primary:hover { background: var(--primary-hover); }
-    .btn-success { background: var(--success); color: #fff; }
-    .btn-success:hover { background: #15803d; }
-    .btn-warning { background: var(--warning-strong); color: #fff; }
-    .btn-warning:hover { background: #92400e; }
     .btn-secondary { background: #fff; color: var(--text-main); border: 1px solid var(--border-strong); }
     .btn-secondary:hover { background: var(--bg-soft); border-color: var(--primary); color: var(--primary); }
     .btn-link { color: var(--primary); font-weight: 500; transition: var(--transition); }
@@ -346,9 +318,6 @@
     .table th, .table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     /* ---- Tag / 状态标识 ---- */
-    .tag { border-radius: 999px; font-weight: 500; }
-    .tag-success { background: var(--success-light); color: var(--success); border: 1px solid #d1fae5; }
-    .tag-danger { background: var(--danger-light); color: var(--danger); border: 1px solid rgba(192, 57, 43, 0.2); }
 
     /* ---- 知识库 / Tag 输入 / 下拉菜单 ---- */
     .kb-item { background: var(--bg-soft); border: 1px solid var(--border); border-radius: var(--radius-md); transition: var(--transition); }
@@ -373,13 +342,6 @@
 
 
     /* ---- 进度条 / 报告（功能色保留：主色进度、绿通过、红失败） ---- */
-    .batch-progress-track { background: #e5e7eb; }
-    .batch-progress-fill { background: linear-gradient(90deg, #1a1a1a, #4b5563); }
-    .batch-rate.pass { color: var(--success); }
-    .batch-rate.fail { color: var(--danger); }
-    .batch-fail-item { background: var(--danger-light); border-color: rgba(192, 57, 43, 0.2); border-radius: var(--radius-md); }
-    .batch-fail-item .batch-fail-title { color: var(--danger); }
-    .batch-all-pass { background: var(--success-light); border-color: #d1fae5; color: var(--success); border-radius: var(--radius-md); }
 
     /* ---- 弹窗 / Toast / 滚动条 ---- */
     .modal-box { border-radius: var(--radius-card); border: 1px solid var(--border); box-shadow: var(--shadow-modal); }
@@ -670,7 +632,7 @@
       box-shadow: none !important;
     }
     /* ---------- 二、次要按钮 / 辅助操作去色：白底细灰边、深灰文字 ---------- */
-    .btn-secondary, .btn-success, .btn-warning {
+    .btn-secondary {
       background: #ffffff !important;
       background-color: #ffffff !important;
       color: #4b5563 !important;
@@ -717,8 +679,6 @@
     }
     .editor-actions .btn { width: auto !important; }
     .modal-footer { display: flex !important; justify-content: flex-end !important; gap: 12px !important; }
-    .batch-toolbar { display: flex !important; justify-content: flex-end !important; align-items: center !important; gap: 12px !important; }
-    .batch-toolbar .batch-file-name { margin-right: auto !important; }
     /* ---------- 四、左侧选中态与 Tag 防丑 ---------- */
     .menu-child.active {
       background: #f3f4f6 !important;
@@ -767,7 +727,6 @@
     .header-title #current-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .header-right { flex-shrink: 0; }
     #current-name { color: #1a1a1a; font-weight: 600; font-size: 14px; }
-    .public-badge { display: inline-flex; align-items: center; height: 22px; padding: 0 10px; border-radius: 999px; background: #fff7ed; color: #b45309; border: 1px solid #fed7aa; font-size: 12px; font-weight: 600; white-space: nowrap; }
     .tab-bar { display: flex; align-items: center; gap: 28px; padding: 0 24px; height: 52px; background: #fff; border-bottom: 1px solid #e5e7eb; position: sticky; top: 0; z-index: 8; flex-shrink: 0; }
     .tab-item { position: relative; height: 52px; padding: 0 2px; border: none; background: transparent; font-size: 14px; font-weight: 500; color: #6b7280; cursor: pointer; white-space: nowrap; transition: color .2s ease; display: inline-flex; align-items: center; gap: 6px; }
     .tab-item::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 2px; background: #1a1a1a; transform: scaleX(0); transition: transform .2s ease; }
@@ -778,8 +737,6 @@
     #main-content .card[data-tab] { animation: tabFadeIn .2s ease; }
     @keyframes tabFadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
     .kb-batch-bar { display: flex; align-items: center; gap: 12px; padding: 2px 0 10px; font-size: 12px; color: #64748b; }
-    .snapshot-batch-bar { display: flex; align-items: center; gap: 12px; padding: 2px 0 12px; font-size: 13px; color: #64748b; flex-wrap: wrap; }
-    .snapshot-batch-hint { color: #909399; font-size: 12px; }
     .card-header-actions .btn-secondary { padding: 6px 14px; font-size: 13px; }
     .kb-select-all-wrap { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
     .kb-selected-count { margin-left: auto; color: #1a1a1a; font-weight: 600; }
@@ -821,7 +778,6 @@
     .snap-ab-btn:hover { filter: brightness(.97); }
     .snap-ab-danger { background: #fff; color: #c0392b; border-color: rgba(192, 57, 43, 0.3); }
     .snap-ab-danger:hover { background: #fdf3f2; }
-    .snap-ab-primary { background: #1a1a1a; color: #fff; }
     .snap-ab-ghost { background: #fff; color: #475569; border: 1px solid #cbd5e1; }
 
     /* 单行操作按钮：txt 主色 / md 次色 / 预览·复制 纯文字 */
@@ -830,7 +786,6 @@
     .snap-btn:hover { filter: brightness(.95); }
     .snap-btn-txt { background: #fff; color: #374151; border: 1px solid #d8dde5; }
     .snap-btn-txt:hover { background: #f3f4f6; color: #1a1a1a; border-color: #d1d5db; }
-    .snap-btn-md { background: #f1f5f9; color: #475569; }
     .snap-btn-text { background: transparent; color: #64748b; padding: 6px 8px; }
     .snap-btn-text:hover { background: #f1f5f9; color: #334155; }
     .snap-btn:disabled { opacity: .45; cursor: not-allowed; filter: none; }
@@ -866,41 +821,17 @@
     .tree-check-wrap { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; margin-right: 8px; }
     .tree-checkbox { width: 15px; height: 15px; accent-color: #1a1a1a; cursor: pointer; }
     .tree-item-selected { background: #f3f4f6 !important; }
-    /* v1.65：只读项目编辑器——半透明底（不得用不透明色，否则会盖住下层 mirror 的文字） */
-    body.public-readonly .form-textarea { background: #f8fafc; }
-    body.public-readonly textarea.editor-input {
-      background: var(--readonly-tint);
-      border-style: dashed;
-      border-color: #c8ccd6;
-    }
-    body.public-readonly .editor-wrap .editor-mirror { color: var(--text-main); }
-    body.public-readonly .btn-primary,
-    body.public-readonly .polish-btn,
-    body.public-readonly #generate-snapshot-btn,
-    body.public-readonly #kb-batch-delete-btn { opacity: .5; }
-    /* V1.62：系统管理面板 */
-    .sysadmin-box { width: 1080px; max-width: calc(100vw - 32px); max-height: 90vh; display: flex; flex-direction: column; }
+    /* V1.73：账号管理面板 */
+    .sysadmin-box { width: 760px; max-width: calc(100vw - 32px); max-height: 90vh; display: flex; flex-direction: column; }
+    .sysadmin-box .modal-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .sysadmin-body { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: hidden; }
-    .sysadmin-tabs { display: flex; gap: 8px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; }
-    .sysadmin-tab { border: none; background: none; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; color: #475569; font-family: inherit; }
-    .sysadmin-tab:hover { background: #f1f5f9; }
-    .sysadmin-tab.active { background: #ecf5ff; color: #0c479b; font-weight: 600; }
-    .sysadmin-pane { overflow: auto; min-height: 0; padding-right: 4px; }
     .sysadmin-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-    .sysadmin-inline { display: flex; gap: 8px; align-items: center; }
     .sysadmin-status { font-size: 12px; color: #64748b; margin-left: auto; }
     .sysadmin-table-wrap { overflow: auto; border: 1px solid #e5e7eb; border-radius: 10px; max-height: 52vh; }
     .sysadmin-table { width: 100%; border-collapse: collapse; font-size: 12px; }
     .sysadmin-table th { position: sticky; top: 0; background: #f8fafc; z-index: 1; white-space: nowrap; }
     .sysadmin-table td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
-    .sysadmin-hint { font-size: 12px; color: #64748b; line-height: 1.7; }
-    .sysadmin-list { display: flex; flex-wrap: wrap; gap: 10px; max-height: 46vh; overflow: auto; }
-    .sysadmin-check { display: flex; align-items: center; gap: 6px; font-size: 12px; border: 1px solid #e5e7eb; padding: 6px 10px; border-radius: 999px; }
-    .status-pill { display: inline-flex; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
-    .status-active { background: #ecfdf5; color: #16a34a; }
-    .status-disabled { background: #fdf3f2; color: #c0392b; }
     .sysadmin-table .btn-link { margin-right: 8px; }
-
 
     /* ===== V1.61 极简白底按钮体系（替代蓝底次级按钮） ===== */
     .btn-plain {
@@ -913,7 +844,6 @@
     .btn-plain:hover { background: #f3f4f6; color: #1a1a1a; border-color: #d1d5db; }
     .btn-plain:active { transform: translateY(1px); }
     .btn-plain:disabled { opacity: .5; cursor: not-allowed; transform: none; }
-    .btn-plain.btn-plain-lg { padding: 10px 22px; font-size: 14px; }
     .btn-text {
       display: inline-flex; align-items: center; gap: 4px;
       background: transparent; border: none; color: #6b7280;
@@ -923,13 +853,7 @@
     .btn-text:hover { color: #1a1a1a; background: #f3f4f6; border-radius: 4px; }
     .btn-text:active { transform: translateY(1px); }
     /* 导出/下载按钮组容器：flex 靠右、垂直居中、gap 8 */
-    .export-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
   </style>
-
-  <!-- v1.65：Markdown 渲染库改为本地 vendor（marked 9.1.6 / DOMPurify 3.0.6）。
-       原 CDN 版本是解析阻塞的跨域脚本，首次加载（无缓存）会卡住整页渲染；本地文件随仓库分发，零外网依赖。 -->
-  <script src="/vendor/marked.min.js"></script>
-  <script src="/vendor/purify.min.js"></script>
 </head>
 <body>
   <div class="app-container">
@@ -960,7 +884,8 @@
     <!-- 主内容区 -->
     <div class="main-content">
       <div class="header">
-        <div class="header-title">当前项目： <span id="current-name">请选择左侧项目</span><span id="public-badge" class="public-badge" style="display:none;">公共参考项目 · 只读</span></div>
+        <div class="header-title">当前项目： <span id="current-name">请选择左侧项目</span></div>
+
         <div class="header-right">
           <!-- V1.63：用户与权限 / 备份 / 快捷键 / 模型配置 / 退出登录 统一收进「系统管理」 -->
           <div class="sys-menu" id="sys-menu">
@@ -968,8 +893,8 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
             </button>
             <div class="sys-menu-panel" id="sys-menu-panel" role="menu">
-              <button type="button" class="sys-menu-item" id="sys-menu-users" role="menuitem" onclick="openSystemAdmin('users');closeSysMenu();">用户与权限</button>
-              <button type="button" class="sys-menu-item" id="sys-menu-backups" role="menuitem" onclick="openSystemAdmin('backups');closeSysMenu();">备份</button>
+              <button type="button" class="sys-menu-item" id="sys-menu-accounts" role="menuitem" onclick="openAccountModal();closeSysMenu();">账号管理</button>
+              <button type="button" class="sys-menu-item" id="sys-menu-backup" role="menuitem" onclick="runBackupNow();closeSysMenu();" title="生成 .db 备份到 data/backups/auto">立即备份</button>
               <div class="sys-menu-divider" id="sys-menu-divider-1"></div>
               <button type="button" class="sys-menu-item" id="sys-menu-shortcuts" role="menuitem" onclick="openShortcutsModal();closeSysMenu();">快捷键面板</button>
               <button type="button" class="sys-menu-item" id="sys-menu-models" role="menuitem" onclick="openModelConfigModal();closeSysMenu();">模型配置中心</button>
@@ -1197,7 +1122,7 @@
           <div class="model-actions">
             <button class="btn btn-secondary" id="model-test-btn" type="button" onclick="testModelConnection()">🔌 测试连通性</button>
             <button class="btn-plain" id="model-save-btn" type="button" onclick="saveModelConfig()">💾 保存配置</button>
-            <button class="model-quick-link" id="model-quick-key-btn" type="button" onclick="openQuickApiKeyFromModel()">⚙️ 快速设置 .env Key</button>
+
           </div>
         </div>
       </div>
@@ -1245,72 +1170,34 @@
   </div>
 
 
-  <!-- V1.62：系统管理面板（用户与团队 / 备份与运维） -->
-  <div id="system-admin-modal" class="modal-mask" onclick="if (event.target === this) closeSystemAdmin();">
+  <!-- V1.73：账号管理（仅新建账号 / 重置密码） -->
+  <div id="system-admin-modal" class="modal-mask" onclick="if (event.target === this) closeAccountModal();">
     <div class="modal-box sysadmin-box">
       <div class="modal-header">
-        <span>⚙️ 系统管理</span>
-        <button type="button" class="btn-link" onclick="closeSystemAdmin()" aria-label="关闭">✕</button>
+        <span>⚙️ 账号管理</span>
+        <button type="button" class="model-close-btn" onclick="closeAccountModal()" title="关闭" aria-label="关闭">×</button>
       </div>
       <div class="modal-body sysadmin-body">
-        <div class="sysadmin-tabs">
-          <button type="button" class="sysadmin-tab active" data-satab="users" onclick="switchSystemAdminTab('users')">用户与团队</button>
-          <button type="button" class="sysadmin-tab" data-satab="backups" onclick="switchSystemAdminTab('backups')">备份与运维</button>
+        <div class="sysadmin-toolbar">
+          <button type="button" class="btn btn-secondary" onclick="toggleCreateUserForm()">➕ 新建账号</button>
+          <button type="button" class="btn-link" onclick="loadSystemAdminUsers()">刷新</button>
+          <span id="sysadmin-user-status" class="sysadmin-status"></span>
         </div>
-
-        <div class="sysadmin-pane" data-sapane="users">
-          <div class="sysadmin-toolbar">
-            <button type="button" class="btn btn-secondary" onclick="toggleCreateUserForm()">➕ 新建账号</button>
-            <div class="sysadmin-inline">
-              <input id="new-team-name" class="form-input" style="width: 180px;" type="text" placeholder="新团队名称" />
-              <button type="button" class="btn btn-plain" onclick="createTeam()">创建团队</button>
-            </div>
-            <button type="button" class="btn-link" onclick="loadSystemAdminUsers()">刷新</button>
-            <span id="sysadmin-user-status" class="sysadmin-status"></span>
+        <div id="sysadmin-create-user" style="display:none; border:1px solid #e5e7eb; border-radius:10px; padding:12px; margin-bottom:12px;">
+          <div class="model-form-row">
+            <div class="form-group"><label class="form-label" for="new-user-username">账号（手机号 / 邮箱）</label><input id="new-user-username" class="form-input" type="text" /></div>
+            <div class="form-group"><label class="form-label" for="new-user-password">初始密码（≥6 位）</label><input id="new-user-password" class="form-input" type="text" /></div>
           </div>
-          <div id="sysadmin-create-user" style="display:none; border:1px solid #e5e7eb; border-radius:10px; padding:12px; margin-bottom:12px;">
-            <div class="model-form-row">
-              <div class="form-group"><label class="form-label" for="new-user-username">账号（手机号 / 邮箱）</label><input id="new-user-username" class="form-input" type="text" /></div>
-              <div class="form-group"><label class="form-label" for="new-user-password">初始密码（≥6 位）</label><input id="new-user-password" class="form-input" type="text" /></div>
-            </div>
-            <div class="model-form-row">
-              <div class="form-group"><label class="form-label" for="new-user-role">角色</label>
-                <select id="new-user-role" class="form-input"><option value="user">普通用户</option><option value="teamadmin">团队管理员</option></select>
-              </div>
-              <div class="form-group"><label class="form-label" for="new-user-team">团队</label><select id="new-user-team" class="form-input"><option value="">（无）</option></select></div>
-            </div>
-            <div style="display:flex; gap:8px;">
-              <button type="button" class="btn-plain" onclick="submitCreateUser()">创建</button>
-              <button type="button" class="btn-link" onclick="toggleCreateUserForm(false)">取消</button>
-            </div>
-          </div>
-          <div class="sysadmin-table-wrap">
-            <table class="table sysadmin-table">
-              <thead><tr><th>账号</th><th>角色</th><th>团队</th><th>状态</th><th>最后登录</th><th>操作</th></tr></thead>
-              <tbody id="sysadmin-user-tbody"><tr><td colspan="6" style="text-align:center;color:#909399;">加载中...</td></tr></tbody>
-            </table>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn-plain" onclick="submitCreateUser()">创建</button>
+            <button type="button" class="btn-link" onclick="toggleCreateUserForm(false)">取消</button>
           </div>
         </div>
-
-        <div class="sysadmin-pane" data-sapane="backups" style="display:none;">
-          <div class="sysadmin-toolbar">
-            <button type="button" class="btn btn-secondary" onclick="runBackupNow()">立即备份</button>
-            <button type="button" class="btn btn-plain" onclick="exportBackup('business')">导出业务数据</button>
-            <button type="button" class="btn btn-plain" onclick="exportBackup('full')">导出全量（含账号）</button>
-            <button type="button" class="btn btn-plain" onclick="document.getElementById('backup-import-file').click()">导入备份</button>
-            <button type="button" class="btn btn-plain" onclick="pruneBackupNow()" title="按当前策略保留最新备份，删除更早备份与孤儿边车文件">清理旧备份</button>
-            <button type="button" class="btn-link" onclick="loadBackupList()">刷新</button>
-          </div>
-          <input type="file" id="backup-import-file" accept=".json,application/json" style="display: none;" onchange="handleBackupImport(event.target.files)" />
-          <div id="backup-policy" class="sysadmin-hint" style="margin-bottom:8px;"></div>
-          <div id="sysadmin-runtime" class="sysadmin-hint" style="margin-bottom:10px;"></div>
-          <div class="sysadmin-table-wrap">
-            <table class="table sysadmin-table">
-              <thead><tr><th>类型</th><th>文件</th><th>大小</th><th>时间</th></tr></thead>
-              <tbody id="backup-tbody"><tr><td colspan="4" style="text-align:center;color:#909399;">加载中...</td></tr></tbody>
-            </table>
-          </div>
-          <div class="sysadmin-hint" style="margin-top:10px;">全量备份包含 bcrypt 密码哈希与加密后的模型 Key，属敏感文件；跨机恢复模型 Key 需同时复制 data/.vault-key。</div>
+        <div class="sysadmin-table-wrap">
+          <table class="table sysadmin-table">
+            <thead><tr><th>账号</th><th>角色</th><th>最后登录</th><th>操作</th></tr></thead>
+            <tbody id="sysadmin-user-tbody"><tr><td colspan="4" style="text-align:center;color:#909399;">加载中...</td></tr></tbody>
+          </table>
         </div>
       </div>
     </div>
@@ -1472,8 +1359,8 @@
     let multiSelectMode = false;
     let selectedProjectIds = [];
     let currentUserInfo = null;
-    window.isPublicProject = false;
-    window.readOnlyReason = '';
+
+
 
     function findProjectById(projectId) {
       for (const c of (typeof companies !== 'undefined' && Array.isArray(companies) ? companies : [])) {
@@ -1557,16 +1444,16 @@
         const d = await res.json();
         if (!d || !d.success) return;
         currentUserInfo = d.user;
-        const isManager = ['superadmin', 'teamadmin'].includes(d.user.role);
-        // V1.63：统一「系统管理」菜单按角色显示条目（v1.70 起审计日志入口已删除）
+        const isSuper = d.user.role === 'superadmin';
+        // V1.73：账号管理 / 立即备份仅超管可见
         const setVisible = (id, visible) => {
           const el = document.getElementById(id);
           if (el) el.style.display = visible ? 'block' : 'none';
         };
-        setVisible('sys-menu-users', isManager);
-        setVisible('sys-menu-backups', isManager);
+        setVisible('sys-menu-accounts', isSuper);
+        setVisible('sys-menu-backup', isSuper);
         const sysDivider = document.getElementById('sys-menu-divider-1');
-        if (sysDivider) sysDivider.style.display = isManager ? 'block' : 'none';
+        if (sysDivider) sysDivider.style.display = isSuper ? 'block' : 'none';
       } catch (e) { /* 静默 */ }
     }
     async function logoutSession() {
@@ -1600,36 +1487,6 @@
       if (ev.key === 'Escape') closeSysMenu();
     });
 
-
-    /** V1.62：只读模式（公共参考项目），以服务端 can_write 为准 */
-    function setPublicProjectMode(project) {
-      const readOnly = !!(project && Number(project.can_write) === 0);
-      window.isPublicProject = readOnly;
-      window.readOnlyReason = project && Number(project.is_public) === 1 ? 'public' : '';
-      document.body.classList.toggle('public-readonly', readOnly);
-      const badge = document.getElementById('public-badge');
-      if (badge) {
-        badge.style.display = readOnly ? 'inline-flex' : 'none';
-        badge.innerText = '公共参考项目 · 只读';
-      }
-      ['val-system'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.readOnly = readOnly;
-      });
-      ['generate-snapshot-btn', 'polish-system'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.disabled = readOnly;
-      });
-    }
-    /** 所有写操作统一前置拦截（公共参考项目禁止修改） */
-    function guardPublicProject() {
-      if (window.isPublicProject) {
-        showToast('无权修改公共项目');
-        return true;
-      }
-      return false;
-    }
-    window.guardPublicProject = guardPublicProject;
 
     /** 草稿实时备份（localStorage），切换 Tab / 项目不丢内容 */
     function saveEditorDrafts(projectId) {
@@ -1694,7 +1551,6 @@
     window.handleTreeItemClick = handleTreeItemClick;
     async function batchDeleteTreeSelection() {
       if (selectedProjectIds.length === 0) return showToast('请先勾选项目');
-      if (window.isPublicProject) return showToast('无权修改公共项目');
       const ids = selectedProjectIds.slice();
       openConfirmModal('批量删除项目', `确认删除选中的 ${ids.length} 个项目？（含其知识库与提交记录将无法访问）`, async () => {
         closeModal();
@@ -1854,7 +1710,7 @@
       document.getElementById('main-content').style.display = '';
       document.getElementById('empty-state').style.display = 'none';
       setTabsEnabled(true);
-      setPublicProjectMode(findProjectById(id));
+
       switchTab('edit');
       resetKbSelection();
       renderTree();
@@ -1893,7 +1749,6 @@
     // 1. 生成快照（并发保护：生成中忽略重复触发，Ctrl+S 与按钮共用）
     let snapshotPending = false;
     async function generateSnapshot() {
-      if (guardPublicProject()) return;
       if (!activeProjectId) {
         showToast('请先选择一个项目');
         return;
@@ -1960,7 +1815,7 @@
       const batchBtn = document.getElementById('kb-batch-delete-btn');
       const selectAll = document.getElementById('select-all-kb');
       if (countEl) countEl.innerText = '已选 ' + selectedKbIds.length + ' 项';
-      if (batchBtn) batchBtn.disabled = selectedKbIds.length === 0 || window.isPublicProject;
+        if (batchBtn) batchBtn.disabled = selectedKbIds.length === 0;
       if (selectAll) {
         const visibleIds = Array.from(document.querySelectorAll('#kb-list-container .kb-item-checkbox')).map((cb) => cb.getAttribute('data-id'));
         selectAll.checked = visibleIds.length > 0 && visibleIds.every((id) => selectedKbIds.indexOf(id) >= 0);
@@ -1988,7 +1843,6 @@
     }
     /** 批量删除知识条目：⚠️ 必须串行 await，禁止 Promise.all；删除期间全屏 Loading 防乱点 */
     async function batchDeleteKb() {
-      if (guardPublicProject()) return;
       if (selectedKbIds.length === 0) return showToast('请先勾选知识条目');
       const ids = selectedKbIds.slice();
       openConfirmModal('批量删除知识库', `确认删除选中的 ${ids.length} 条知识条目？该操作不可撤销。`, async () => {
@@ -2120,7 +1974,6 @@
     }
     /** 点击「导入知识库」直接选择文件（仅 .md / .txt；一文件 = 一条记录） */
     function pickKbFiles() {
-      if (guardPublicProject()) return;
       const input = document.getElementById('kb-import-files');
       if (input) input.click();
     }
@@ -2265,7 +2118,6 @@
 
     /** 💾 保存知识条目修改：POST /api/kb/update {id, title, content}；成功后刷新列表（搜索词保留） */
     async function saveKbEdit() {
-      if (guardPublicProject()) return;
       if (kbEditSaving) return;
       if (!editingKbId) { setKbEditError('缺少条目 ID'); return; }
       const titleEl = document.getElementById('kb-edit-title');
@@ -2348,8 +2200,7 @@
         tbody.innerHTML = pageRows.map((snap) => {
           const checked = selectedSnapshotIds.includes(snap.id) ? 'checked' : '';
           const remark = (snap.remark || '').trim();
-          // v1.65：版本备注可在列表内手动编辑（只读项目不渲染入口，后端仍 403 兜底）
-          const canEditRemark = !window.isPublicProject;
+          const canEditRemark = true;
           const remarkInner = remark
             ? `<span title="${escapeHtml(remark)}${canEditRemark ? '（点击编辑）' : ''}">${escapeHtml(remark)}</span>`
             : `<span class="snap-remark-empty" title="${canEditRemark ? '点击编辑版本备注' : ''}">${canEditRemark ? '✏️ 添加备注' : '—'}</span>`;
@@ -2394,7 +2245,6 @@
 
     /** v1.65：手动编辑提交记录的「版本备注」（复用全局 #modal-input；空串 = 清除备注） */
     function editSnapshotRemark(id) {
-      if (guardPublicProject()) return;
       const snap = (allSnapshots || []).find((s) => s.id === id);
       if (!snap) { showToast('提交记录不存在'); return; }
       const current = String(snap.remark || '').trim();
@@ -2936,7 +2786,6 @@
       if (!targetItem) return;
 
       const isPinned = Number(targetItem.pinned) === 1;
-      const isManager = !!(currentUserInfo && ['superadmin', 'teamadmin'].includes(currentUserInfo.role));
       let menuHtml = '';
 
       if (type === 'company') {
@@ -2952,7 +2801,6 @@
         menuHtml = `
           <div class="dropdown-item" onclick="togglePin('${id}', ${isPinned ? 'false' : 'true'})">📌 ${isPinned ? '取消置顶' : '置顶'}</div>
           <div class="dropdown-item" onclick="cloneProject('${id}')">📄 克隆项目</div>
-          ${isManager ? `<div class="dropdown-item" onclick="openProjectTransfer('${id}')">👤 移交所有权…</div>` : ''}
           <div class="dropdown-item" onclick="enterMultiSelectMode()">☑️ 多选</div>
           <div class="dropdown-item" onclick="openEditModal('project', '${id}', '${targetItem.name}')">✏️ 重命名</div>
           <div class="dropdown-divider"></div>
@@ -3305,83 +3153,6 @@
     document.getElementById('modal-confirm-btn').onclick = () => { if (modalCallback) modalCallback(); };
     document.getElementById('modal-input').onkeydown = (e) => { if (e.key === 'Enter') { if (modalCallback) modalCallback(); } };
 
-    // ==================== 模块五：API Key 设置（Header 齿轮） ====================
-    /** 打开 API Key 设置弹窗：GET 当前 masked 配置 → 输入新 Key → POST 保存（空值保持原值） */
-    let apiKeySaving = false;
-    async function openApiKeyModal() {
-      closeMenu();
-      const modal = document.getElementById('global-modal');
-      const titleEl = document.getElementById('modal-title');
-      const messageEl = document.getElementById('modal-message');
-      const inputEl = document.getElementById('modal-input');
-      const inputContainer = document.getElementById('modal-input-container');
-      const confirmBtn = document.getElementById('modal-confirm-btn');
-      titleEl.innerText = '⚙️ API Key 设置';
-      titleEl.style.color = '#303133';
-      messageEl.style.display = 'block';
-      messageEl.style.maxHeight = '';
-      messageEl.style.overflowY = '';
-      messageEl.style.textAlign = 'left';
-      messageEl.innerHTML = '<span style="color: #6b7280;">正在读取当前配置…</span>';
-      document.getElementById('modal-company-select-container').style.display = 'none';
-      inputContainer.style.display = 'block';
-      // 复用 #modal-input：密码框，绝不回显完整 Key
-      inputEl.type = 'password';
-      inputEl.value = '';
-      inputEl.placeholder = '输入新的 DeepSeek API Key（留空则保持不变）';
-      confirmBtn.className = 'btn-plain';
-      confirmBtn.style.background = '';
-      confirmBtn.disabled = false;
-      confirmBtn.innerText = '确定';
-      modal.style.display = 'flex';
-
-      let info = null;
-      try {
-        const res = await safeFetchJson(`/api/settings/api-key`);
-        info = res && res.success ? res.data : null;
-      } catch (e) {
-        info = null;
-      }
-      if (getComputedStyle(modal).display === 'none') return; // 读取期间用户已关闭弹窗
-      const hasKey = !!(info && info.has_key);
-      const masked = info && info.masked ? escapeHtml(String(info.masked)) : '';
-      const source = info && info.source ? `（来源：${escapeHtml(String(info.source))}）` : '';
-      messageEl.innerHTML = `当前 Key：<b>${hasKey ? (masked || '已配置') : '未配置'}</b>　${hasKey ? '✅ 已配置' : '⚠️ 未配置'}${source}<br>`
-        + '<span style="color: #6b7280; font-size: 12px;">留空保存表示保持不变；保存后立即生效，无需重启。完整 Key 不会展示，请直接输入新的值。</span>';
-      inputEl.focus();
-
-      modalCallback = async () => {
-        if (apiKeySaving) return;
-        const value = inputEl.value.trim();
-        apiKeySaving = true;
-        const originalText = confirmBtn.innerText || '确定';
-        confirmBtn.disabled = true;
-        confirmBtn.classList.add('loading');
-        confirmBtn.innerText = '保存中...';
-        try {
-          const d = await safeFetchJson(`/api/settings/api-key`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ api_key: value })
-          });
-          if (d && d.success) {
-            showToast(d.message || (d.updated ? 'API Key 已更新，立即生效' : 'API Key 未变更（留空保持）'));
-            closeModal();
-          } else {
-            showToast((d && (d.error || d.message)) || '保存失败，请检查 Key 格式');
-          }
-        } catch (e) {
-          showToast((e && e.message) || '保存失败，请检查 Key 格式');
-        } finally {
-          apiKeySaving = false;
-          confirmBtn.disabled = false;
-          confirmBtn.classList.remove('loading');
-          confirmBtn.innerText = originalText;
-        }
-      };
-    }
-    window.openApiKeyModal = openApiKeyModal;
-
     // ==================== V3.0 阶段二：模型配置中心（多模型配置 / masked / 测试连通性） ====================
     // v1.70：模型配置中心只保留 DeepSeek
     const MODEL_PROVIDER_PRESETS = {
@@ -3496,7 +3267,7 @@
         const titleRow = document.createElement('div');
         titleRow.className = 'model-item-title';
         const nameSpan = document.createElement('span');
-        nameSpan.textContent = model.model_name || model.display_name || '(未命名模型)';
+        nameSpan.textContent = model.model_name || '(未命名模型)';
         const badge = document.createElement('span');
         badge.className = 'model-item-badge' + (model.is_active ? '' : ' inactive');
         badge.textContent = model.is_active ? '激活中' : '未激活';
@@ -3643,13 +3414,6 @@
     }
     window.saveModelConfig = saveModelConfig;
 
-    /** 模型弹窗内「快速设置 .env Key」→ 复用原 API Key 弹窗 */
-    function openQuickApiKeyFromModel() {
-      closeModelConfigModal();
-      openApiKeyModal();
-    }
-    window.openQuickApiKeyFromModel = openQuickApiKeyFromModel;
-
     /** V1.62：刷新试用状态条（每次打开模型中心时与服务端对齐） */
     async function refreshModelTrialBar() {
       let count = currentUserInfo ? Number(currentUserInfo.trial_count) || 0 : 0;
@@ -3764,7 +3528,7 @@
           () => { if (isVisible(document.getElementById('shortcuts-modal'))) { closeShortcutsModal(); return true; } return false; },
           () => { if (isVisible(document.getElementById('kb-edit-modal'))) { closeKbEditModal(); return true; } return false; },
           () => { if (isVisible(document.getElementById('clone-project-modal'))) { closeCloneModal(); return true; } return false; },
-          () => { if (isVisible(document.getElementById('system-admin-modal'))) { closeSystemAdmin(); return true; } return false; },
+          () => { if (isVisible(document.getElementById('system-admin-modal'))) { closeAccountModal(); return true; } return false; },
           () => { if (isVisible(document.getElementById('model-config-modal'))) { closeModelConfigModal(); return true; } return false; },
           () => { if (isVisible(document.getElementById('global-modal'))) { closeModal(); return true; } return false; },
           () => { if (isVisible(document.getElementById('global-dropdown'))) { closeMenu(); return true; } return false; },
@@ -4037,7 +3801,6 @@
     let polishingLayer = null;
 
     async function polishLayer(layer) {
-      if (guardPublicProject()) return;
       if (polishingLayer) return;
       const textarea = document.getElementById('val-' + layer.toLowerCase());
       if (!textarea) return;
@@ -4134,104 +3897,14 @@
     }
     window.closeShortcutsModal = closeShortcutsModal;
 
-    // ==================== V4.0 阶段三：备份导出 / 导入（全表替换语义） ====================
-    /** V1.62：导出备份（business=业务数据；full=含账号/团队） */
-    async function exportBackup(scope) {
-      const exportScope = scope === 'full' ? 'full' : 'business';
-      if (exportScope === 'full') {
-        openConfirmModal(
-          '导出全量备份（含账号）',
-          '全量备份包含所有账号（bcrypt 哈希）与团队信息，属于敏感文件，请妥善保管。确认导出？',
-          () => { closeModal(); doExportBackup('full'); }
-        );
-        return;
-      }
-      await doExportBackup('business');
-    }
-    async function doExportBackup(exportScope) {
-      const btn = document.getElementById('backup-export-btn');
-      if (btn) btn.disabled = true;
-      try {
-        const d = await safeFetchJson('/api/backup/export?scope=' + exportScope);
-        if (!d || !d.tables || typeof d.tables !== 'object') throw new Error('备份数据格式异常');
-        const tableNames = Object.keys(d.tables);
-        const totalRows = tableNames.reduce((sum, name) => sum + (Array.isArray(d.tables[name]) ? d.tables[name].length : 0), 0);
-        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-        const blob = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `newrock-ai-workbench-backup-${exportScope}-${stamp}.json`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
-        showToast(`备份已导出（${exportScope === 'full' ? '全量' : '业务数据'}，${tableNames.length} 张表 / ${totalRows} 条记录）`);
-      } catch (e) {
-        showToast((e && e.message) || '备份导出失败');
-      } finally {
-        if (btn) btn.disabled = false;
-      }
-    }
-    window.exportBackup = exportBackup;
-    window.doExportBackup = doExportBackup;
-
-    /** 📥 导入备份：读文件 → JSON.parse → 基础结构检查 → 手写确认框 → POST /api/backup/import（后端严格校验+事务回滚） */
-    async function handleBackupImport(fileList) {
-      const input = document.getElementById('backup-import-file');
-      const file = fileList && fileList[0];
-      if (input) input.value = '';
-      if (!file) return;
-      let parsed = null;
-      try {
-        const text = await file.text();
-        parsed = JSON.parse(text);
-      } catch (e) {
-        showToast('导入失败：文件不是合法 JSON');
-        return;
-      }
-      if (!parsed || typeof parsed !== 'object' || !parsed.tables || typeof parsed.tables !== 'object' || Array.isArray(parsed.tables)) {
-        showToast('导入失败：备份缺少 tables 对象，不是有效备份文件');
-        return;
-      }
-      const tableNames = Object.keys(parsed.tables);
-      const totalRows = tableNames.reduce((sum, name) => sum + (Array.isArray(parsed.tables[name]) ? parsed.tables[name].length : 0), 0);
-      const isFull = parsed.scope === 'full' || Number(parsed.version) >= 2;
-      const scopeText = isFull ? '全量（会同时替换账号、团队与权限，导入后可能需要重新登录）' : '业务数据（账号体系保持不变）';
-      openConfirmModal(
-        '⚠️ 导入备份（覆盖当前数据）',
-        `即将用备份文件「${file.name}」替换当前数据：${tableNames.length} 张表 / ${totalRows} 条记录。\n类型：${scopeText}\n后端会在事务内替换并在失败时回滚，是否继续？`,
-        async () => {
-          const d = await safeFetchJson('/api/backup/import', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(parsed),
-          });
-          if (d && d.success) {
-            const warn = Array.isArray(d.warnings) && d.warnings.length ? '；' + d.warnings.join('；') : '';
-            showToast((d.message || '备份导入成功') + warn);
-            closeModal();
-            if (d.relogin_required) { setTimeout(() => { window.location.href = '/login.html'; }, 1200); return; }
-            await fetchData();
-            setTimeout(() => location.reload(), 900);
-          } else {
-            showToast((d && (d.error || d.message)) || '备份导入失败（已回滚）');
-          }
-        }
-      );
-    }
-    window.handleBackupImport = handleBackupImport;
-
-    // ==================== V1.62：系统管理面板（用户 / 权限 / 授权 / 备份） ====================
-    let systemAdminTab = 'users';
+    // ==================== V1.73：账号管理（新建账号 / 重置密码） ====================
     let systemAdminUsers = [];
-    let systemAdminTeams = [];
 
-    function isManagerRole() {
-      return !!(currentUserInfo && ['superadmin', 'teamadmin'].includes(currentUserInfo.role));
+    function isSuperAdminRole() {
+      return !!(currentUserInfo && currentUserInfo.role === 'superadmin');
     }
     function roleLabel(role) {
-      if (role === 'superadmin') return '超级管理员';
-      if (role === 'teamadmin') return '团队管理员';
-      return '普通用户';
+      return role === 'superadmin' ? '超级管理员' : '普通用户';
     }
     function formatDateTime(iso) {
       if (!iso) return '—';
@@ -4239,46 +3912,29 @@
       return isNaN(d.getTime()) ? String(iso) : d.toLocaleString('zh-CN');
     }
 
-    function openSystemAdmin(tab) {
-      if (!isManagerRole()) { showToast('需要管理权限'); return; }
+    function openAccountModal() {
+      if (!isSuperAdminRole()) { showToast('需要超级管理员权限'); return; }
       const modal = document.getElementById('system-admin-modal');
       if (!modal) return;
       toggleCreateUserForm(false);
-      const teamNameEl = document.getElementById('new-team-name');
-      if (teamNameEl) teamNameEl.value = '';
       modal.style.display = 'flex';
-      loadSystemAdminUsers().then(() => switchSystemAdminTab(tab || 'users'));
+      loadSystemAdminUsers();
     }
-    window.openSystemAdmin = openSystemAdmin;
+    window.openAccountModal = openAccountModal;
 
-    function closeSystemAdmin() {
+    function closeAccountModal() {
       const modal = document.getElementById('system-admin-modal');
       if (modal) modal.style.display = 'none';
     }
-    window.closeSystemAdmin = closeSystemAdmin;
-
-    function switchSystemAdminTab(tab) {
-      systemAdminTab = tab;
-      document.querySelectorAll('.sysadmin-tab').forEach(function (btn) {
-        btn.classList.toggle('active', btn.getAttribute('data-satab') === tab);
-      });
-      document.querySelectorAll('.sysadmin-pane').forEach(function (pane) {
-        pane.style.display = pane.getAttribute('data-sapane') === tab ? '' : 'none';
-      });
-      if (tab === 'users') loadSystemAdminUsers();
-      else if (tab === 'backups') loadBackupList();
-    }
-    window.switchSystemAdminTab = switchSystemAdminTab;
+    window.closeAccountModal = closeAccountModal;
 
     async function loadSystemAdminUsers() {
       const statusEl = document.getElementById('sysadmin-user-status');
       if (statusEl) statusEl.innerText = '加载中…';
       try {
-        const results = await Promise.all([safeFetchJson('/api/admin/users'), safeFetchJson('/api/teams')]);
-        systemAdminUsers = results[0] && results[0].success && Array.isArray(results[0].data) ? results[0].data : [];
-        systemAdminTeams = results[1] && results[1].success && Array.isArray(results[1].data) ? results[1].data : [];
+        const d = await safeFetchJson('/api/admin/users');
+        systemAdminUsers = d && d.success && Array.isArray(d.data) ? d.data : [];
         renderSystemAdminUsers();
-        renderCreateUserOptions();
         if (statusEl) statusEl.innerText = '共 ' + systemAdminUsers.length + ' 个账号';
       } catch (e) {
         if (statusEl) statusEl.innerText = '加载失败：' + (e.message || e);
@@ -4290,55 +3946,18 @@
       const tbody = document.getElementById('sysadmin-user-tbody');
       if (!tbody) return;
       if (!systemAdminUsers.length) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#909399;">暂无账号</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#909399;">暂无账号</td></tr>';
         return;
       }
       tbody.innerHTML = systemAdminUsers.map(function (u) {
         const isSelf = !!(currentUserInfo && u.id === currentUserInfo.id);
-        const canManage = !isSelf && u.role !== 'superadmin';
-        const statusPill = u.status === 'disabled'
-          ? '<span class="status-pill status-disabled">已禁用</span>'
-          : '<span class="status-pill status-active">正常</span>';
-        const buttons = [];
-        if (u.role !== 'superadmin') {
-          buttons.push('<button type="button" class="btn-link" onclick="adminResetPassword(\'' + u.id + '\')">重置密码</button>');
-        }
-        if (canManage) {
-          buttons.push(u.status === 'disabled'
-            ? '<button type="button" class="btn-link" onclick="setUserStatus(\'' + u.id + '\', \'active\')">启用</button>'
-            : '<button type="button" class="btn-link" style="color:#d9534f;" onclick="setUserStatus(\'' + u.id + '\', \'disabled\')">禁用</button>');
-          buttons.push('<button type="button" class="btn-link" onclick="kickUser(\'' + u.id + '\')">强制下线</button>');
-          if (currentUserInfo && currentUserInfo.role === 'superadmin') {
-            buttons.push('<button type="button" class="btn-link" onclick="editUserRole(\'' + u.id + '\')">编辑角色</button>');
-            buttons.push('<button type="button" class="btn-link" style="color:#d9534f;" onclick="deleteUserAccount(\'' + u.id + '\')">删除</button>');
-          }
-        }
         return '<tr>'
           + '<td>' + escapeHtml(u.username) + (isSelf ? '（我）' : '') + '</td>'
           + '<td>' + roleLabel(u.role) + '</td>'
-          + '<td>' + escapeHtml(u.team_name || '—') + '</td>'
-          + '<td>' + statusPill + '</td>'
           + '<td>' + escapeHtml(formatDateTime(u.last_login_at)) + '</td>'
-          + '<td>' + (buttons.join('') || '—') + '</td>'
+          + '<td><button type="button" class="btn-link" onclick="adminResetPassword(\'' + u.id + '\')">重置密码</button></td>'
           + '</tr>';
       }).join('');
-    }
-
-    function renderCreateUserOptions() {
-      const teamSel = document.getElementById('new-user-team');
-      if (teamSel) {
-        const options = ['<option value="">（无）</option>'].concat(systemAdminTeams.map(function (t) {
-          return '<option value="' + t.id + '">' + escapeHtml(t.name || t.id) + '</option>';
-        }));
-        teamSel.innerHTML = options.join('');
-        if (currentUserInfo && currentUserInfo.role === 'teamadmin' && currentUserInfo.team_id) teamSel.value = currentUserInfo.team_id;
-      }
-      const roleSel = document.getElementById('new-user-role');
-      if (roleSel) {
-        const isSuper = !!(currentUserInfo && currentUserInfo.role === 'superadmin');
-        roleSel.disabled = !isSuper;
-        if (!isSuper) roleSel.value = 'user';
-      }
     }
 
     function toggleCreateUserForm(force) {
@@ -4358,14 +3977,7 @@
     async function submitCreateUser() {
       const username = (document.getElementById('new-user-username') || {}).value || '';
       const password = (document.getElementById('new-user-password') || {}).value || '';
-      const roleSel = document.getElementById('new-user-role');
-      const teamSel = document.getElementById('new-user-team');
-      const payload = {
-        username: username.trim(),
-        password: password,
-        role: roleSel ? roleSel.value : 'user',
-        team_id: teamSel ? teamSel.value : '',
-      };
+      const payload = { username: username.trim(), password: password };
       if (!payload.username) { showToast('请填写账号'); return; }
       if (payload.password.length < 6) { showToast('初始密码至少 6 位'); return; }
       try {
@@ -4383,25 +3995,6 @@
     }
     window.submitCreateUser = submitCreateUser;
 
-    async function createTeam() {
-      const input = document.getElementById('new-team-name');
-      const name = input ? input.value.trim() : '';
-      if (!name) { showToast('请填写团队名称'); return; }
-      try {
-        const d = await safeFetchJson('/api/teams/create', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }),
-        });
-        if (d && d.success) {
-          showToast('团队已创建');
-          if (input) input.value = '';
-          await loadSystemAdminUsers();
-        } else {
-          showToast((d && (d.error || d.message)) || '创建团队失败');
-        }
-      } catch (e) { showToast((e && e.message) || '创建团队失败'); }
-    }
-    window.createTeam = createTeam;
-
     function adminResetPassword(id) {
       const user = systemAdminUsers.find(function (u) { return u.id === id; });
       openConfirmModal('重置密码', '确认把「' + (user ? user.username : id) + '」的密码重置为 123456？该账号在线会话会立即失效。', async function () {
@@ -4416,289 +4009,22 @@
     }
     window.adminResetPassword = adminResetPassword;
 
-    function setUserStatus(id, status) {
-      const user = systemAdminUsers.find(function (u) { return u.id === id; });
-      const label = user ? user.username : id;
-      const text = status === 'disabled'
-        ? '确认禁用「' + label + '」？该账号会立即被踢下线且无法登录，数据保留。'
-        : '确认启用「' + label + '」？';
-      openConfirmModal(status === 'disabled' ? '禁用账号' : '启用账号', text, async function () {
-        try {
-          const d = await safeFetchJson('/api/admin/users/status', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: id, status: status }),
-          });
-          closeModal();
-          showToast(d && d.success ? (d.message || '已更新') : ((d && (d.error || d.message)) || '操作失败'));
-          if (d && d.success) await loadSystemAdminUsers();
-        } catch (e) { closeModal(); showToast((e && e.message) || '操作失败'); }
-      });
-    }
-    window.setUserStatus = setUserStatus;
-
-    function kickUser(id) {
-      const user = systemAdminUsers.find(function (u) { return u.id === id; });
-      openConfirmModal('强制下线', '确认强制下线「' + (user ? user.username : id) + '」？该账号下次请求需重新登录。', async function () {
-        try {
-          const d = await safeFetchJson('/api/admin/users/kick', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: id }),
-          });
-          closeModal();
-          showToast(d && d.success ? (d.message || '已强制下线') : ((d && (d.error || d.message)) || '操作失败'));
-        } catch (e) { closeModal(); showToast((e && e.message) || '操作失败'); }
-      });
-    }
-    window.kickUser = kickUser;
-
-    function deleteUserAccount(id) {
-      const user = systemAdminUsers.find(function (u) { return u.id === id; });
-      openConfirmModal('删除账号', '确认删除「' + (user ? user.username : id) + '」？若无业务数据将直接删除；若有数据，下一步可选择「移交数据」或「连同数据彻底删除」。', async function () {
-        try {
-          const d = await safeFetchJson('/api/admin/users/delete', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: id }),
-          });
-          closeModal();
-          if (d && d.success) {
-            showToast(d.message || '账号已删除');
-            await loadSystemAdminUsers();
-          } else if (d && d.code === 'USER_HAS_DATA' && d.counts) {
-            promptForceDeleteUser(id, d.counts);
-          } else {
-            showToast((d && (d.error || d.message)) || '删除失败');
-          }
-        } catch (e) { closeModal(); showToast((e && e.message) || '删除失败'); }
-      });
-    }
-    window.deleteUserAccount = deleteUserAccount;
-
-    // ---------- V1.63：项目所有权移交 ----------
-    async function openProjectTransfer(projectId) {
-      closeMenu();
-      if (!projectId) { showToast('项目 ID 无效'); return; }
-      try {
-        const d = await safeFetchJson('/api/projects/transfer/candidates?project_id=' + encodeURIComponent(projectId));
-        if (!d || !d.success) { showToast((d && (d.error || d.message)) || '加载可移交用户失败'); return; }
-        const users = Array.isArray(d.data) ? d.data : [];
-        if (users.length === 0) { showToast('暂无可移交的用户（同团队无其他账号）'); return; }
-        const project = findProjectById(projectId);
-        const mask = document.createElement('div');
-        mask.className = 'modal-mask';
-        mask.style.display = 'flex';
-        mask.onclick = function (ev) { if (ev.target === mask) mask.remove(); };
-        const box = document.createElement('div');
-        box.className = 'modal-box';
-        box.style.width = '460px';
-        box.innerHTML = '<div class="modal-header">👤 移交项目所有权</div>'
-          + '<div class="modal-body">'
-          + '<div class="sysadmin-hint" style="margin-bottom:8px;">项目：' + escapeHtml(project ? (project.name || projectId) : projectId) + '。移交后，原所有者将不再看到该项目，知识库与提交记录归属一并变更。</div>'
-          + '<div class="sysadmin-list">' + users.map(function (u, index) {
-            return '<label class="sysadmin-check"><input type="radio" name="transfer-target" value="' + u.id + '"' + (index === 0 ? ' checked' : '') + ' /> ' + escapeHtml(u.username) + (u.team_name ? ' · ' + escapeHtml(u.team_name) : '') + '</label>';
-          }).join('') + '</div>'
-          + '</div>'
-          + '<div class="modal-footer"><button type="button" class="btn btn-link" data-act="cancel">取消</button><button type="button" class="btn-plain" data-act="ok">确认移交</button></div>';
-        mask.appendChild(box);
-        document.body.appendChild(mask);
-        box.querySelector('[data-act="cancel"]').onclick = function () { mask.remove(); };
-        box.querySelector('[data-act="ok"]').onclick = async function () {
-          const checked = box.querySelector('input[name="transfer-target"]:checked');
-          if (!checked) { showToast('请选择接收人'); return; }
-          try {
-            const res = await safeFetchJson('/api/projects/transfer', {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ project_id: projectId, target_user_id: checked.value }),
-            });
-            if (res && res.success) {
-              mask.remove();
-              showToast(res.message || '移交成功');
-              if (activeProjectId === projectId) {
-                activeProjectId = '';
-                document.getElementById('main-content').style.display = 'none';
-                document.getElementById('empty-state').style.display = 'flex';
-                document.getElementById('current-name').innerText = '请选择左侧项目';
-              }
-              await fetchData();
-            } else {
-              showToast((res && (res.error || res.message)) || '移交失败');
-            }
-          } catch (e) { showToast((e && e.message) || '移交失败'); }
-        };
-      } catch (e) { showToast((e && e.message) || '加载可移交用户失败'); }
-    }
-    window.openProjectTransfer = openProjectTransfer;
-
-    // ---------- V1.63：用户角色 / 强制删除 ----------
-    function editUserRole(id) {
-      const user = systemAdminUsers.find(function (u) { return u.id === id; });
-      if (!user) { showToast('用户不存在，请刷新'); return; }
-      const teams = systemAdminTeams || [];
-      const mask = document.createElement('div');
-      mask.className = 'modal-mask';
-      mask.style.display = 'flex';
-      mask.onclick = function (ev) { if (ev.target === mask) mask.remove(); };
-      const box = document.createElement('div');
-      box.className = 'modal-box';
-      box.style.width = '420px';
-      box.innerHTML = '<div class="modal-header">编辑角色 / 团队</div>'
-        + '<div class="modal-body">'
-        + '<div class="form-group"><label class="form-label">账号</label><div>' + escapeHtml(user.username) + '</div></div>'
-        + '<div class="form-group"><label class="form-label">角色</label><select id="edit-user-role" class="form-input"><option value="user">普通用户</option><option value="teamadmin">团队管理员</option></select></div>'
-        + '<div class="form-group"><label class="form-label">团队</label><select id="edit-user-team" class="form-input"><option value="">（无）</option>'
-        + teams.map(function (t) { return '<option value="' + t.id + '">' + escapeHtml(t.name || t.id) + '</option>'; }).join('')
-        + '</select></div>'
-        + '<div class="sysadmin-hint">团队管理员必须选择团队；保存后该账号需要重新登录，权限立即生效。</div>'
-        + '</div>'
-        + '<div class="modal-footer"><button type="button" class="btn btn-link" data-act="cancel">取消</button><button type="button" class="btn-plain" data-act="ok">保存</button></div>';
-      mask.appendChild(box);
-      document.body.appendChild(mask);
-      const roleSel = box.querySelector('#edit-user-role');
-      const teamSel = box.querySelector('#edit-user-team');
-      roleSel.value = user.role === 'teamadmin' ? 'teamadmin' : 'user';
-      teamSel.value = user.team_id || '';
-      box.querySelector('[data-act="cancel"]').onclick = function () { mask.remove(); };
-      box.querySelector('[data-act="ok"]').onclick = async function () {
-        const role = roleSel.value;
-        const teamId = teamSel.value;
-        if (role === 'teamadmin' && !teamId) { showToast('团队管理员必须选择团队'); return; }
-        try {
-          const d = await safeFetchJson('/api/admin/users/role', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ user_id: id, role: role, team_id: teamId }),
-          });
-          if (d && d.success) {
-            mask.remove();
-            showToast(d.message || '角色已更新');
-            await loadSystemAdminUsers();
-          } else {
-            showToast((d && (d.error || d.message)) || '保存失败');
-          }
-        } catch (e) { showToast((e && e.message) || '保存失败'); }
-      };
-    }
-    window.editUserRole = editUserRole;
-
-    function promptForceDeleteUser(id, counts) {
-      const user = systemAdminUsers.find(function (u) { return u.id === id; });
-      const detail = counts ? Object.keys(counts).map(function (k) { return k + ' ' + counts[k]; }).join('，') : '';
-      const mask = document.createElement('div');
-      mask.className = 'modal-mask';
-      mask.style.display = 'flex';
-      mask.onclick = function (ev) { if (ev.target === mask) mask.remove(); };
-      const box = document.createElement('div');
-      box.className = 'modal-box';
-      box.style.width = '480px';
-      box.innerHTML = '<div class="modal-header">⚠️ 强制删除账号</div>'
-        + '<div class="modal-body">'
-        + '<div class="sysadmin-hint" style="margin-bottom:8px;">账号「' + escapeHtml(user ? user.username : id) + '」仍有业务数据：' + escapeHtml(detail) + '。请选择数据处理方式：</div>'
-        + '<label class="sysadmin-check" style="display:flex; margin-bottom:8px;"><input type="radio" name="force-delete-mode" value="transfer" checked /> 把业务数据移交给我（推荐，数据保留）</label>'
-        + '<label class="sysadmin-check" style="display:flex;"><input type="radio" name="force-delete-mode" value="delete" /> 连同业务数据一起删除（不可恢复）</label>'
-        + '</div>'
-        + '<div class="modal-footer"><button type="button" class="btn btn-link" data-act="cancel">取消</button><button type="button" class="btn-plain" style="color:#d9534f;" data-act="ok">确认强制删除</button></div>';
-      mask.appendChild(box);
-      document.body.appendChild(mask);
-      box.querySelector('[data-act="cancel"]').onclick = function () { mask.remove(); };
-      box.querySelector('[data-act="ok"]').onclick = async function () {
-        const modeEl = box.querySelector('input[name="force-delete-mode"]:checked');
-        const mode = modeEl ? modeEl.value : 'transfer';
-        try {
-          const d = await safeFetchJson('/api/admin/users/delete', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ user_id: id, force: true, data_mode: mode }),
-          });
-          if (d && d.success) {
-            mask.remove();
-            showToast(d.message || '账号已删除');
-            await loadSystemAdminUsers();
-            await fetchData();
-          } else {
-            showToast((d && (d.error || d.message)) || '删除失败');
-          }
-        } catch (e) { showToast((e && e.message) || '删除失败'); }
-      };
-    }
-    window.promptForceDeleteUser = promptForceDeleteUser;
-
-
-    // ---------- 备份与运维 ----------
-    let backupPolicyCache = null;
-    async function loadBackupList() {
-      const tbody = document.getElementById('backup-tbody');
-      const runtimeEl = document.getElementById('sysadmin-runtime');
-      try {
-        const results = await Promise.all([
-          safeFetchJson('/api/admin/backups'),
-          fetch('/api/health').then(function (res) { return res.json(); }).catch(function () { return null; }),
-        ]);
-        const rows = results[0] && results[0].success && Array.isArray(results[0].data) ? results[0].data : [];
-        const policy = results[0] && results[0].policy ? results[0].policy : null;
-        backupPolicyCache = policy;
-        const totals = results[0] && results[0].totals ? results[0].totals : null;
-        const nextAutoAt = results[0] ? results[0].next_auto_at : null;
-        if (tbody) {
-          tbody.innerHTML = rows.length ? rows.map(function (r) {
-            return '<tr><td>' + (r.kind === 'startup' ? '启动前快照' : '自动/手动') + '</td>'
-              + '<td>' + escapeHtml(r.name) + '</td>'
-              + '<td>' + Math.round(Number(r.size || 0) / 1024) + ' KB</td>'
-              + '<td>' + escapeHtml(formatDateTime(r.mtime)) + '</td></tr>';
-          }).join('') : '<tr><td colspan="4" style="text-align:center;color:#909399;">暂无备份（每日 ' + (policy ? policy.auto_hour : 10) + ':00 自动生成）</td></tr>';
-        }
-        const policyEl = document.getElementById('backup-policy');
-        if (policyEl) {
-          if (policy) {
-            const count = totals ? totals.count : rows.length;
-            const sizeText = totals ? (Number(totals.size_bytes || 0) / 1024 / 1024).toFixed(2) + ' MB' : '—';
-            const startupText = policy.startup_enabled ? ('启动前快照保留 ' + policy.startup_keep + ' 份') : '启动前快照已关闭';
-            const autoText = policy.auto_enabled ? ('每日 ' + policy.auto_hour + ':00 自动备份，保留 ' + policy.auto_keep + ' 份') : '自动备份已关闭';
-            const nextText = nextAutoAt ? ('下次自动：' + formatDateTime(nextAutoAt)) : (policy.auto_enabled ? '下次自动：待计算' : '下次自动：已关闭');
-            policyEl.innerText = '共 ' + count + ' 份 · ' + sizeText + ' · ' + startupText + ' · ' + autoText + ' · ' + nextText;
-          } else {
-            policyEl.innerText = '';
-          }
-        }
-        const health = results[1];
-        if (runtimeEl && health && health.success) {
-          runtimeEl.innerText = '版本 ' + health.version
-            + ' · 已运行 ' + Math.floor((Number(health.uptime_s) || 0) / 60) + ' 分钟'
-            + ' · 模式 ' + (health.mode === 'lan' ? '局域网' : '仅本机')
-            + ' · 数据库 ' + (health.db_ok ? '正常' : '异常')
-            + ' · 端口 ' + health.port;
-        }
-      } catch (e) {
-        if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="color:#c0392b;">加载失败：' + escapeHtml(e.message || '') + '</td></tr>';
-      }
-    }
-    window.loadBackupList = loadBackupList;
-
+    // ---------- 备份（v1.73：仅手动「立即备份」，文件落在 data/backups/auto） ----------
+    let backupRunning = false;
     async function runBackupNow() {
+      if (backupRunning) return;
+      backupRunning = true;
       try {
         const d = await safeFetchJson('/api/admin/backups/run', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
         });
-        if (d && d.success) {
-          showToast('备份已完成：' + (d.file || ''));
-          await loadBackupList();
-        } else {
-          showToast((d && (d.error || d.message)) || '备份失败');
-        }
+        if (d && d.success) showToast('备份已完成：' + (d.file || ''));
+        else showToast((d && (d.error || d.message)) || '备份失败');
       } catch (e) { showToast((e && e.message) || '备份失败'); }
+      finally { backupRunning = false; }
     }
     window.runBackupNow = runBackupNow;
 
-    /** V1.63.1：按策略清理旧备份（保留最新 N 份 + 清孤儿边车） */
-    async function pruneBackupNow() {
-      const policy = backupPolicyCache || {};
-      const autoKeep = Number(policy.auto_keep) || 7;
-      const startupText = policy.startup_enabled ? ('启动前快照：保留最新 ' + (Number(policy.startup_keep) || 3) + ' 份') : '启动前快照：已关闭（历史快照将全部清理）';
-      if (!confirm('按当前策略清理旧备份？\n' + startupText + '\n每日自动：保留最新 ' + autoKeep + ' 份\n清理后不可恢复。')) return;
-      try {
-        const d = await safeFetchJson('/api/admin/backups/prune', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-        if (d && d.success) {
-          showToast(d.message || '清理完成');
-          await loadBackupList();
-        } else {
-          showToast((d && (d.error || d.message)) || '清理失败');
-        }
-      } catch (e) { showToast((e && e.message) || '清理失败'); }
-    }
-    window.pruneBackupNow = pruneBackupNow;
 
 
     // ==================== V1.62：跨公司克隆（弹窗选择目标公司与快照复制模式） ====================

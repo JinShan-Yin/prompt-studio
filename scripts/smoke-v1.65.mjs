@@ -167,7 +167,7 @@ async function main() {
   const c = makeClient(lanPort);
   ok('局域网：私有 Host 放行', (await rawGet(lanPort, '/api/health', '192.168.1.9:' + lanPort)).status === 200);
   ok('局域网：恶意 Host 仍 403', (await rawGet(lanPort, '/api/health', 'evil.example.com')).status === 403);
-  ok('局域网：注册关闭', (await c.request('/api/auth/config')).body.data.register_enabled === false);
+  ok('V1.73 auth/config 不再下发注册开关', (await c.request('/api/auth/config')).body.data.register_enabled === undefined);
 
   // ---------- 3) 登录与基础数据 ----------
   const plainLogin = await login(c, 'admin', 'newrock123');
@@ -256,56 +256,29 @@ async function main() {
   ok('V1.70 已删除接口 POST|GET /api/eval/runs 返回 404', evalRunsPost.status === 404 && evalRunsGet.status === 404
     && !!evalRunsPost.body && !!evalRunsPost.body.error && !!evalRunsGet.body && !!evalRunsGet.body.error,
     JSON.stringify({ post: evalRunsPost.status, get: evalRunsGet.status }));
-  // ---------- V1.63.1 备份策略 ----------
-  const backupApi = await c.request('/api/admin/backups', { cookie: adminCookie });
-  ok('备份策略：每日 10:00、保留 7 份', backupApi.status === 200
-    && backupApi.body.policy
-    && backupApi.body.policy.startup_enabled === false
-    && backupApi.body.policy.auto_hour === 10
-    && backupApi.body.policy.auto_keep === 7, JSON.stringify(backupApi.body.policy));
-  ok('备份策略：启动后给出下次自动备份时间', backupApi.status === 200 && !!backupApi.body.next_auto_at, JSON.stringify(backupApi.body.next_auto_at));
-  const lanStartupDir = path.join(lan.dataDir, 'backups', 'startup');
-  const lanAutoDir = path.join(lan.dataDir, 'backups', 'auto');
-  const startupDbCount = function () {
-    try { return fs.readdirSync(lanStartupDir).filter(function (n) { return n.endsWith('.db'); }).length; } catch (e) { return 0; }
-  };
-  ok('启动前快照已完全关闭（新库无启动快照）', startupDbCount() === 0, 'startup_db=' + startupDbCount());
-  // 构造历史备份与孤儿边车，验证按策略清理
-  for (let i = 1; i <= 9; i++) fs.writeFileSync(path.join(lanAutoDir, 'auto-20260101_0000' + i + '.db'), 'x');
-  for (let i = 1; i <= 2; i++) fs.writeFileSync(path.join(lanStartupDir, 'startup-20260101_0000' + i + '.db'), 'x');
-  fs.writeFileSync(path.join(lanStartupDir, 'orphan-1.db-wal'), 'x');
-  fs.writeFileSync(path.join(lanStartupDir, 'orphan-1.db-shm'), 'x');
-  const pruneRes = await c.request('/api/admin/backups/prune', { method: 'POST', cookie: adminCookie, body: {} });
-  ok('清理旧备份接口可用', pruneRes.status === 200 && pruneRes.body.success === true, JSON.stringify(pruneRes.body));
-  const autoDbAfter = fs.readdirSync(lanAutoDir).filter(function (n) { return n.endsWith('.db'); }).length;
-  ok('自动备份保留 7 份', autoDbAfter === 7, 'auto_db=' + autoDbAfter);
-  ok('启动前快照历史被清理', startupDbCount() === 0, 'startup_db=' + startupDbCount());
-  ok('孤儿边车被清理', !fs.existsSync(path.join(lanStartupDir, 'orphan-1.db-wal')) && !fs.existsSync(path.join(lanStartupDir, 'orphan-1.db-shm')));
-  // 启动后短时间内不应出现新的自动备份（旧版是 60 秒后首备）
-  await sleep(3000);
-  const autoDbRightAfterBoot = fs.readdirSync(lanAutoDir).filter(function (n) { return n.endsWith('.db'); }).length;
-  ok('启动后不再立即生成自动备份', autoDbRightAfterBoot === autoDbAfter, 'auto_db=' + autoDbRightAfterBoot);
+  // ---------- 3.8) V1.73：备份只保留「立即备份」 ----------
+  const backupRun = await c.request('/api/admin/backups/run', { method: 'POST', cookie: adminCookie, body: {} });
+  ok('V1.73 立即备份返回文件名且落盘', backupRun.status === 200 && backupRun.body.success === true
+    && /\.db$/.test(String(backupRun.body.file || ''))
+    && fs.existsSync(path.join(lan.dataDir, 'backups', 'auto', backupRun.body.file)), JSON.stringify(backupRun.body));
+  ok('V1.73 备份文件仅手动生成（1 份）', fs.readdirSync(path.join(lan.dataDir, 'backups', 'auto')).filter(function (n) { return n.endsWith('.db'); }).length === 1);
 
-  const teamA = await c.request('/api/teams/create', { method: 'POST', cookie: adminCookie, body: { name: '团队A' } });
-  const teamB = await c.request('/api/teams/create', { method: 'POST', cookie: adminCookie, body: { name: '团队B' } });
-  ok('创建团队', teamA.status === 200 && teamB.status === 200, JSON.stringify({ a: teamA.body, b: teamB.body }));
-  const teamAId = teamA.body.id;
-  const teamBId = teamB.body.id;
 
-  async function createUser(username, role, teamId) {
-    return c.request('/api/admin/users/create', { method: 'POST', cookie: adminCookie, body: { username: username, password: 'abc123', role: role, team_id: teamId } });
+  async function createUser(username) {
+    return c.request('/api/admin/users/create', { method: 'POST', cookie: adminCookie, body: { username: username, password: 'abc123' } });
   }
-  const u1 = await createUser('13800000011', 'user', teamAId);
-  const u2 = await createUser('13800000012', 'user', teamAId);
-  const u3 = await createUser('13800000013', 'user', teamBId);
-  const u4 = await createUser('13800000014', 'user', '');
-  const u5 = await createUser('13800000015', 'user', teamBId);
-  ok('创建 5 个测试账号', [u1, u2, u3, u4, u5].every(function (x) { return x.status === 200 && x.body.id; }), JSON.stringify([u1.body, u2.body, u3.body, u4.body, u5.body]));
+  const u1 = await createUser('13800000011');
+  const u2 = await createUser('13800000012');
+  const u5 = await createUser('13800000015');
+  ok('V1.73 创建 3 个测试账号（角色固定普通用户）', [u1, u2, u5].every(function (x) { return x.status === 200 && x.body.id; }), JSON.stringify([u1.body, u2.body, u5.body]));
   ok('V1.66 建号提示不再要求首次登录改密', u1.body.message === '账号已创建' && String(u1.body.message).indexOf('首次登录') < 0, JSON.stringify(u1.body.message));
   const u1Id = u1.body.id;
   const u2Id = u2.body.id;
-  const u3Id = u3.body.id;
   const u5Id = u5.body.id;
+  ok('V1.73 账号列表不含 team_id / status', (await c.request('/api/admin/users', { cookie: adminCookie })).body.data.every(function (u) {
+    return u.team_id === undefined && u.status === undefined;
+  }));
+
 
   const comp = await c.request('/api/companies/create', { method: 'POST', cookie: adminCookie, body: { name: '客户X' } });
   const compId = comp.body.id;
@@ -330,7 +303,7 @@ async function main() {
   // ---------- 5) 用户角色与公司置顶（V1.68 起只读授权已移除） ----------
   const u1Login = await login(c, '13800000011', 'abc123');
   const u1Cookie = u1Login.cookie;
-  ok('普通用户不能清理备份', (await c.request('/api/admin/backups/prune', { method: 'POST', cookie: u1Cookie, body: {} })).status === 403);
+
 
   // 公司整体置顶
   const compPin = await c.request('/api/companies/pin', { method: 'POST', cookie: adminCookie, body: { company_id: compId, pinned: true } });
@@ -354,17 +327,6 @@ async function main() {
   ok('无权访问公司不能置顶', noAccessPin.status === 403 || noAccessPin.status === 404, String(noAccessPin.status));
   const compUnpin = await c.request('/api/companies/pin', { method: 'POST', cookie: adminCookie, body: { company_id: compId, pinned: false } });
   ok('取消公司置顶成功', compUnpin.status === 200 && compUnpin.body.pinned === 0);
-
-  // 团管角色
-  const u3OldLogin = await login(c, '13800000013', 'abc123');
-  const u3Promote = await c.request('/api/admin/users/role', { method: 'POST', cookie: adminCookie, body: { user_id: u3Id, role: 'teamadmin', team_id: teamBId } });
-  ok('超管可把普通用户提升为团队管理员', u3Promote.status === 200, JSON.stringify(u3Promote.body));
-  ok('角色变更后旧会话立即失效', (await c.request('/api/auth/me', { cookie: u3OldLogin.cookie })).status === 401);
-  const u3RoleBack = await c.request('/api/admin/users/role', { method: 'POST', cookie: adminCookie, body: { user_id: u3Id, role: 'user', team_id: teamBId } });
-  ok('超管可降回普通用户', u3RoleBack.status === 200);
-  const u3NormalLogin = await login(c, '13800000013', 'abc123');
-  const u3NormalCookie = u3NormalLogin.cookie;
-  ok('团队管理员必须选团队', (await c.request('/api/admin/users/role', { method: 'POST', cookie: adminCookie, body: { user_id: u2Id, role: 'teamadmin', team_id: '' } })).status === 400);
 
   // ---------- 6) V1.69：物理删除（回收站已移除，删除即不可恢复） ----------
   // 6.1 项目物理删除 + 级联知识库/提交记录
@@ -424,13 +386,13 @@ async function main() {
   const mock = await startMockLlm();
   try {
     const mockBase = 'http://' + HOST + ':' + mock.port + '/v1';
-    const badProvider = await c.request('/api/models/save', { method: 'POST', cookie: adminCookie, body: { provider: 'openai', model_name: 'gpt-4o-mini', api_key: 'sk-openai-12345678901234567890' } });
-    ok('V1.70 非 DeepSeek 模型被拒（400 仅支持 DeepSeek）', badProvider.status === 400 && String(badProvider.body.error || '').indexOf('仅支持 DeepSeek') >= 0, JSON.stringify(badProvider.body));
+
+
     const saveModel = await c.request('/api/models/save', { method: 'POST', cookie: adminCookie, body: { base_url: mockBase, model_name: 'mock-model', api_key: 'sk-mock-12345678901234567890', temperature: 0, is_active: true } });
-    ok('V1.70 缺省 provider 即 DeepSeek 且保存成功', saveModel.status === 200 && saveModel.body.is_active === 1, JSON.stringify(saveModel.body));
+    ok('V1.73 模型保存忽略 provider 参数', saveModel.status === 200 && saveModel.body.is_active === 1, JSON.stringify(saveModel.body));
     const modelList = await c.request('/api/models', { cookie: adminCookie });
     const savedModel = (modelList.body.data || []).find(function (m) { return m.id === saveModel.body.id; });
-    ok('V1.70 模型列表 provider 固定 deepseek', !!savedModel && savedModel.provider === 'deepseek' && savedModel.base_url === mockBase, JSON.stringify(savedModel));
+    ok('V1.73 模型列表不含 provider/display_name', !!savedModel && savedModel.provider === undefined && savedModel.base_url === mockBase, JSON.stringify(savedModel));
     const testModel = await c.request('/api/models/test', { method: 'POST', cookie: adminCookie, body: { base_url: mockBase } });
     ok('V1.70 连通性测试可省略 model_name（缺省 deepseek-chat）', testModel.status === 200 && testModel.body.success === true, JSON.stringify(testModel.body));
     const testBad = await c.request('/api/models/test', { method: 'POST', cookie: adminCookie, body: { base_url: 'http://127.0.0.1:1/v1', model_name: 'x', api_key: 'sk-x-12345678901234567890' } });
@@ -442,126 +404,54 @@ async function main() {
   }
 
 
-  // ---------- 9) 所有权移交 ----------
-  const u2Login = await login(c, '13800000012', 'abc123');
-  const transferCand = await c.request('/api/projects/transfer/candidates?project_id=' + p1Id, { cookie: adminCookie });
-  ok('移交候选人列表', transferCand.status === 200 && transferCand.body.data.length >= 1, JSON.stringify(transferCand.body).slice(0, 200));
-  const transfer = await c.request('/api/projects/transfer', { method: 'POST', cookie: adminCookie, body: { project_id: p1Id, target_user_id: u2Id } });
-  ok('项目移交成功', transfer.status === 200, JSON.stringify(transfer.body));
-  const u2ProjectsAfter = await c.request('/api/projects', { cookie: u2Login.cookie });
-  const transferred = (u2ProjectsAfter.body.data || []).find(function (x) { return x.id === p1Id; });
-  ok('新所有者可见且可写', !!transferred && transferred.can_write === 1, JSON.stringify(transferred));
-  ok('新所有者可创建提交', (await c.request('/api/snapshots/create', { method: 'POST', cookie: u2Login.cookie, body: { project_id: p1Id, layers: layersV1 } })).status === 200);
-  ok('普通用户不能移交项目', (await c.request('/api/projects/transfer', { method: 'POST', cookie: u3NormalCookie, body: { project_id: p1Id, target_user_id: u1Id } })).status === 403);
-  const u3TeamadminAgain = await c.request('/api/admin/users/role', { method: 'POST', cookie: adminCookie, body: { user_id: u3Id, role: 'teamadmin', team_id: teamBId } });
-  const u3TeamadminLogin = await login(c, '13800000013', 'abc123');
-  const crossTransfer = await c.request('/api/projects/transfer', { method: 'POST', cookie: u3TeamadminLogin.cookie, body: { project_id: p1Id, target_user_id: u1Id } });
-  ok('团管不能移交外团队项目', u3TeamadminAgain.status === 200 && (crossTransfer.status === 403 || crossTransfer.status === 404), JSON.stringify(crossTransfer.body));
+  // ---------- 9) V1.73：账号治理 / 备份 / 语境 / 公共只读全部下架 ----------
+  const projectsShape = await c.request('/api/projects', { cookie: adminCookie });
+  ok('V1.73 项目行不再返回 can_write/is_public/public_scope/target_agent_id/context_json', projectsShape.status === 200
+    && projectsShape.body.data.every(function (p) {
+      return p.can_write === undefined && p.is_public === undefined && p.public_scope === undefined
+        && p.target_agent_id === undefined && p.context_json === undefined;
+    }), JSON.stringify(projectsShape.body.data && projectsShape.body.data[0]));
 
-  // ---------- 10) 强制删除 ----------
-  const up = await c.request('/api/projects/create', { method: 'POST', cookie: adminCookie, body: { name: '待强制删除项目', company_id: compId } });
-  await c.request('/api/snapshots/create', { method: 'POST', cookie: adminCookie, body: { project_id: up.body.id, layers: layersV1 } });
-  // 把项目移交到 u5 名下
-  await c.request('/api/projects/transfer', { method: 'POST', cookie: adminCookie, body: { project_id: up.body.id, target_user_id: u5Id } });
-  const delBusy = await c.request('/api/admin/users/delete', { method: 'POST', cookie: adminCookie, body: { user_id: u5Id } });
-  ok('有数据的账号普通删除被拒', delBusy.status === 409 && delBusy.body.code === 'USER_HAS_DATA' && delBusy.body.counts, JSON.stringify(delBusy.body));
-  const forceTransfer = await c.request('/api/admin/users/delete', { method: 'POST', cookie: adminCookie, body: { user_id: u5Id, force: true, data_mode: 'transfer' } });
-  ok('强制删除（数据移交）成功', forceTransfer.status === 200 && forceTransfer.body.mode === 'transfer', JSON.stringify(forceTransfer.body));
-  ok('移交后项目归超管可见', (await c.request('/api/projects', { cookie: adminCookie })).body.data.some(function (x) { return x.id === up.body.id; }));
+  const modelsShape = await c.request('/api/models', { cookie: adminCookie });
+  ok('V1.73 模型行不再返回 provider/display_name', modelsShape.status === 200
+    && modelsShape.body.data.every(function (m) { return m.provider === undefined && m.display_name === undefined; }),
+    JSON.stringify(modelsShape.body.data && modelsShape.body.data[0]));
 
-  const u6 = await createUser('13800000016', 'user', teamBId);
-  const u6Login = await login(c, '13800000016', 'abc123');
-  const u6Co = await c.request('/api/companies/create', { method: 'POST', cookie: u6Login.cookie, body: { name: 'U6待删公司' } });
-  const u6Pj = await c.request('/api/projects/create', { method: 'POST', cookie: u6Login.cookie, body: { name: 'U6待删项目', company_id: u6Co.body.id } });
-  await kbImport(c, u6Login.cookie, u6Pj.body.id, 'U6.md', 'U6 正文');
-  const up2 = await c.request('/api/projects/create', { method: 'POST', cookie: adminCookie, body: { name: '待删除项目2', company_id: compId } });
-  await c.request('/api/projects/transfer', { method: 'POST', cookie: adminCookie, body: { project_id: up2.body.id, target_user_id: u6.body.id } });
-  const forceDelete = await c.request('/api/admin/users/delete', { method: 'POST', cookie: adminCookie, body: { user_id: u6.body.id, force: true, data_mode: 'delete' } });
-  ok('V1.69 强制删除（连同数据彻底删除）成功', forceDelete.status === 200 && forceDelete.body.mode === 'delete' && String(forceDelete.body.message || '').indexOf('彻底删除') >= 0, JSON.stringify(forceDelete.body));
-  ok('V1.69 强制删除的项目被物理删除（不可恢复）', !(await c.request('/api/projects', { cookie: adminCookie })).body.data.some(function (x) { return x.id === up2.body.id; }), JSON.stringify(up2.body.id));
-  const companiesAfterForceDelete = await c.request('/api/companies', { cookie: adminCookie });
-  const projectsAfterForceDelete = await c.request('/api/projects', { cookie: adminCookie });
-  ok('V1.70 账号彻底删除级联其公司/项目（不可恢复）', u6Co.status === 200 && u6Pj.status === 200
-    && !(companiesAfterForceDelete.body.data || []).some(function (x) { return x.id === u6Co.body.id; })
-    && !(projectsAfterForceDelete.body.data || []).some(function (x) { return x.id === u6Pj.body.id; }),
-    JSON.stringify({ co: u6Co.body.id, pj: u6Pj.body.id }));
+  const companiesShape = await c.request('/api/companies', { cookie: adminCookie });
+  ok('V1.73 公司行不再返回 category', companiesShape.status === 200
+    && companiesShape.body.data.every(function (x) { return x.category === undefined; }), JSON.stringify(companiesShape.body.data && companiesShape.body.data[0]));
 
-  // ---------- 11) V1.68：全量备份表集合 + 旧格式（已删表/已删字段）兼容 ----------
-  const fullBackup = await c.request('/api/backup/export?scope=full', { cookie: adminCookie });
-  const backupTables = Object.keys((fullBackup.body && fullBackup.body.tables) || {});
-  ok('V1.70 全量备份不含已删除表（read_grants/project_grants/llm_usage/audit_logs）', fullBackup.status === 200
-    && backupTables.indexOf('read_grants') < 0 && backupTables.indexOf('project_grants') < 0 && backupTables.indexOf('llm_usage') < 0
-    && backupTables.indexOf('audit_logs') < 0, backupTables.join(','));
-  ok('V1.68 全量备份仍含 company_pins/users/app_settings', fullBackup.status === 200
-    && backupTables.indexOf('company_pins') >= 0 && backupTables.indexOf('users') >= 0 && backupTables.indexOf('app_settings') >= 0, backupTables.join(','));
-  ok('V1.71 全量备份不含 modules/module_versions/prompt_templates/eval_runs', fullBackup.status === 200
-    && ['modules', 'module_versions', 'prompt_templates', 'eval_runs'].every(function (t) { return backupTables.indexOf(t) < 0; }), backupTables.join(','));
-  ok('V1.72 全量备份不含 kb_item_versions', fullBackup.status === 200 && backupTables.indexOf('kb_item_versions') < 0, backupTables.join(','));
-
-  // 构造「旧格式全量备份」：含已删表（read_grants/project_grants/llm_usage）+ 已删字段（users.feature_overrides / model_configs.price_*）
-  const legacyFull = JSON.parse(JSON.stringify(fullBackup.body));
-  legacyFull.tables.read_grants = [{ id: 'rg-legacy-1', user_id: 'user-legacy', project_id: p1Id }];
-  legacyFull.tables.project_grants = [{ id: 'pg-legacy-1', scope_type: 'project', company_id: compId }];
-  legacyFull.tables.llm_usage = [{ id: 'usage-legacy-1', model_id: 'model-legacy', prompt_tokens: 1 }];
-  // V1.70：旧全量备份仍含 audit_logs 表，验证导入时按未知表跳过
-  legacyFull.tables.audit_logs = [{ id: 'log-legacy-1', user_id: 'user-admin', action: 'login', target_type: 'user', target_id: 'user-admin', detail: 'legacy', level: 'Info', ip: '127.0.0.1', created_at: '2026-01-01T00:00:00.000Z' }];
-  // V1.71：旧备份仍含 modules/module_versions/prompt_templates/eval_runs 表，验证按未知表跳过
-  legacyFull.tables.modules = [{ id: 'mod-legacy-1', layer: 'L1', name: 'legacy', sensitivity: 'P2' }];
-  legacyFull.tables.module_versions = [{ id: 'mv-legacy-1', module_id: 'mod-legacy-1', version: 'v1', content: 'legacy' }];
-  legacyFull.tables.prompt_templates = [{ id: 'tpl-legacy-1', name: 'legacy', system_prompt: 'legacy', created_at: '2026-01-01T00:00:00.000Z' }];
-  legacyFull.tables.eval_runs = [{ id: 'eval-legacy-1', project_id: p1Id, case_total: 1, case_passed: 1, created_at: '2026-01-01T00:00:00.000Z' }];
-  // V1.72：旧备份含 kb_item_versions 表与 question/answer/structure_mode 字段，验证跳过
-  legacyFull.tables.kb_item_versions = [{ id: 'kbv-legacy-1', item_id: 'kb-legacy-1', version_hash: 'h1', content: 'legacy', is_deleted: 0 }];
-  legacyFull.tables.kb_items = [{ id: 'kb-legacy-1', project_id: p1Id, question: '旧Q', answer: '旧A', structure_mode: 'qa', user_id: 'user-admin' }];
-  legacyFull.tables.users = (legacyFull.tables.users || []).map(function (row) { return Object.assign({}, row, { feature_overrides: '{"kb":true}', need_change_password: 1 }); });
-  legacyFull.tables.snapshots = (legacyFull.tables.snapshots || []).map(function (row) { return Object.assign({}, row, { eval_pass: 1, eval_score: 5, eval_run_id: 'eval-legacy-1' }); });
-  // V1.69：旧备份行仍含已删软删列，验证导入时忽略
-  const legacySoftFields = { deleted_at: '2026-01-01T00:00:00.000Z', deleted_by: 'user-legacy', deleted_batch: 'del-legacy' };
-  for (const softTable of ['companies', 'projects', 'kb_items', 'snapshots']) {
-    legacyFull.tables[softTable] = (legacyFull.tables[softTable] || []).map(function (row) { return Object.assign({}, row, legacySoftFields); });
+  const removedV173Apis = [
+    { method: 'GET', path: '/api/teams' },
+    { method: 'POST', path: '/api/teams/create', body: { name: 'x' } },
+    { method: 'POST', path: '/api/admin/users/status', body: { user_id: u1Id, status: 'disabled' } },
+    { method: 'POST', path: '/api/admin/users/kick', body: { user_id: u1Id } },
+    { method: 'POST', path: '/api/admin/users/delete', body: { user_id: u1Id } },
+    { method: 'POST', path: '/api/admin/users/role', body: { user_id: u1Id, role: 'user' } },
+    { method: 'GET', path: '/api/projects/transfer/candidates?project_id=' + p1Id },
+    { method: 'POST', path: '/api/projects/transfer', body: { project_id: p1Id, target_user_id: u2Id } },
+    { method: 'GET', path: '/api/admin/backups' },
+    { method: 'POST', path: '/api/admin/backups/prune', body: {} },
+    { method: 'GET', path: '/api/backup/export?scope=full' },
+    { method: 'POST', path: '/api/backup/import', body: {} },
+    { method: 'GET', path: '/api/settings/api-key' },
+    { method: 'POST', path: '/api/settings/api-key', body: { api_key: 'sk-x-12345678901234567890' } },
+  ];
+  for (const removedApi of removedV173Apis) {
+    const res = await c.request(removedApi.path, { method: removedApi.method, cookie: adminCookie, body: removedApi.body });
+    ok('V1.73 已删除接口 ' + removedApi.method + ' ' + removedApi.path + ' 返回 404', res.status === 404 && !!res.body && typeof res.body === 'object' && !!res.body.error, JSON.stringify({ status: res.status, body: res.body }));
   }
-  const legacyPriceKeys = ['price_input_per_m', 'price_output_per_m'];
-  legacyFull.tables.model_configs = (legacyFull.tables.model_configs || []).map(function (row) {
-    const copy = Object.assign({}, row);
-    copy[legacyPriceKeys[0]] = 1;
-    copy[legacyPriceKeys[1]] = 2;
-    return copy;
-  });
-  const importLegacy = await c.request('/api/backup/import', { method: 'POST', cookie: adminCookie, body: legacyFull });
-  const importLegacyText = JSON.stringify(importLegacy.body);
-  ok('V1.68 旧格式全量备份（含已删表/已删字段）可导入', importLegacy.status === 200
-    && !!importLegacy.body && importLegacy.body.success === true
-    && importLegacyText.indexOf('未知表') < 0 && importLegacyText.indexOf('未知字段') < 0 && importLegacyText.indexOf('未知数据表') < 0,
-    importLegacyText.slice(0, 300));
-  const importLegacyTables = Object.keys(importLegacy.body.imported || {});
-  ok('V1.70 旧备份 audit_logs 表被接受并跳过（未导入）', importLegacy.status === 200 && importLegacyTables.indexOf('audit_logs') < 0, importLegacyTables.join(','));
-  ok('V1.71 旧备份死表被接受并跳过（modules/module_versions/prompt_templates/eval_runs）', importLegacy.status === 200
-    && ['modules', 'module_versions', 'prompt_templates', 'eval_runs'].every(function (t) { return importLegacyTables.indexOf(t) < 0; }), importLegacyTables.join(','));
-  ok('V1.72 旧备份 kb_item_versions 表被接受并跳过', importLegacy.status === 200 && importLegacyTables.indexOf('kb_item_versions') < 0
-    && importLegacy.body.imported && importLegacy.body.imported.kb_items === 1, JSON.stringify(importLegacy.body.imported));
-  const kbAfterLegacy = await c.request('/api/kb/list?project_id=' + p1Id + '&page=1&page_size=200', { cookie: adminCookie });
-  ok('V1.72 旧备份 question/answer/structure_mode 字段被跳过（导入 200）', kbAfterLegacy.status === 200
-    && (kbAfterLegacy.body.data || []).every(function (r) { return r.question === undefined && r.answer === undefined && r.structure_mode === undefined; }),
-    JSON.stringify((kbAfterLegacy.body.data || [])[0]));
-  const usersAfterImport = await c.request('/api/admin/users', { cookie: adminCookie });
-  const modelsAfterImport = await c.request('/api/models', { cookie: adminCookie });
-  ok('V1.68 导入后已删字段被跳过（users 无 feature_overrides / models 无 price_*）',
-    usersAfterImport.status === 200 && Array.isArray(usersAfterImport.body.data)
-    && usersAfterImport.body.data.every(function (u) { return u.feature_overrides === undefined; })
-    && modelsAfterImport.status === 200 && Array.isArray(modelsAfterImport.body.data)
-    && modelsAfterImport.body.data.every(function (m) { return legacyPriceKeys.every(function (k) { return m[k] === undefined; }); }),
-    JSON.stringify({ usersKeys: Object.keys((usersAfterImport.body.data || [{}])[0] || {}), modelKeys: Object.keys((modelsAfterImport.body.data || [{}])[0] || {}) }));
-  const projectsAfterImport = await c.request('/api/projects', { cookie: adminCookie });
-  ok('V1.68 旧备份导入后业务数据仍可读', projectsAfterImport.status === 200 && Array.isArray(projectsAfterImport.body.data) && projectsAfterImport.body.data.length > 0,
-    JSON.stringify({ status: projectsAfterImport.status, len: (projectsAfterImport.body.data || []).length }));
-  ok('V1.69 旧备份 deleted_* 软删字段被忽略（导入后无该字段）', projectsAfterImport.status === 200
-    && (projectsAfterImport.body.data || []).every(function (row) { return row.deleted_at === undefined && row.deleted_by === undefined && row.deleted_batch === undefined; }),
-    JSON.stringify((projectsAfterImport.body.data || [{}])[0]));
+  const registerGone = await c.request('/api/auth/register', { method: 'POST', body: { username: 'reg@example.com', password: 'abc123' } });
+  ok('V1.73 自助注册接口已删除（404）', registerGone.status === 404, registerGone.status);
+
+  ok('V1.73 普通用户不能建号', (await c.request('/api/admin/users/create', { method: 'POST', cookie: u1Cookie, body: { username: '13800000099', password: 'abc123' } })).status === 403);
+  ok('V1.73 普通用户不能重置他人密码', (await c.request('/api/admin/users/reset-password', { method: 'POST', cookie: u1Cookie, body: { user_id: u1Id } })).status === 403);
+  ok('V1.73 普通用户不能手动备份', (await c.request('/api/admin/backups/run', { method: 'POST', cookie: u1Cookie, body: {} })).status === 403);
 
 
   // ---------- 13) V1.65：vendor 公共静态（首登慢修复） ----------
-  const vendorNoAuth = await fetch(c.base + '/vendor/marked.min.js');
-  ok('V1.65 vendor 静态库免登录可访问', vendorNoAuth.status === 200 && String(vendorNoAuth.headers.get('content-type') || '').indexOf('javascript') >= 0, vendorNoAuth.status + ' ' + vendorNoAuth.headers.get('content-type'));
+  const vendorNoAuth = await fetch(c.base + '/vendor/marked.min.js', { redirect: 'manual' });
+  ok('V1.73 vendor 库已删除（未登录 302 到登录页）', vendorNoAuth.status === 302, String(vendorNoAuth.status));
 
   // ---------- 14) V1.65：提交记录版本备注编辑 ----------
   const remarkProject = await c.request('/api/projects/create', { method: 'POST', cookie: adminCookie, body: { name: '备注编辑项目', company_id: compId } });
@@ -585,7 +475,7 @@ async function main() {
     && String(missingDetail.body.error || '').indexOf('快照') < 0, JSON.stringify(missingDetail.body));
 
   // ---------- 16) V1.66：默认密码登录不再提醒改密 ----------
-  const resetUser = await createUser('13800000017', 'user', '');
+  const resetUser = await createUser('13800000017');
   const resetUserRes = await c.request('/api/admin/users/reset-password', { method: 'POST', cookie: adminCookie, body: { user_id: resetUser.body.id } });
   ok('V1.66 重置密码提示不再要求改密', resetUserRes.status === 200
     && String(resetUserRes.body.message || '').indexOf('123456') >= 0

@@ -198,9 +198,6 @@
 
   .hint { font-size: 12px; color: var(--muted); line-height: 1.7; margin: 14px 0 0; text-align: center; }
   .hint-bottom { margin: 18px 0 0; }
-  .link-row { margin-top: 16px; text-align: center; font-size: 13px; color: var(--text-secondary); }
-  .link-row a { color: var(--brand); text-decoration: none; cursor: pointer; }
-  .link-row a:hover { text-decoration: underline; }
 
   .login-foot {
     margin-top: 22px;
@@ -258,30 +255,10 @@
           <button id="forgot-password" class="link-forgot" type="button">忘记密码？</button>
         </div>
         <button id="login-submit" class="btn-primary" type="submit">登 录</button>
-        <p class="hint hint-bottom" id="register-closed-hint" style="display:none;">如需创建账号，请联系管理员</p>
-        <div class="link-row" id="register-entry" style="display:none;">还没有账号？<a id="register-link" role="button" tabindex="0">注册</a></div>
+        <p class="hint hint-bottom">账号由管理员创建</p>
       </form>
     </div>
 
-    <div id="register-panel" class="panel">
-      <form id="register-form" autocomplete="on">
-        <div class="field">
-          <label class="sr-only" for="reg-username">手机号 / 邮箱</label>
-          <input id="reg-username" type="text" name="username" placeholder="请输入手机号或邮箱" autocomplete="username" />
-        </div>
-        <div class="field">
-          <label class="sr-only" for="reg-password">密码</label>
-          <input id="reg-password" type="password" name="password" placeholder="至少 6 位密码" autocomplete="new-password" />
-        </div>
-        <div class="field">
-          <label class="sr-only" for="reg-confirm">确认密码</label>
-          <input id="reg-confirm" type="password" placeholder="请再次输入密码" autocomplete="new-password" />
-        </div>
-        <button id="register-submit" class="btn-primary" type="submit">注 册</button>
-        <p class="hint">注册后为普通用户，可先用公共 Key 试用 3 次；如需更多额度请配置自己的 API Key。</p>
-        <div class="link-row">已有账号？<a id="back-to-login" role="button" tabindex="0">登录</a></div>
-      </form>
-    </div>
   </main>
 
   <footer class="login-foot">AI Workbench · 仅限本机或局域网内访问</footer>
@@ -295,7 +272,7 @@
   var rememberInput = document.getElementById('remember-me');
   var panels = {
     login: document.getElementById('login-panel'),
-    register: document.getElementById('register-panel')
+
   };
   function setMsg(text, type) {
     msgEl.textContent = text || '';
@@ -316,7 +293,7 @@
       if (savedUsername() && usernameInput.value) passwordInput.focus();
       else usernameInput.focus();
     }
-    if (name === 'register') document.getElementById('reg-username').focus();
+
   }
 
   /* V1.66：密码明文/密文切换（眼睛 ↔ 带斜杠的眼睛） */
@@ -337,21 +314,6 @@
       eyeToggle.setAttribute('aria-label', reveal ? '隐藏密码' : '显示密码');
       eyeToggle.setAttribute('aria-pressed', reveal ? 'true' : 'false');
       passwordInput.focus();
-    });
-  }
-
-  var registerLink = document.getElementById('register-link');
-  if (registerLink) {
-    registerLink.addEventListener('click', function () { setMsg(''); showPanel('register'); });
-    registerLink.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMsg(''); showPanel('register'); }
-    });
-  }
-  var backToLogin = document.getElementById('back-to-login');
-  if (backToLogin) {
-    backToLogin.addEventListener('click', function () { setMsg(''); showPanel('login'); });
-    backToLogin.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMsg(''); showPanel('login'); }
     });
   }
 
@@ -394,41 +356,12 @@
     finally { btn.disabled = false; btn.textContent = '登 录'; }
   });
 
-  document.getElementById('register-form').addEventListener('submit', async function (e) {
-    e.preventDefault();
-    var username = document.getElementById('reg-username').value.trim();
-    var password = document.getElementById('reg-password').value;
-    var confirm = document.getElementById('reg-confirm').value;
-    if (!isPhoneOrEmail(username)) return setMsg('请输入正确的手机号或邮箱', 'error');
-    if (password.length < 6) return setMsg('密码至少 6 位', 'error');
-    if (password !== confirm) return setMsg('两次输入的密码不一致', 'error');
-    var btn = document.getElementById('register-submit');
-    btn.disabled = true; btn.textContent = '注册中...';
-    try {
-      var ret = await postJson('/api/auth/register', { username: username, password: password });
-      if (ret.status === 200 && ret.data.success) { setMsg('注册成功，正在进入...', 'ok'); afterLogin(ret.data, username); }
-      else setMsg(ret.data.error || '注册失败', 'error');
-    } catch (err) { setMsg('网络异常：' + err.message, 'error'); }
-    finally { btn.disabled = false; btn.textContent = '注 册'; }
-  });
-
   // 已登录用户访问 login.html 直接进入
   fetch('/api/auth/me').then(function (r) { return r.json(); }).then(function (d) { if (d && d.success) window.location.href = '/'; }).catch(function () {});
-  // V1.62：按服务端配置决定是否显示注册入口（局域网模式默认关闭）
+  // 登录页页脚显示版本与访问模式
   fetch('/api/auth/config').then(function (r) { return r.json(); }).then(function (d) {
     if (!d || !d.success) return;
     var data = d.data || {};
-    if (data.register_enabled === false) {
-      var entry = document.getElementById('register-entry');
-      if (entry) entry.style.display = 'none';
-      if (panels.register) panels.register.classList.remove('active');
-      var closedHint = document.getElementById('register-closed-hint');
-      if (closedHint) closedHint.style.display = 'block';
-      showPanel('login');
-    } else {
-      var entryOpen = document.getElementById('register-entry');
-      if (entryOpen) entryOpen.style.display = 'block';
-    }
     var foot = document.querySelector('.login-foot');
     if (foot) foot.textContent = 'AI Workbench v' + (data.version || '1.66.0') + (data.lan_mode ? ' · 局域网模式' : ' · 仅限本机访问');
   }).catch(function () {});
