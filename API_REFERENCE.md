@@ -1,6 +1,6 @@
-# 核心 API 参考（v1.68.0）
+# 核心 API 参考（v1.69.0）
 
-> 完整路由以 `server.js` 启动日志为准（共 **76 条**）。V1.68.0 已删除功能权限 / 项目只读授权 / 用量看板共 8 条接口（见文末「v1.68 已删除接口」）。所有 `/api` 请求默认要求登录会话（白名单除外），并校验 `Host` / `Origin`。`/vendor/*`（marked / DOMPurify 本地库）为公开静态资源，不要求登录。
+> 完整路由以 `server.js` 启动日志为准（共 **70 条**）。V1.68.0 已删除功能权限 / 项目只读授权 / 用量看板共 8 条接口，V1.69.0 已删除回收站 6 条接口（见文末「已删除接口」）。所有 `/api` 请求默认要求登录会话（白名单除外），并校验 `Host` / `Origin`。`/vendor/*`（marked / DOMPurify 本地库）为公开静态资源，不要求登录。
 
 ## 鉴权 / 探活 / 配置
 
@@ -19,7 +19,7 @@
 - `POST /api/admin/users/create` `{username,password,role,team_id}`
 - `POST /api/admin/users/status` `{user_id,status:'active'|'disabled'}`
 - `POST /api/admin/users/kick` `{user_id}`
-- `POST /api/admin/users/delete` `{user_id}`（有业务数据返回 409 `USER_HAS_DATA`）
+- `POST /api/admin/users/delete` `{user_id}`（有业务数据返回 409 `USER_HAS_DATA`；`force:true` + `data_mode:'transfer'|'delete'`，v1.69 起 `delete` 为**物理删除不可恢复**）
 - `POST /api/admin/users/reset-password` `{user_id}`
 - `POST /api/admin/users/assign-team` `{user_id,team_id,role}`
 - `POST /api/admin/users/role` `{user_id,role,team_id}`
@@ -31,9 +31,9 @@
 
 ## 客户 / 项目 / 置顶 / 移交
 
-- `GET /api/companies`、`POST /api/companies/create|update|delete`
+- `GET /api/companies`、`POST /api/companies/create|update|delete`（v1.69：delete 物理级联删除旗下项目/知识库/提交记录/置顶，**不可恢复**）
 - `GET /api/projects` → 每行含 `pinned`、`can_write`
-- `POST /api/projects/create|update|delete`
+- `POST /api/projects/create|update|delete`（v1.69：delete 物理级联删除知识库/提交记录/置顶，**不可恢复**）
 - `POST /api/projects/clone` `{id,target_company_id?,name?,copy_mode?:'latest'|'all'|'none'}`
 - `POST /api/projects/pin` `{project_id,pinned}`
 - `POST /api/companies/pin` `{company_id,pinned}`（父级公司整体置顶）
@@ -43,10 +43,10 @@
 ## 语境 / 知识库 / 快照
 
 - `GET /api/context/get`、`POST /api/context/save|extract`（遗留兼容）
-- `POST /api/kb/parse`、`/parse-markdown`、`/extract-text`、`/save`、`/delete`、`/update`
+- `POST /api/kb/parse`、`/parse-markdown`、`/extract-text`、`/save`、`/delete`（v1.69 物理删除，连带版本记录）、`/update`
 - `GET /api/kb/list?project_id=&page=&page_size=&q=`、`/export?format=txt|md`
 - `POST /api/prompt/assemble`
-- `POST /api/snapshots/create|delete`、`GET /api/snapshots/list|detail`
+- `POST /api/snapshots/create|delete`（v1.69 物理删除，不可恢复）、`GET /api/snapshots/list|detail`
 - `POST /api/snapshots/update-remark` `{id,remark}`（v1.65；空串=清空，≤200 字，需项目可写）
   → `{success,id,remark}`；越权 403；审计动作 `snapshot_remark_update`
 - `GET /api/gate/export?snapshot_id=&format=txt|md`（v1.67 起不再校验 `eval_pass`，一律放行；导出头不含评测分）
@@ -63,19 +63,6 @@
 - `POST /api/ai/polish`
 - `GET /api/backup/export?scope=business|full`、`POST /api/backup/import`
 
-## 回收站（v1.64）
-
-- `GET /api/recycle/list?type=all|company|project|kb|snapshot&page=&page_size=`
-  → `data[]` 每项含 `type/id/name/deleted_at/expire_at/batch`；另返回 `total_all/type_counts/retention_days/next_purge_at/last_purge_at`
-- `POST /api/recycle/restore` `{type,id}`
-- `POST /api/recycle/purge` `{type,id}`（单条彻底删除）
-- `POST /api/recycle/purge-batch` `{items:[{type,id}]}` 或 `{type,batch}`
-  → `{purged,failed[],skipped}`；单次上限 200；串行执行；逐条校验归属
-- `GET|POST /api/admin/recycle/settings`
-  → GET：`{retention_days,next_purge_at,last_purge_at,counts}`
-  → POST（超管）：`{retention_days:1..365}`
-- `POST /api/admin/recycle/prune`（超管）→ `{purged}`
-
 ## 权限与错误码
 
 - `401 UNAUTHORIZED`：未登录 / 会话失效（禁用、踢下线、版本变化）
@@ -84,8 +71,8 @@
 - `409 USER_HAS_DATA`：账号仍有业务数据，不能删除
 - `413 FILE_TOO_LARGE`：知识库单文件超过 `KB_MAX_FILE_MB`
 - `400 INVALID_RANGE`：审计导出的 `from`/`to` 非法或时间倒置（v1.65）
-- `409`（回收站恢复）：上级仍在回收站，需先恢复上级
 - `429 LOGIN_LOCKED`：登录失败次数过多
+- v1.69 起删除类接口（公司/项目/知识条目/提交记录）为**物理删除**，无回收站、不可恢复；重复删除返回 404
 
 ## v1.68 已删除接口（现均 404）
 
@@ -94,3 +81,14 @@
 - `GET /api/admin/usage/summary`、`GET /api/admin/usage/export`、`GET|POST /api/admin/usage/settings`（用量看板）
 
 > 数据层同步删除：`read_grants` / `project_grants` / `llm_usage` 表，`users.feature_overrides`、`model_configs.price_input_per_m|price_output_per_m` 列，`app_settings.feature_matrix` / `usage_alert_*`。旧备份导入时这些表/字段会**被接受并跳过**。
+
+## v1.69 已删除接口（现均 404）
+
+- `GET /api/recycle/list`
+- `POST /api/recycle/restore`
+- `POST /api/recycle/purge`
+- `POST /api/recycle/purge-batch`
+- `GET|POST /api/admin/recycle/settings`
+- `POST /api/admin/recycle/prune`
+
+> 数据层同步删除：`companies/projects/kb_items/snapshots` 的 `deleted_at/deleted_by/deleted_batch` 共 12 列、4 个 `*_deleted` 索引、`app_settings.recycle_retention_days`，以及启动/每日过期清理定时器。旧备份行仍含上述字段时导入会**接受并跳过**。

@@ -1,15 +1,16 @@
-# NewRock AI Workbench v1.68.0
+# NewRock AI Workbench v1.69.0
 
 企业级、多租户的**提示词协作与 AI 资产管理平台**。纯 Node.js（Express 5）+ 原生前端构建，用于集中管理 AI 智能体的提示词、知识库、多模型路由与提交记录。数据通过 SQLite 本地存储；默认仅监听本机 `127.0.0.1:3100`，开启 `LAN_ACCESS` 后可让局域网内设备访问。
 
-> **版本说明**：当前代码为 **v1.60 底座 + v1.61 知识库结构化升级 + v1.62（局域网 / 权限框架 / 置顶 / 跨公司克隆 / 个人 Key / 账号治理 / 备份与运维）+ v1.63（评测历史 / 客户级授权 / 回收站 / 知识库分页 / 用量看板 / 所有权移交 / 用户治理 + 顶部精简）+ v1.63.1（备份降噪：每日 10:00 / 保留 7 份 / 关闭启动前快照）+ v1.64（回收站批量治理与保留期配置 / 用量 CSV 导出与阈值告警）+ v1.65（审计日志分页筛选 / 用量逐条明细导出 / 提交记录备注可编辑 / 只读编辑器可见性 / 首登加载提速 / 文案统一为「提交记录」）+ v1.65.1（登录页极简改版：品牌移出卡片、删除登录/注册胶囊标签组；首页项目树默认收起且展开态不被数据刷新重置）+ v1.66.0（登录页重构：logo 主标题 + 浅蓝副标题、密码眼睛图标、记住我 30 天、忘记密码提示；默认密码登录不再提醒改密）+ v1.67.0（产品做减法：移除「智能体评测」板块与多轮对话模拟器，导航收敛为提示词编辑 / 知识库 / 提交记录三大 Tab；后端评测接口仅保留兼容）+ v1.67.1（提交记录表格列宽修复：生成时间列左移 38px、操作列加宽至 190px，三按钮不再被压/遮挡）+ v1.68.0（轻量化批次 1：彻底删除功能权限 / 项目只读授权 / 用量看板，系统管理收敛为 3 Tab；删 8 条接口与 3 张表/3 个字段，旧备份兼容）**。
-> `package.json`、启动日志与 `/api/health` 统一为 `1.68.0`。
+> **版本说明**：当前代码为 **v1.60 底座 + v1.61 知识库结构化升级 + v1.62（局域网 / 权限框架 / 置顶 / 跨公司克隆 / 个人 Key / 账号治理 / 备份与运维）+ v1.63（评测历史 / 客户级授权 / 回收站 / 知识库分页 / 用量看板 / 所有权移交 / 用户治理 + 顶部精简）+ v1.63.1（备份降噪：每日 10:00 / 保留 7 份 / 关闭启动前快照）+ v1.64（回收站批量治理与保留期配置 / 用量 CSV 导出与阈值告警）+ v1.65（审计日志分页筛选 / 用量逐条明细导出 / 提交记录备注可编辑 / 只读编辑器可见性 / 首登加载提速 / 文案统一为「提交记录」）+ v1.65.1（登录页极简改版：品牌移出卡片、删除登录/注册胶囊标签组；首页项目树默认收起且展开态不被数据刷新重置）+ v1.66.0（登录页重构：logo 主标题 + 浅蓝副标题、密码眼睛图标、记住我 30 天、忘记密码提示；默认密码登录不再提醒改密）+ v1.67.0（产品做减法：移除「智能体评测」板块与多轮对话模拟器，导航收敛为提示词编辑 / 知识库 / 提交记录三大 Tab；后端评测接口仅保留兼容）+ v1.67.1（提交记录表格列宽修复：生成时间列左移 38px、操作列加宽至 190px，三按钮不再被压/遮挡）+ v1.68.0（轻量化批次 1：彻底删除功能权限 / 项目只读授权 / 用量看板，系统管理收敛为 3 Tab；删 8 条接口与 3 张表/3 个字段，旧备份兼容）+ v1.69.0（轻量化批次 2：彻底删除回收站，软删除改为物理删除 + 级联，系统管理收敛为 2 Tab；删 6 条接口、12 个软删列、4 个索引与保留期配置，旧备份兼容）**。
+> `package.json`、启动日志与 `/api/health` 统一为 `1.69.0`。
 
 ---
 
 ## 目录
 
 - [功能特性](#功能特性)
+- [v1.69.0 更新要点](#v1690-更新要点)
 - [v1.68.0 更新要点](#v1680-更新要点)
 - [v1.67.1 更新要点](#v1671-更新要点)
 - [v1.67.0 更新要点](#v1670-更新要点)
@@ -93,10 +94,11 @@
 - 「智能体评测」板块与多轮对话模拟器已于 **v1.67.0 移除**（产品做减法）：前端不再有评测 Tab、对话模拟器、AI 出题、一键回归、评测历史与评测导出入口。
 - 后端 `/api/eval/*`、`/api/chat/reply` 与 `eval_runs` 表仅保留向后兼容，无 UI 调用方；提交不再关联新评测，导出不再校验评测结果。
 - 「功能权限」「项目只读授权」「📊 用量看板」已于 **v1.68.0 彻底移除**（UI + 接口 + 数据表/字段）：不再有按角色/用户关闭功能的门禁，不再有共享只读授权，不再记录 LLM 用量与成本。旧备份导入仍兼容。
+- 「回收站」已于 **v1.69.0 彻底移除**：项目 / 公司 / 知识条目 / 提交记录的删除改为**物理删除 + 级联**（公司 → 项目 → 知识库/提交记录），立即不可恢复、无回收站入口；系统管理收敛为 2 Tab（用户与团队 / 备份与运维）。
 
 ### 备份与迁移
 
-- 备份两档：**业务数据**（10 张业务表，兼容旧备份）与**全量**（额外含 `users` / `teams` / `audit_logs` / `app_settings` / `project_pins` / `company_pins`）。v1.68 起旧备份中的已删表（`read_grants` / `project_grants` / `llm_usage`）与已删字段会被**接受并跳过**。
+- 备份两档：**业务数据**（10 张业务表，兼容旧备份）与**全量**（额外含 `users` / `teams` / `audit_logs` / `app_settings` / `project_pins` / `company_pins`）。v1.68 起旧备份中的已删表（`read_grants` / `project_grants` / `llm_usage`）与已删字段会被**接受并跳过**；v1.69 起旧备份行中的 `deleted_at/deleted_by/deleted_batch` 软删字段同样被忽略。
 - 备份导入：按 `version/scope` 分流严格校验（字段白名单、主键、引用完整性、至少 1 个可登录超管）；导入前自动落一份全量安全备份；事务失败自动回滚。
 - 自动备份：**每日 10:00 在线备份一次，保留 7 份**（`BACKUP_AUTO_HOUR` / `BACKUP_AUTO_KEEP` 可调）；**启动前快照默认关闭**（`BACKUP_STARTUP_ENABLED=true` 可临时开启，保留 3 份）；管理面板可查看、手动触发与清理。
 - 数据库自动迁移：旧库改名、补列、多租户升级、`prompt_templates` 重建表，全部幂等，失败不影响启动。
@@ -112,6 +114,22 @@
 - 静态资源托管、SPA 回退、`/favicon.ico` 映射品牌 logo。
 - 三套开机自启：systemd、supervisord、Windows 任务计划 + VBS 静默启动（详见 `autostart/`）。
 - 管理员一键重启：双击 `autostart/restart-newrock-elevated.bat`（UAC 点“是”），或运行 `autostart/restart-newrock.ps1`（停旧进程 → 后台启动 → 等待 `/api/health` 并打印版本，日志见 `logs/restart-elevated.log`）。
+
+---
+
+## v1.69.0 更新要点
+
+| 类别 | 内容 |
+|---|---|
+| 删除回收站 | 删除 6 条接口：`GET /api/recycle/list`、`POST /api/recycle/restore`、`POST /api/recycle/purge`、`POST /api/recycle/purge-batch`、`GET|POST /api/admin/recycle/settings`、`POST /api/admin/recycle/prune`（现均 404） |
+| 物理删除 + 级联 | `softDelete*` 改为物理删除：公司 → 项目 → 知识库（含版本） / 提交记录，并清理 `project_pins` / `company_pins`；删除后立即不可见、重复删除 404、无孤儿数据 |
+| 数据迁移（破坏性） | 启动事务内幂等：先按级联顺序物理清理历史软删行（防删列后复活），再删 12 个软删列（`companies/projects/kb_items/snapshots` × `deleted_at/deleted_by/deleted_batch`）、4 个 `*_deleted` 索引、`app_settings.recycle_retention_days`；**迁移前已备份** `data/backups/manual/pre-v1.69-20261128_1345.db`（+ `-raw` 含 -wal/-shm）与回收站 CSV 导出 |
+| 定时清理 | 删除启动 90 秒后 / 每 24h 的回收站过期清理定时器 |
+| 前端 | 系统管理 **3 Tab → 2 Tab**（用户与团队 / 备份与运维）；删除回收站 Tab/pane、恢复/保留期/批量彻底删除全部 JS；删除确认框与提示改为「不可恢复」；事件处理函数 93 → **84** |
+| 删除文案 | 项目/公司/知识条目/提交记录删除成功提示「已删除（不可恢复）」；账号强制删除「连同数据彻底删除」改为物理删除口径 |
+| 备份兼容 | 旧备份行仍含 `deleted_at/deleted_by/deleted_batch` 字段时「接受并跳过」，导入后可读 |
+| 测试与规模 | 路由 76 → **70**；冒烟 **130/130**；DOM **145/145**；事件 **84**；文案 0；`server.js` 4547 → **4192 行**；`index.html` 5708 → **5491 行** |
+| 兼容性 | 无新依赖；旧备份可导入；评测/模板/语境兼容接口不动 |
 
 ---
 
@@ -462,7 +480,7 @@ bash autostart/start-newrock.sh stop
 
 ## API 概览
 
-服务启动时注册 **76 条** `/api` 路由（启动日志会逐条打印）。主要分组：
+服务启动时注册 **70 条** `/api` 路由（启动日志会逐条打印）。主要分组：
 
 | 分组 | 代表端点 |
 |---|---|
@@ -473,7 +491,6 @@ bash autostart/start-newrock.sh stop
 | 提示词 / 快照 | `POST /api/prompt/assemble`、`/api/snapshots/create`、`/delete`、`/update-remark`（v1.65）；`GET /api/snapshots/list`、`/detail`、`/api/gate/export` |
 | 客户 / 项目 | `GET/POST /api/companies*`、`/api/projects*`、`POST /api/projects/clone`（支持 `target_company_id` / `copy_mode`）、`/api/projects/pin`、`/api/companies/pin`、`GET /api/projects/transfer/candidates`、`POST /api/projects/transfer`、`GET /api/projects/export_zip` |
 | 评测 / 对话（v1.67 兼容保留，无 UI） | `POST /api/eval/run`、`/generate_questions`、`POST/GET /api/eval/runs`（评测历史）、`GET /api/eval/export`、`POST /api/chat/reply` |
-| 回收站 | `GET /api/recycle/list`（含 type_counts/batch/next_purge_at）、`POST /api/recycle/restore`、`POST /api/recycle/purge`、`POST /api/recycle/purge-batch`、`GET/POST /api/admin/recycle/settings`、`POST /api/admin/recycle/prune` |
 | 模型 / 设置 | `GET/POST /api/settings/api-key`、`GET /api/models`、`POST /api/models/save`、`/delete`、`/test` |
 | 模板 / 润色 | `GET /api/templates`、`POST /api/templates/save`、`/delete`、`/extract`、`POST /api/ai/polish` |
 | 备份 | `GET /api/backup/export`、`POST /api/backup/import`、`GET /api/admin/backups`、`POST /api/admin/backups/run`、`POST /api/admin/backups/prune` |
@@ -513,8 +530,8 @@ bash autostart/start-newrock.sh stop
 2. **变量/语境配置与模板库 UI 已移除**（2026-11-25）：前端不再有「插入变量」、语境卡片、变量高亮、模板应用入口；后端 `/api/context/*`、`/api/templates*` 与 `applyContextReplace` 仅保留兼容。
 3. **全量备份中的模型 Key 依赖本机主密钥**：`model_configs.api_key` 由 `data/.vault-key` 加密；跨机恢复时需同时复制该文件，否则导入后这些 Key 无法解密（界面会提示，需重新填写）。
 4. **会话为内存存储**：重启服务后需重新登录；禁用 / 踢下线 / 重置密码通过 `session_version` 立即失效。
-5. **删除账号分两种**：无业务数据可直接删除；有数据时超管可选择强制删除（业务数据移交给当前超管 / 连同数据进回收站，30 天内可恢复）。
-6. **回收站保留 30 天**：到期自动串行清理；彻底删除不可恢复。
+5. **删除账号分两种**：无业务数据可直接删除；有数据时超管可选择强制删除（业务数据移交给当前超管 / 连同数据彻底删除，v1.69 起为物理删除不可恢复）。
+6. **删除不可恢复（v1.69.0 产品决定）**：回收站已删除，公司/项目/知识条目/提交记录删除即物理删除并级联清理，没有撤销入口；重要数据请先备份或导出。
 7. **未做 HTTPS**：局域网仍为 HTTP 明文，仅用于可信内网。
 8. **真实浏览器自动化受本机限制**：受限沙箱下本机系统策略拒绝 Edge 的命名管道/IPC；在 `danger-full-access` 策略下 Edge headless 可正常启动（v1.67.1 起用于列宽像素实测）。常规回归仍用 jsdom DOM 级回归；像素级 UI 建议人工抽查。
 9. **知识库大文档仍不自动分块**（v1.65 未做，v1.66 候选）：`/api/kb/parse`（LLM 模式）仍按 500 字切块后**全量并发**，超长文档会占满模型队列并长时间挂起且失败块被静默丢弃；`/api/kb/parse-markdown` 一次接收全文并同步计算，超大文档会短暂阻塞事件循环；右侧「解析文本」仍固定调用 LLM 模式。建议大文档先人工拆分。
