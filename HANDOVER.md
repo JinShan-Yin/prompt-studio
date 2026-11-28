@@ -352,11 +352,15 @@ V1.64.0 已提交（`94c7806`）；V1.65.0 已推送（`04ff8d1`）；V1.65.1 �
 
 **V1.68.0 已提交、尚未 push**：`dacb33a`（feat：删除功能权限/只读授权/用量看板，删 8 路由与 3 表 3 列）+ `6ef786b`（docs：Readme/HANDOVER/API_REFERENCE/UPDATE_v1.68/QA_REPORT_v1.68）+ `8e05e3f`（docs 哈希记录）。
 
-**V1.69.0 已提交、尚未 push**：`2cda99c`（feat：删除回收站（物理删除+级联），删 6 路由与 12 软删列）+ `69caf69`（docs：Readme/HANDOVER/API_REFERENCE/UPDATE_v1.69/QA_REPORT_v1.69）+ 本次哈希记录提交。
+**V1.69.0 已提交、尚未 push**：`2cda99c`（feat：删除回收站（物理删除+级联），删 6 路由与 12 软删列）+ `69caf69`（docs：Readme/HANDOVER/API_REFERENCE/UPDATE_v1.69/QA_REPORT_v1.69）+ `2f5589f`（docs 哈希记录）。
+
+**V1.70.0 已提交、尚未 push**：`6a81911`（feat：删除审计日志与 15 条遗留接口，模型中心只留 DeepSeek）+ `f6bfdd5`（docs：Readme/HANDOVER/API_REFERENCE/UPDATE_v1.70/QA_REPORT_v1.70）+ 本次哈希记录提交。
 
 实际提交信息：
 
 ```
+feat(v1.70): 删除审计日志与 15 条遗留接口，模型中心只留 DeepSeek
+docs(v1.70): 文档同步并新增升级说明与 QA 报告
 feat(v1.69): 删除回收站（物理删除+级联），删 6 路由与 12 软删列
 docs(v1.69): 文档同步并新增升级说明与 QA 报告
 feat(v1.68): 删除功能权限/只读授权/用量看板，删 8 路由与 3 表 3 列
