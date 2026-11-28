@@ -40,7 +40,7 @@ import { parseMarkdownChunks } from './lib/markdownChunker.js'; // v1.61：本�
 // 一、常量与运行环境
 // ============================================================
 
-const APP_VERSION = '1.68.0';
+const APP_VERSION = '1.69.0';
 const PORT = Number(process.env.PORT) || 3100;
 /** V1.63：知识库单文件上传上限（MB），前端通过 /api/auth/config 读取 */
 const KB_MAX_FILE_MB = Math.max(1, Math.min(200, Number(process.env.KB_MAX_FILE_MB) || 20));
@@ -644,13 +644,7 @@ function initDb() {
     ensureColumn('eval_runs', 'p0_failures', 'INTEGER DEFAULT 0');
     ensureColumn('eval_runs', 'details_json', "TEXT DEFAULT ''");
     ensureColumn('eval_runs', 'created_at', "TEXT DEFAULT ''");
-    // 2) 软删除（回收站）
-    for (const table of ['companies', 'projects', 'kb_items', 'snapshots']) {
-      ensureColumn(table, 'deleted_at', "TEXT DEFAULT ''");
-      ensureColumn(table, 'deleted_by', "TEXT DEFAULT ''");
-      ensureColumn(table, 'deleted_batch', "TEXT DEFAULT ''");
-    }
-    // 3) 新表与索引
+    // 2) 新表与索引（V1.69：回收站已删除，不再创建软删除列/索引）
     database.exec(`
       CREATE TABLE IF NOT EXISTS company_pins (
         id TEXT PRIMARY KEY,
@@ -667,17 +661,8 @@ function initDb() {
       CREATE INDEX IF NOT EXISTS idx_audit_logs_user ON audit_logs(user_id, created_at);
       CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action, created_at);
       CREATE INDEX IF NOT EXISTS idx_company_pins_user ON company_pins(user_id);
-      CREATE INDEX IF NOT EXISTS idx_companies_deleted ON companies(deleted_at);
-      CREATE INDEX IF NOT EXISTS idx_projects_deleted ON projects(deleted_at);
-      CREATE INDEX IF NOT EXISTS idx_kb_items_deleted ON kb_items(deleted_at);
-      CREATE INDEX IF NOT EXISTS idx_snapshots_deleted ON snapshots(deleted_at);
     `);
-    // 4) 回收站保留期默认 30 天
-    try {
-      const retentionRow = database.prepare("SELECT value FROM app_settings WHERE key = 'recycle_retention_days'").get();
-      if (!retentionRow) database.prepare("INSERT INTO app_settings (key, value) VALUES ('recycle_retention_days', '30')").run();
-    } catch (e) { /* ignore */ }
-    console.log('[v1.63] 数据库升级完成（评测历史/回收站）');
+    console.log('[v1.63] 数据库升级完成（评测历史）');
   } catch (e) {
     console.error('[v1.63] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
   }
@@ -712,6 +697,66 @@ function initDb() {
     console.log('[v1.68] 数据库升级完成（移除功能权限/只读授权/用量看板）');
   } catch (e) {
     console.error('[v1.68] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
+  }
+
+  // ============================================================
+  // v1.69：轻量化批次 2 —— 彻底删除回收站（软删除 → 物理删除 + 级联）
+  // 破坏性迁移：先物理清理历史软删数据（子 → 父），再删 12 个软删列 + 4 索引 + 保留期配置
+  // 升级前必须先备份 data/newrock.db（含 -wal/-shm）
+  // ============================================================
+  try {
+    const hasColumn69 = (table, column) => {
+      try { return database.prepare('PRAGMA table_info(' + table + ')').all().some((c) => c.name === column); } catch (e) { return false; }
+    };
+    const dropped69 = [];
+    const softFilter = "COALESCE(deleted_at, '') <> ''";
+    database.transaction(() => {
+      // 1) 历史软删数据物理删除（按 提交记录 → 知识库 → 项目 → 公司 级联顺序，避免删列后数据「复活」）
+      if (hasColumn69('snapshots', 'deleted_at')) {
+        database.prepare('DELETE FROM snapshots WHERE ' + softFilter).run();
+      }
+      if (hasColumn69('kb_items', 'deleted_at')) {
+        database.prepare('DELETE FROM kb_item_versions WHERE item_id IN (SELECT id FROM kb_items WHERE ' + softFilter + ')').run();
+        database.prepare('DELETE FROM kb_items WHERE ' + softFilter).run();
+      }
+      if (hasColumn69('projects', 'deleted_at')) {
+        const projFilter = 'project_id IN (SELECT id FROM projects WHERE ' + softFilter + ')';
+        database.prepare('DELETE FROM kb_item_versions WHERE item_id IN (SELECT id FROM kb_items WHERE ' + projFilter + ')').run();
+        database.prepare('DELETE FROM kb_items WHERE ' + projFilter).run();
+        database.prepare('DELETE FROM snapshots WHERE ' + projFilter).run();
+        database.prepare('DELETE FROM project_pins WHERE ' + projFilter).run();
+        database.prepare('DELETE FROM projects WHERE ' + softFilter).run();
+      }
+      if (hasColumn69('companies', 'deleted_at')) {
+        const compProjects = 'SELECT id FROM projects WHERE company_id IN (SELECT id FROM companies WHERE ' + softFilter + ')';
+        database.prepare('DELETE FROM kb_item_versions WHERE item_id IN (SELECT id FROM kb_items WHERE project_id IN (' + compProjects + '))').run();
+        database.prepare('DELETE FROM kb_items WHERE project_id IN (' + compProjects + ')').run();
+        database.prepare('DELETE FROM snapshots WHERE project_id IN (' + compProjects + ')').run();
+        database.prepare('DELETE FROM project_pins WHERE project_id IN (' + compProjects + ')').run();
+        database.prepare('DELETE FROM projects WHERE company_id IN (SELECT id FROM companies WHERE ' + softFilter + ')').run();
+        database.prepare('DELETE FROM company_pins WHERE company_id IN (SELECT id FROM companies WHERE ' + softFilter + ')').run();
+        database.prepare('DELETE FROM companies WHERE ' + softFilter).run();
+      }
+      // 2) 先删 4 个软删索引（SQLite 不允许删除被索引引用的列）
+      for (const idx of ['idx_companies_deleted', 'idx_projects_deleted', 'idx_kb_items_deleted', 'idx_snapshots_deleted']) {
+        database.exec('DROP INDEX IF EXISTS ' + idx);
+      }
+      // 3) 删 12 个软删列
+      for (const table of ['companies', 'projects', 'kb_items', 'snapshots']) {
+        for (const column of ['deleted_at', 'deleted_by', 'deleted_batch']) {
+          if (hasColumn69(table, column)) {
+            database.exec('ALTER TABLE ' + table + ' DROP COLUMN ' + column + ';');
+            dropped69.push(table + '.' + column);
+          }
+        }
+      }
+      // 4) 删除回收站保留期配置
+      database.prepare("DELETE FROM app_settings WHERE key = 'recycle_retention_days'").run();
+    })();
+    if (dropped69.length > 0) console.log('[v1.69] 已删除软删列:', dropped69.join(', '));
+    console.log('[v1.69] 数据库升级完成（移除回收站：软删除改为物理删除）');
+  } catch (e) {
+    console.error('[v1.69] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
   }
 
   return database;
@@ -1688,19 +1733,6 @@ function isValidUsername(username) {
 function currentSessionUser(req) {
   return (req && req.user) || getSessionUser(req);
 }
-/** 可见数据的所有者 userId 列表；超管返回 null 表示“无限制” */
-function visibleOwnerIds(user) {
-  if (!user) return [];
-  if (user.role === 'superadmin') return null;
-  if (user.role === 'teamadmin') {
-    // V1.63 修复：团队管理员未分配团队时只能看自己的数据，不能把「所有无团队用户」当成同团队
-    const teamId = String(user.team_id || '').trim();
-    if (!teamId) return [user.id];
-    const rows = db.prepare('SELECT id FROM users WHERE team_id = ?').all(teamId);
-    return rows.map((r) => r.id);
-  }
-  return [user.id];
-}
 /** 某条数据的所有者是否对当前用户可见（个人=本人；团管=同团队；超管=全部） */
 function canAccessOwner(ownerUserId, user) {
   if (!user) return false;
@@ -1735,25 +1767,20 @@ function canReadProject(project, user) {
   return canAccessOwner(project.user_id, user)
     || canReadPublicProject(project, user);
 }
-/** V1.63：行是否在回收站（'' 与 NULL 都视为未删除） */
-function isRowDeleted(row) {
-  return !!(row && String(row.deleted_at || '').trim() !== '');
-}
-/** V1.63：公司级可见性（所有者 / 公共 / 只读授权任一项目均可） */
+/** 公司级可见性（所有者 / 公共参考任一项目均可） */
 function canReadCompany(company, user) {
   if (!company) return false;
   if (canAccessOwner(company.user_id, user)) return true;
   try {
-    const rows = db.prepare("SELECT * FROM projects WHERE company_id = ? AND COALESCE(deleted_at, '') = ''").all(company.id);
+    const rows = db.prepare('SELECT * FROM projects WHERE company_id = ?').all(company.id);
     return rows.some((project) => canReadProject(project, user));
   } catch (e) {
     return false;
   }
 }
-function requireProjectAccess(projectId, user, options = {}) {
+function requireProjectAccess(projectId, user) {
   const project = projectId ? db.prepare('SELECT * FROM projects WHERE id = ?').get(String(projectId)) : null;
   if (!project) throw httpError(404, '项目不存在或无权访问');
-  if (!options.allowDeleted && isRowDeleted(project)) throw httpError(404, '项目已在回收站');
   if (!canReadProject(project, user)) throw httpError(403, '无权访问该项目');
   return project;
 }
@@ -1773,36 +1800,31 @@ function assertProjectWritableByRow(project, user) {
   return project;
 }
 /** 校验公司访问权 */
-function requireCompanyAccess(companyId, user, options = {}) {
+function requireCompanyAccess(companyId, user) {
   const company = companyId ? db.prepare('SELECT * FROM companies WHERE id = ?').get(String(companyId)) : null;
   if (!company) throw httpError(404, '客户/行业不存在或无权访问');
-  if (!options.allowDeleted && isRowDeleted(company)) throw httpError(404, '客户/行业已在回收站');
   if (!canAccessOwner(company.user_id, user)) throw httpError(403, '无权访问该客户/行业');
   return company;
 }
 /** 校验提交记录访问权（优先 user_id，缺失则回落到项目归属） */
-function requireSnapshotAccess(snapshotId, user, options = {}) {
+function requireSnapshotAccess(snapshotId, user) {
   const snapshot = snapshotId ? db.prepare('SELECT * FROM snapshots WHERE id = ?').get(String(snapshotId)) : null;
   if (!snapshot) throw httpError(404, '提交记录不存在或无权访问');
-  if (!options.allowDeleted && isRowDeleted(snapshot)) throw httpError(404, '提交记录已在回收站');
   let ownerId = snapshot.user_id;
   let projectRow = null;
   if (snapshot.project_id) {
     projectRow = db.prepare('SELECT * FROM projects WHERE id = ?').get(snapshot.project_id) || null;
     if (!ownerId && projectRow) ownerId = projectRow.user_id;
   }
-  if (!options.allowDeleted && projectRow && isRowDeleted(projectRow)) throw httpError(404, '所属项目已在回收站');
   if (!canAccessOwner(ownerId, user) && !(projectRow && canReadProject(projectRow, user))) throw httpError(403, '无权访问该提交记录');
   return snapshot;
 }
 /** 校验知识库条目访问权（回落到所属项目） */
-function requireKbAccess(kbId, user, options = {}) {
+function requireKbAccess(kbId, user) {
   const item = kbId ? db.prepare('SELECT * FROM kb_items WHERE id = ?').get(String(kbId)) : null;
   if (!item) throw httpError(404, '知识条目不存在或无权访问');
-  if (!options.allowDeleted && isRowDeleted(item)) throw httpError(404, '知识条目已在回收站');
   const project = item.project_id ? db.prepare('SELECT * FROM projects WHERE id = ?').get(item.project_id) : null;
   if (!project) throw httpError(404, '所属项目不存在');
-  if (!options.allowDeleted && isRowDeleted(project)) throw httpError(404, '所属项目已在回收站');
   if (!canReadProject(project, user)) throw httpError(403, '无权访问该知识条目');
   return { item, project };
 }
@@ -2149,7 +2171,7 @@ route(['POST'], '/api/admin/users/delete', async (req, res) => {
       code: 'USER_HAS_DATA',
       counts,
       force_allowed: true,
-      error: '该账号仍拥有业务数据；可改用「禁用」，或选择强制删除（数据移交给当前超管 / 连同数据进回收站）',
+      error: '该账号仍拥有业务数据；可改用「禁用」，或选择强制删除（数据移交给当前超管 / 连同数据彻底删除）',
     });
   }
   try {
@@ -2175,15 +2197,15 @@ route(['POST'], '/api/admin/users/delete', async (req, res) => {
       logAction(admin.id, 'admin_force_delete_user', 'user', target.id, `username=${target.username} mode=transfer counts=${JSON.stringify(counts)}`, 'Danger');
       return sendJson(res, 200, { success: true, mode: 'transfer', message: `账号已删除，${total} 条业务数据已移交给当前超管` });
     }
-    // 连同数据删除：公司与项目按批次进回收站，其余零散 KB/提交记录逐条进回收站
-    const companyIds = db.prepare("SELECT id FROM companies WHERE user_id = ? AND COALESCE(deleted_at, '') = ''").all(target.id).map((r) => r.id);
-    for (const companyId of companyIds) softDeleteCompany(companyId, admin);
-    const projectIds = db.prepare("SELECT id FROM projects WHERE user_id = ? AND COALESCE(deleted_at, '') = ''").all(target.id).map((r) => r.id);
-    for (const projectId of projectIds) softDeleteProject(projectId, admin);
-    const kbIds = db.prepare("SELECT id FROM kb_items WHERE user_id = ? AND COALESCE(deleted_at, '') = ''").all(target.id).map((r) => r.id);
-    for (const kbId of kbIds) softDeleteKbItem(kbId, admin);
-    const snapshotIds = db.prepare("SELECT id FROM snapshots WHERE user_id = ? AND COALESCE(deleted_at, '') = ''").all(target.id).map((r) => r.id);
-    for (const snapshotId of snapshotIds) softDeleteSnapshot(snapshotId, admin);
+    // 连同数据删除（V1.69：物理删除，立即不可恢复；公司/项目级联清理 KB/提交记录/置顶）
+    const companyIds = db.prepare('SELECT id FROM companies WHERE user_id = ?').all(target.id).map((r) => r.id);
+    for (const companyId of companyIds) deleteCompanyCascade(companyId);
+    const projectIds = db.prepare('SELECT id FROM projects WHERE user_id = ?').all(target.id).map((r) => r.id);
+    for (const projectId of projectIds) deleteProjectCascade(projectId);
+    const kbIds = db.prepare('SELECT id FROM kb_items WHERE user_id = ?').all(target.id).map((r) => r.id);
+    for (const kbId of kbIds) deleteKbItemCascade(kbId);
+    const snapshotIds = db.prepare('SELECT id FROM snapshots WHERE user_id = ?').all(target.id).map((r) => r.id);
+    for (const snapshotId of snapshotIds) deleteSnapshotCascade(snapshotId);
     db.transaction(() => {
       db.prepare('DELETE FROM model_configs WHERE user_id = ?').run(target.id);
       db.prepare('DELETE FROM prompt_templates WHERE user_id = ?').run(target.id);
@@ -2192,7 +2214,7 @@ route(['POST'], '/api/admin/users/delete', async (req, res) => {
       db.prepare('DELETE FROM users WHERE id = ?').run(target.id);
     })();
     logAction(admin.id, 'admin_force_delete_user', 'user', target.id, `username=${target.username} mode=delete counts=${JSON.stringify(counts)}`, 'Danger');
-    return sendJson(res, 200, { success: true, mode: 'delete', message: `账号已删除，${total} 条业务数据已移入回收站（30 天内可恢复）` });
+    return sendJson(res, 200, { success: true, mode: 'delete', message: `账号已删除，${total} 条业务数据已彻底删除（不可恢复）` });
   } catch (e) {
     return sendJson(res, 500, { success: false, error: '删除失败：' + e.message });
   }
@@ -2410,7 +2432,7 @@ route(['POST'], '/api/context/extract', async (req, res) => {
   if (!projectId) return sendJson(res, 400, { success: false, error: '缺少 project_id' });
   requireProjectAccess(projectId, currentSessionUser(req));
 
-  const rows = db.prepare("SELECT question, answer FROM kb_items WHERE project_id = ? AND COALESCE(deleted_at, '') = ''").all(projectId);
+  const rows = db.prepare("SELECT question, answer FROM kb_items WHERE project_id = ?").all(projectId);
   if (rows.length === 0) {
     return sendJson(res, 200, { success: false, message: '知识库为空，请先解析入库知识库' });
   }
@@ -2501,7 +2523,7 @@ route(['GET'], '/api/kb/export', async (req, res) => {
   if (!projectId) return sendJson(res, 400, { success: false, error: '缺少 project_id' });
   requireProjectAccess(projectId, currentSessionUser(req));
   const project = db.prepare('SELECT name FROM projects WHERE id = ?').get(projectId);
-  const rows = db.prepare("SELECT id, question, answer FROM kb_items WHERE project_id = ? AND COALESCE(deleted_at, '') = '' ORDER BY rowid ASC").all(projectId);
+  const rows = db.prepare("SELECT id, question, answer FROM kb_items WHERE project_id = ? ORDER BY rowid ASC").all(projectId);
   let text;
   if (format === 'md') {
     const lines = [`# 知识库导出 - ${project ? project.name : projectId}`, `> 共 ${rows.length} 条，导出时间 ${new Date().toLocaleString('zh-CN')}`, ''];
@@ -2550,7 +2572,7 @@ route(['GET'], '/api/kb/list', async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
   const pageSize = Math.min(200, Math.max(1, Number(req.query.page_size) || 50));
   const keyword = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-  const where = ["project_id = ?", "COALESCE(deleted_at, '') = ''"];
+  const where = ['project_id = ?'];
   const params = [String(projectId)];
   if (keyword) {
     const escaped = keyword.replace(/[\\%_]/g, (ch) => '\\' + ch);
@@ -2571,9 +2593,9 @@ route(['POST'], '/api/kb/delete', async (req, res) => {
   const user = currentSessionUser(req);
   const kbAccess = requireKbAccess(body.id, user);
   assertProjectWritableByRow(kbAccess.project, user);
-  const result = softDeleteKbItem(body.id, user);
-  logAction(user.id, 'kb_delete', 'kb', body.id, `batch=${result.batch} soft=1`);
-  sendJson(res, 200, { success: true, message: '已移入回收站（30 天内可恢复）', batch: result.batch });
+  deleteKbItemCascade(body.id);
+  logAction(user.id, 'kb_delete', 'kb', body.id, 'physical=1');
+  sendJson(res, 200, { success: true, message: '已删除（不可恢复）' });
 });
 
 // 知识库在线编辑（阶段四）：更新 question / answer，并写入新版本记录
@@ -2664,7 +2686,7 @@ route(['POST'], '/api/snapshots/create', async (req, res) => {
 route(['GET'], '/api/snapshots/list', async (req, res) => {
   if (!req.query.project_id) return sendJson(res, 400, { success: false, error: '缺少 project_id' });
   requireProjectAccess(req.query.project_id, currentSessionUser(req));
-  const rows = db.prepare("SELECT id, created_at, eval_pass, eval_score, remark FROM snapshots WHERE project_id = ? AND COALESCE(deleted_at, '') = '' ORDER BY created_at DESC").all(req.query.project_id);
+  const rows = db.prepare("SELECT id, created_at, eval_pass, eval_score, remark FROM snapshots WHERE project_id = ? ORDER BY created_at DESC").all(req.query.project_id);
   sendJson(res, 200, { success: true, data: rows });
 });
 
@@ -2698,9 +2720,9 @@ route(['POST'], '/api/snapshots/delete', async (req, res) => {
   const snapshot = requireSnapshotAccess(id, delUser);
   // 再确认其所属项目可写（公共只读项目禁止删除）
   if (snapshot.project_id) requireProjectWritable(snapshot.project_id, delUser);
-  const result = softDeleteSnapshot(id, delUser);
-  logAction(delUser.id, 'snapshot_delete', 'snapshot', id, `batch=${result.batch} soft=1`);
-  sendJson(res, 200, { success: true, deleted: 1, id, batch: result.batch, message: '已移入回收站（30 天内可恢复）' });
+  deleteSnapshotCascade(id);
+  logAction(delUser.id, 'snapshot_delete', 'snapshot', id, 'physical=1');
+  sendJson(res, 200, { success: true, deleted: 1, id, message: '已删除（不可恢复）' });
 });
 
 /**
@@ -2750,7 +2772,7 @@ route(['GET'], '/api/projects/export_zip', async (req, res) => {
   const project = db.prepare('SELECT id, name FROM projects WHERE id = ?').get(projectId);
   if (!project) return sendJson(res, 404, { success: false, error: '项目不存在' });
 
-  const snapshots = db.prepare("SELECT id, created_at, eval_pass, eval_score, final_prompt_content FROM snapshots WHERE project_id = ? AND COALESCE(deleted_at, '') = '' ORDER BY created_at ASC").all(projectId);
+  const snapshots = db.prepare("SELECT id, created_at, eval_pass, eval_score, final_prompt_content FROM snapshots WHERE project_id = ? ORDER BY created_at ASC").all(projectId);
   if (snapshots.length === 0) return sendJson(res, 404, { success: false, error: '该项目暂无提交记录可导出' });
 
   const manifest = {
@@ -2793,260 +2815,52 @@ route(['GET'], '/api/projects/export_zip', async (req, res) => {
 // ------------------------------------------------------------
 
 // ============================================================
-// V1.63：回收站（软删除）辅助
+// V1.69：物理删除辅助（回收站已移除，删除即不可恢复，带级联）
 // ============================================================
-function recycleRetentionDays() {
-  try {
-    const row = db.prepare("SELECT value FROM app_settings WHERE key = 'recycle_retention_days'").get();
-    const days = Number(row && row.value);
-    if (Number.isFinite(days) && days >= 1 && days <= 365) return Math.floor(days);
-  } catch (e) { /* ignore */ }
-  return 30;
+/** 删除提交记录（物理删除，立即不可恢复） */
+function deleteSnapshotCascade(snapshotId) {
+  db.prepare('DELETE FROM snapshots WHERE id = ?').run(snapshotId);
 }
-/** V1.64：通用 app_settings 读写（回收站保留期 / 用量告警阈值共用） */
-function getAppSetting(key, fallback = '') {
-  try {
-    const row = db.prepare('SELECT value FROM app_settings WHERE key = ?').get(String(key));
-    return row && row.value !== undefined && row.value !== null ? String(row.value) : fallback;
-  } catch (e) { return fallback; }
-}
-function setAppSetting(key, value) {
-  db.prepare('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(String(key), String(value));
-}
-/** V1.64：回收站各类型条数（与列表同一套归属过滤口径） */
-function countRecycleByType(user) {
-  const ids = visibleOwnerIds(user);
-  const totals = { company: 0, project: 0, kb: 0, snapshot: 0 };
-  for (const [type, table] of Object.entries(RECYCLE_TYPE_TABLE)) {
-    let sql = `SELECT COUNT(*) AS c FROM ${table} WHERE COALESCE(deleted_at, '') <> ''`;
-    const params = [];
-    if (ids !== null) {
-      if (ids.length === 0) { totals[type] = 0; continue; }
-      sql += ` AND user_id IN (${ids.map(() => '?').join(', ')})`;
-      params.push(...ids);
-    }
-    try { totals[type] = Number(db.prepare(sql).get(...params).c) || 0; } catch (e) { totals[type] = 0; }
-  }
-  totals.all = totals.company + totals.project + totals.kb + totals.snapshot;
-  return totals;
-}
-function recycleExpireAt(deletedAt) {
-  const days = recycleRetentionDays();
-  const time = Date.parse(String(deletedAt || ''));
-  if (!Number.isFinite(time)) return '';
-  return new Date(time + days * 86400000).toISOString();
-}
-function softDeleteCompany(companyId, user) {
-  const batch = 'del-' + crypto.randomUUID().split('-')[0];
-  const now = new Date().toISOString();
-  let projectCount = 0;
+/** 删除知识条目（物理删除，连带版本记录） */
+function deleteKbItemCascade(itemId) {
   db.transaction(() => {
-    const projectIds = db.prepare("SELECT id FROM projects WHERE company_id = ? AND COALESCE(deleted_at, '') = ''").all(companyId).map((r) => r.id);
-    projectCount = projectIds.length;
-    for (const pid of projectIds) {
-      db.prepare("UPDATE projects SET deleted_at = ?, deleted_by = ?, deleted_batch = ? WHERE id = ?").run(now, user.id, batch, pid);
-      db.prepare("UPDATE kb_items SET deleted_at = ?, deleted_by = ?, deleted_batch = ? WHERE project_id = ? AND COALESCE(deleted_at, '') = ''").run(now, user.id, batch, pid);
-      db.prepare("UPDATE snapshots SET deleted_at = ?, deleted_by = ?, deleted_batch = ? WHERE project_id = ? AND COALESCE(deleted_at, '') = ''").run(now, user.id, batch, pid);
-      db.prepare('DELETE FROM project_pins WHERE project_id = ?').run(pid);
-    }
-    db.prepare("UPDATE companies SET deleted_at = ?, deleted_by = ?, deleted_batch = ? WHERE id = ?").run(now, user.id, batch, companyId);
+    db.prepare('DELETE FROM kb_item_versions WHERE item_id = ?').run(itemId);
+    db.prepare('DELETE FROM kb_items WHERE id = ?').run(itemId);
   })();
-  return { batch, projects: projectCount };
 }
-function softDeleteProject(projectId, user) {
-  const batch = 'del-' + crypto.randomUUID().split('-')[0];
-  const now = new Date().toISOString();
+/** 删除项目（物理级联：知识库 + 版本 + 提交记录 + 置顶） */
+function deleteProjectCascade(projectId) {
   let kbCount = 0;
   let snapshotCount = 0;
   db.transaction(() => {
-    kbCount = db.prepare("UPDATE kb_items SET deleted_at = ?, deleted_by = ?, deleted_batch = ? WHERE project_id = ? AND COALESCE(deleted_at, '') = ''").run(now, user.id, batch, projectId).changes;
-    snapshotCount = db.prepare("UPDATE snapshots SET deleted_at = ?, deleted_by = ?, deleted_batch = ? WHERE project_id = ? AND COALESCE(deleted_at, '') = ''").run(now, user.id, batch, projectId).changes;
-    db.prepare("UPDATE projects SET deleted_at = ?, deleted_by = ?, deleted_batch = ? WHERE id = ?").run(now, user.id, batch, projectId);
+    const kbIds = db.prepare('SELECT id FROM kb_items WHERE project_id = ?').all(projectId).map((r) => r.id);
+    kbCount = kbIds.length;
+    for (const kbId of kbIds) db.prepare('DELETE FROM kb_item_versions WHERE item_id = ?').run(kbId);
+    db.prepare('DELETE FROM kb_items WHERE project_id = ?').run(projectId);
+    snapshotCount = db.prepare('DELETE FROM snapshots WHERE project_id = ?').run(projectId).changes;
     db.prepare('DELETE FROM project_pins WHERE project_id = ?').run(projectId);
+    db.prepare('DELETE FROM projects WHERE id = ?').run(projectId);
   })();
-  return { batch, kb: kbCount, snapshots: snapshotCount };
+  return { kb: kbCount, snapshots: snapshotCount };
 }
-function softDeleteKbItem(itemId, user) {
-  const batch = 'del-' + crypto.randomUUID().split('-')[0];
-  const now = new Date().toISOString();
+/** 删除公司（物理级联：旗下项目 → 知识库/提交记录 + 置顶） */
+function deleteCompanyCascade(companyId) {
+  let projectCount = 0;
   db.transaction(() => {
-    db.prepare("UPDATE kb_items SET deleted_at = ?, deleted_by = ?, deleted_batch = ? WHERE id = ?").run(now, user.id, batch, itemId);
-    db.prepare('UPDATE kb_item_versions SET is_deleted = 1 WHERE item_id = ?').run(itemId);
+    const projectIds = db.prepare('SELECT id FROM projects WHERE company_id = ?').all(companyId).map((r) => r.id);
+    projectCount = projectIds.length;
+    for (const pid of projectIds) deleteProjectCascade(pid);
+    db.prepare('DELETE FROM company_pins WHERE company_id = ?').run(companyId);
+    db.prepare('DELETE FROM companies WHERE id = ?').run(companyId);
   })();
-  return { batch };
-}
-function softDeleteSnapshot(snapshotId, user) {
-  const batch = 'del-' + crypto.randomUUID().split('-')[0];
-  const now = new Date().toISOString();
-  db.prepare("UPDATE snapshots SET deleted_at = ?, deleted_by = ?, deleted_batch = ? WHERE id = ?").run(now, user.id, batch, snapshotId);
-  return { batch };
-}
-const RECYCLE_TYPE_TABLE = { company: 'companies', project: 'projects', kb: 'kb_items', snapshot: 'snapshots' };
-const RECYCLE_TABLE_TYPE = { companies: 'company', projects: 'project', kb_items: 'kb', snapshots: 'snapshot' };
-function recycleUserExists(userId) {
-  if (!userId) return false;
-  try { return !!db.prepare('SELECT 1 FROM users WHERE id = ?').get(userId); } catch (e) { return false; }
-}
-/** 原所有者账号已被删除时，恢复/移交的归属改为执行操作的管理员 */
-function recycleOwnerFor(row, actor) {
-  return recycleUserExists(row && row.user_id) ? row.user_id : actor.id;
-}
-function restoreRecycleEntity(type, id, user) {
-  const table = RECYCLE_TYPE_TABLE[type];
-  if (!table) throw httpError(400, '未知的回收站类型');
-  const row = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id);
-  if (!row) throw httpError(404, '记录不存在或已彻底删除');
-  if (!isRowDeleted(row)) throw httpError(409, '该记录不在回收站');
-  const batch = String(row.deleted_batch || '');
-  const ownerId = recycleOwnerFor(row, user);
-  const restore = db.prepare(`UPDATE ${table} SET deleted_at = '', deleted_by = '', deleted_batch = '' WHERE id = ?`);
-  if (type === 'company') {
-    db.transaction(() => {
-      db.prepare("UPDATE companies SET deleted_at = '', deleted_by = '', deleted_batch = '', user_id = ? WHERE id = ?").run(ownerId, id);
-      db.prepare("UPDATE projects SET deleted_at = '', deleted_by = '', deleted_batch = '', user_id = ? WHERE company_id = ? AND deleted_batch = ?").run(ownerId, id, batch);
-      db.prepare("UPDATE kb_items SET deleted_at = '', deleted_by = '', deleted_batch = '', user_id = ? WHERE deleted_batch = ? AND project_id IN (SELECT id FROM projects WHERE company_id = ?)").run(ownerId, batch, id);
-      db.prepare("UPDATE snapshots SET deleted_at = '', deleted_by = '', deleted_batch = '', user_id = ? WHERE deleted_batch = ? AND project_id IN (SELECT id FROM projects WHERE company_id = ?)").run(ownerId, batch, id);
-    })();
-    return { type, id, restored_children: batch ? 'batch' : 'self' };
-  }
-  if (type === 'project') {
-    const company = row.company_id ? db.prepare('SELECT * FROM companies WHERE id = ?').get(row.company_id) : null;
-    if (company && isRowDeleted(company)) throw httpError(409, '所属客户/行业仍在回收站，请先恢复客户/行业');
-    db.transaction(() => {
-      db.prepare("UPDATE projects SET deleted_at = '', deleted_by = '', deleted_batch = '', user_id = ? WHERE id = ?").run(ownerId, id);
-      db.prepare("UPDATE kb_items SET deleted_at = '', deleted_by = '', deleted_batch = '', user_id = ? WHERE project_id = ? AND deleted_batch = ?").run(ownerId, id, batch);
-      db.prepare("UPDATE snapshots SET deleted_at = '', deleted_by = '', deleted_batch = '', user_id = ? WHERE project_id = ? AND deleted_batch = ?").run(ownerId, id, batch);
-    })();
-    return { type, id, restored_children: batch ? 'batch' : 'self' };
-  }
-  if (type === 'kb') {
-    const project = row.project_id ? db.prepare('SELECT * FROM projects WHERE id = ?').get(row.project_id) : null;
-    if (project && isRowDeleted(project)) throw httpError(409, '所属项目仍在回收站，请先恢复项目');
-    db.prepare(`UPDATE ${table} SET deleted_at = '', deleted_by = '', deleted_batch = '', user_id = ? WHERE id = ?`).run(ownerId, id);
-    db.prepare('UPDATE kb_item_versions SET is_deleted = 0 WHERE item_id = ? AND version_hash = (SELECT version_hash FROM kb_item_versions WHERE item_id = ? ORDER BY rowid DESC LIMIT 1)').run(id, id);
-    return { type, id, restored_children: 'self' };
-  }
-  const project = row.project_id ? db.prepare('SELECT * FROM projects WHERE id = ?').get(row.project_id) : null;
-  if (project && isRowDeleted(project)) throw httpError(409, '所属项目仍在回收站，请先恢复项目');
-  restore.run(id);
-  return { type, id, restored_children: 'self' };
-}
-function purgeRecycleEntityByTable(table, id) {
-  if (table === 'snapshots') {
-    db.prepare('DELETE FROM snapshots WHERE id = ?').run(id);
-    return true;
-  }
-  if (table === 'kb_items') {
-    db.prepare('DELETE FROM kb_item_versions WHERE item_id = ?').run(id);
-    db.prepare('DELETE FROM kb_items WHERE id = ?').run(id);
-    return true;
-  }
-  if (table === 'projects') {
-    db.transaction(() => {
-      const kbIds = db.prepare('SELECT id FROM kb_items WHERE project_id = ?').all(id).map((r) => r.id);
-      for (const kbId of kbIds) db.prepare('DELETE FROM kb_item_versions WHERE item_id = ?').run(kbId);
-      db.prepare('DELETE FROM kb_items WHERE project_id = ?').run(id);
-      db.prepare('DELETE FROM snapshots WHERE project_id = ?').run(id);
-      db.prepare('DELETE FROM project_pins WHERE project_id = ?').run(id);
-      db.prepare('DELETE FROM projects WHERE id = ?').run(id);
-    })();
-    return true;
-  }
-  if (table === 'companies') {
-    db.transaction(() => {
-      const projectIds = db.prepare('SELECT id FROM projects WHERE company_id = ?').all(id).map((r) => r.id);
-      for (const pid of projectIds) purgeRecycleEntityByTable('projects', pid);
-      db.prepare('DELETE FROM company_pins WHERE company_id = ?').run(id);
-      db.prepare('DELETE FROM companies WHERE id = ?').run(id);
-    })();
-    return true;
-  }
-  return false;
-}
-function purgeRecycleEntity(type, id) {
-  const table = RECYCLE_TYPE_TABLE[type];
-  if (!table) throw httpError(400, '未知的回收站类型');
-  const row = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id);
-  if (!row) throw httpError(404, '记录不存在或已彻底删除');
-  if (!isRowDeleted(row)) throw httpError(409, '只能彻底删除回收站中的记录');
-  purgeRecycleEntityByTable(table, id);
-}
-/** 串行清理过期回收站（严禁 Promise.all；SQLite 删除逐条事务） */
-function purgeExpiredRecycle() {
-  const cutoff = new Date(Date.now() - recycleRetentionDays() * 86400000).toISOString();
-  const targets = [];
-  for (const table of ['snapshots', 'kb_items', 'projects', 'companies']) {
-    try {
-      const rows = db.prepare(`SELECT id FROM ${table} WHERE COALESCE(deleted_at, '') <> '' AND deleted_at < ?`).all(cutoff);
-      for (const row of rows) targets.push([table, row.id]);
-    } catch (e) { /* ignore */ }
-  }
-  let purged = 0;
-  for (const [table, id] of targets) {
-    try {
-      if (purgeRecycleEntityByTable(table, id)) purged += 1;
-    } catch (e) {
-      console.warn('[recycle] 清理过期记录失败:', table, id, e.message);
-    }
-  }
-  if (purged > 0) console.log(`[recycle] 已自动清理 ${purged} 条过期回收站记录（保留 ${recycleRetentionDays()} 天）`);
-  return purged;
-}
-function recycleTypeName(item) {
-  if (item.type === 'company') return item.name || item.id;
-  if (item.type === 'project') return item.name || item.id;
-  if (item.type === 'kb') return (item.question || '').slice(0, 80) || item.id;
-  return item.remark || item.id;
-}
-function listRecycleItems(user, typeFilter, page, pageSize) {
-  const ids = visibleOwnerIds(user);
-  const ownerSet = ids === null ? null : new Set(ids);
-  const items = [];
-  const pushRow = (type, row, extra) => {
-    if (ownerSet && !ownerSet.has(String(row.user_id || ''))) return;
-    items.push({
-      type,
-      id: row.id,
-      name: recycleTypeName({ ...row, type }),
-      deleted_at: row.deleted_at || '',
-      deleted_by: row.deleted_by || '',
-      batch: row.deleted_batch || '',
-      expire_at: recycleExpireAt(row.deleted_at),
-      ...extra,
-    });
-  };
-  if (typeFilter === 'all' || typeFilter === 'company') {
-    for (const row of db.prepare("SELECT * FROM companies WHERE COALESCE(deleted_at, '') <> ''").all()) pushRow('company', row, {});
-  }
-  if (typeFilter === 'all' || typeFilter === 'project') {
-    for (const row of db.prepare("SELECT * FROM projects WHERE COALESCE(deleted_at, '') <> ''").all()) {
-      const company = db.prepare('SELECT name FROM companies WHERE id = ?').get(row.company_id);
-      pushRow('project', row, { company_name: company ? company.name : '' });
-    }
-  }
-  if (typeFilter === 'all' || typeFilter === 'kb') {
-    for (const row of db.prepare("SELECT * FROM kb_items WHERE COALESCE(deleted_at, '') <> ''").all()) {
-      const project = db.prepare('SELECT name FROM projects WHERE id = ?').get(row.project_id);
-      pushRow('kb', row, { project_name: project ? project.name : '' });
-    }
-  }
-  if (typeFilter === 'all' || typeFilter === 'snapshot') {
-    for (const row of db.prepare("SELECT * FROM snapshots WHERE COALESCE(deleted_at, '') <> ''").all()) {
-      const project = db.prepare('SELECT name FROM projects WHERE id = ?').get(row.project_id);
-      pushRow('snapshot', row, { project_name: project ? project.name : '' });
-    }
-  }
-  items.sort((a, b) => String(b.deleted_at).localeCompare(String(a.deleted_at)));
-  const total = items.length;
-  const start = (page - 1) * pageSize;
-  return { items: items.slice(start, start + pageSize), total, page, page_size: pageSize, retention_days: recycleRetentionDays() };
+  return { projects: projectCount };
 }
 
 route(['GET'], '/api/companies', async (req, res) => {
   const user = currentSessionUser(req);
-  const companies = db.prepare("SELECT * FROM companies WHERE COALESCE(deleted_at, '') = '' ORDER BY rowid ASC").all();
+  const companies = db.prepare("SELECT * FROM companies ORDER BY rowid ASC").all();
   // 可见性统一走 canReadProject（含所有者 / 公共 / 客户级与项目级只读授权）
-  const visibleProjects = db.prepare("SELECT * FROM projects WHERE COALESCE(deleted_at, '') = ''").all().filter((project) => canReadProject(project, user));
+  const visibleProjects = db.prepare("SELECT * FROM projects").all().filter((project) => canReadProject(project, user));
   const visible = companies.filter((company) => canAccessOwner(company.user_id, user) || visibleProjects.some((project) => String(project.company_id || '') === company.id));
   // V1.63：公司置顶按用户隔离
   const pinnedSet = new Set();
@@ -3082,9 +2896,9 @@ route(['POST'], '/api/companies/delete', async (req, res) => {
   const body = req.body || {};
   const user = currentSessionUser(req);
   requireCompanyAccess(body.id, user);
-  const result = softDeleteCompany(body.id, user);
-  logAction(user.id, 'company_delete', 'company', body.id, `batch=${result.batch} projects=${result.projects} soft=1`);
-  sendJson(res, 200, { success: true, message: '已移入回收站（30 天内可恢复）', batch: result.batch, projects: result.projects });
+  const result = deleteCompanyCascade(body.id);
+  logAction(user.id, 'company_delete', 'company', body.id, `projects=${result.projects} physical=1`, 'Warn');
+  sendJson(res, 200, { success: true, message: '已删除（不可恢复）', projects: result.projects });
 });
 
 /** V1.62：给项目行补充 pinned / can_write（前端只读模式与置顶分区依赖这两个字段） */
@@ -3102,7 +2916,7 @@ function decorateProjectsForUser(rows, user) {
 
 route(['GET'], '/api/projects', async (req, res) => {
   const user = currentSessionUser(req);
-  const rows = db.prepare("SELECT * FROM projects WHERE COALESCE(deleted_at, '') = '' ORDER BY rowid ASC").all().filter((project) => canReadProject(project, user));
+  const rows = db.prepare("SELECT * FROM projects ORDER BY rowid ASC").all().filter((project) => canReadProject(project, user));
   sendJson(res, 200, { success: true, data: decorateProjectsForUser(rows, user) });
 });
 
@@ -3140,160 +2954,9 @@ route(['POST'], '/api/projects/delete', async (req, res) => {
   const body = req.body || {};
   const user = currentSessionUser(req);
   requireProjectWritable(body.id, user);
-  const result = softDeleteProject(body.id, user);
-  logAction(user.id, 'project_delete', 'project', body.id, `batch=${result.batch} kb=${result.kb} snapshots=${result.snapshots} soft=1`);
-  sendJson(res, 200, { success: true, message: '已移入回收站（30 天内可恢复）', batch: result.batch, kb: result.kb, snapshots: result.snapshots });
-});
-
-// ---------- V1.63：回收站（仅管理员） ----------
-function requireRecycleManager(user) {
-  if (!user || !['superadmin', 'teamadmin'].includes(user.role)) throw httpError(403, '需要管理权限');
-  return user;
-}
-function requireRecycleRecord(user, type, id) {
-  const table = RECYCLE_TYPE_TABLE[type];
-  if (!table) throw httpError(400, '未知的回收站类型');
-  const row = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id);
-  if (!row) throw httpError(404, '记录不存在或已彻底删除');
-  if (user.role !== 'superadmin') {
-    let ownerId = row.user_id;
-    if (!ownerId && row.project_id) {
-      const project = db.prepare('SELECT user_id FROM projects WHERE id = ?').get(row.project_id);
-      ownerId = project ? project.user_id : '';
-    }
-    if (!canAccessOwner(ownerId, user)) throw httpError(403, '无权管理该记录');
-  }
-  return row;
-}
-route(['GET'], '/api/recycle/list', async (req, res) => {
-  const user = requireRecycleManager(currentSessionUser(req));
-  const type = ['all', 'company', 'project', 'kb', 'snapshot'].includes(String(req.query.type || 'all')) ? String(req.query.type || 'all') : 'all';
-  const page = Math.max(1, Number(req.query.page) || 1);
-  const pageSize = Math.min(100, Math.max(1, Number(req.query.page_size) || 20));
-  const data = listRecycleItems(user, type, page, pageSize);
-  const counts = countRecycleByType(user);
-  sendJson(res, 200, {
-    success: true,
-    data: data.items,
-    total: data.total,
-    page: data.page,
-    page_size: data.page_size,
-    retention_days: data.retention_days,
-    type_counts: counts,
-    total_all: counts.all,
-    next_purge_at: nextRecyclePurgeAt || '',
-    last_purge_at: lastRecyclePurgeAt || '',
-  });
-});
-route(['POST'], '/api/recycle/restore', async (req, res) => {
-  const user = requireRecycleManager(currentSessionUser(req));
-  const body = req.body || {};
-  const type = String(body.type || '');
-  const id = String(body.id || '').trim();
-  if (!id) return sendJson(res, 400, { success: false, error: '缺少 id' });
-  requireRecycleRecord(user, type, id);
-  const result = restoreRecycleEntity(type, id, user);
-  logAction(user.id, 'recycle_restore', type, id, 'Warn');
-  sendJson(res, 200, { success: true, message: '已从回收站恢复', ...result });
-});
-route(['POST'], '/api/recycle/purge', async (req, res) => {
-  const user = requireRecycleManager(currentSessionUser(req));
-  const body = req.body || {};
-  const type = String(body.type || '');
-  const id = String(body.id || '').trim();
-  if (!id) return sendJson(res, 400, { success: false, error: '缺少 id' });
-  requireRecycleRecord(user, type, id);
-  purgeRecycleEntity(type, id);
-  logAction(user.id, 'recycle_purge', type, id, 'Danger');
-  sendJson(res, 200, { success: true, message: '已彻底删除（不可恢复）' });
-});
-
-/**
- * V1.64：批量彻底删除（勾选多条 / 按删除批次）
- * - 逐条串行，单次上限 200 条；
- * - 每条重新做归属校验，防越权；
- * - 上级（公司/项目）级联删除后，子记录已不存在，计为 skipped 而非失败。
- */
-route(['POST'], '/api/recycle/purge-batch', async (req, res) => {
-  const user = requireRecycleManager(currentSessionUser(req));
-  const body = req.body || {};
-  const MAX_BATCH = 200;
-  let targets = [];
-  if (Array.isArray(body.items)) {
-    targets = body.items
-      .map((item) => ({ type: String((item && item.type) || ''), id: String((item && item.id) || '') }))
-      .filter((item) => RECYCLE_TYPE_TABLE[item.type] && item.id);
-  } else if (body.batch) {
-    const type = ['all', 'company', 'project', 'kb', 'snapshot'].includes(String(body.type || 'all')) ? String(body.type || 'all') : 'all';
-    const tables = type === 'all' ? Object.values(RECYCLE_TYPE_TABLE) : [RECYCLE_TYPE_TABLE[type]];
-    for (const table of tables) {
-      const rows = db.prepare(`SELECT id FROM ${table} WHERE COALESCE(deleted_at, '') <> '' AND deleted_batch = ?`).all(String(body.batch));
-      for (const row of rows) targets.push({ type: RECYCLE_TABLE_TYPE[table], id: row.id });
-    }
-  }
-  const seen = new Set();
-  targets = targets.filter((item) => {
-    const key = item.type + ':' + item.id;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  if (targets.length === 0) return sendJson(res, 400, { success: false, error: '没有可清理的记录' });
-  if (targets.length > MAX_BATCH) return sendJson(res, 400, { success: false, error: `单次最多清理 ${MAX_BATCH} 条，请分批操作` });
-  let purged = 0;
-  let skipped = 0;
-  const failed = [];
-  for (const target of targets) {
-    const table = RECYCLE_TYPE_TABLE[target.type];
-    const exists = table ? db.prepare(`SELECT id FROM ${table} WHERE id = ?`).get(target.id) : null;
-    if (!exists) { skipped += 1; continue; }
-    try {
-      requireRecycleRecord(user, target.type, target.id);
-      purgeRecycleEntity(target.type, target.id);
-      purged += 1;
-    } catch (e) {
-      failed.push({ type: target.type, id: target.id, error: e.message });
-    }
-  }
-  logAction(user.id, 'recycle_purge_batch', 'recycle', '', `purged=${purged} failed=${failed.length} skipped=${skipped}`, 'Danger');
-  sendJson(res, 200, {
-    success: true,
-    message: `已彻底删除 ${purged} 条${failed.length ? `，失败 ${failed.length} 条` : ''}${skipped ? `，${skipped} 条已随上级删除` : ''}`,
-    purged,
-    failed,
-    skipped,
-  });
-});
-
-/** V1.64：回收站保留期与清理状态（管理可见；超管可改）——同一路径必须合并注册，避免 405 */
-route(['GET', 'POST'], '/api/admin/recycle/settings', async (req, res) => {
-  const user = requireRecycleManager(currentSessionUser(req));
-  if (req.method === 'GET') {
-    return sendJson(res, 200, {
-      success: true,
-      data: {
-        retention_days: recycleRetentionDays(),
-        next_purge_at: nextRecyclePurgeAt || '',
-        last_purge_at: lastRecyclePurgeAt || '',
-        counts: countRecycleByType(user),
-      },
-    });
-  }
-  if (user.role !== 'superadmin') return sendJson(res, 403, { success: false, error: '仅超级管理员可修改回收站保留期' });
-  const days = Number((req.body || {}).retention_days);
-  if (!Number.isFinite(days) || days < 1 || days > 365) return sendJson(res, 400, { success: false, error: '保留期需为 1 ~ 365 天' });
-  const safeDays = Math.floor(days);
-  setAppSetting('recycle_retention_days', String(safeDays));
-  logAction(user.id, 'recycle_retention_update', 'recycle', '', `days=${safeDays}`, 'Warn');
-  sendJson(res, 200, { success: true, message: `保留期已改为 ${safeDays} 天（下次自动清理生效）`, data: { retention_days: recycleRetentionDays() } });
-});
-
-route(['POST'], '/api/admin/recycle/prune', async (req, res) => {
-  const user = requireRecycleManager(currentSessionUser(req));
-  if (user.role !== 'superadmin') return sendJson(res, 403, { success: false, error: '仅超级管理员可立即清理回收站' });
-  const purged = purgeExpiredRecycle();
-  logAction(user.id, 'recycle_prune', 'recycle', '', `purged=${purged}`, 'Danger');
-  sendJson(res, 200, { success: true, message: purged > 0 ? `已清理 ${purged} 条过期记录` : '没有过期记录需要清理', purged });
+  const result = deleteProjectCascade(body.id);
+  logAction(user.id, 'project_delete', 'project', body.id, `kb=${result.kb} snapshots=${result.snapshots} physical=1`, 'Warn');
+  sendJson(res, 200, { success: true, message: '已删除（不可恢复）', kb: result.kb, snapshots: result.snapshots });
 });
 
 // ---------- V1.62：项目置顶（每用户各自一套） ----------
@@ -3319,7 +2982,7 @@ route(['POST'], '/api/companies/pin', async (req, res) => {
   const user = currentSessionUser(req);
   const companyId = typeof body.company_id === 'string' ? body.company_id.trim() : '';
   if (!companyId) return sendJson(res, 400, { success: false, error: '缺少 company_id' });
-  const company = db.prepare("SELECT * FROM companies WHERE id = ? AND COALESCE(deleted_at, '') = ''").get(companyId);
+  const company = db.prepare("SELECT * FROM companies WHERE id = ?").get(companyId);
   if (!company) return sendJson(res, 404, { success: false, error: '客户/行业不存在或无权访问' });
   if (!canReadCompany(company, user)) return sendJson(res, 403, { success: false, error: '无权访问该客户/行业' });
   const pinned = body.pinned === true || body.pinned === 1 || body.pinned === '1';
@@ -3529,12 +3192,12 @@ route(['POST'], '/api/eval/generate_questions', async (req, res) => {
   const EVAL_KB_MAX = 3000;
   let kbText = '';
   if (projectId) {
-    const totalRow = db.prepare("SELECT COUNT(*) AS n FROM kb_items WHERE project_id = ? AND COALESCE(deleted_at, '') = ''").get(projectId);
+    const totalRow = db.prepare("SELECT COUNT(*) AS n FROM kb_items WHERE project_id = ?").get(projectId);
     const total = totalRow ? Number(totalRow.n) || 0 : 0;
     const sampleCount = Math.min(30, total);
     if (sampleCount > 0) {
       // SQLite ORDER BY RANDOM() 实现随机抽样，LIMIT 用实际样本数
-      const rows = db.prepare("SELECT question, answer FROM kb_items WHERE project_id = ? AND COALESCE(deleted_at, '') = '' ORDER BY RANDOM() LIMIT ?").all(projectId, sampleCount);
+      const rows = db.prepare("SELECT question, answer FROM kb_items WHERE project_id = ? ORDER BY RANDOM() LIMIT ?").all(projectId, sampleCount);
       kbText = rows.map((row, index) => `【${index + 1}】Q: ${row.question ?? ''}\nA: ${row.answer ?? ''}`).join('\n\n');
     }
   }
@@ -3624,7 +3287,7 @@ route(['GET'], '/api/eval/export', async (req, res) => {
   if (!projectId) return sendJson(res, 400, { success: false, error: '缺少 project_id' });
   requireProjectAccess(projectId, currentSessionUser(req));
   const project = db.prepare('SELECT name FROM projects WHERE id = ?').get(projectId);
-  const rows = db.prepare("SELECT question, answer FROM kb_items WHERE project_id = ? AND COALESCE(deleted_at, '') = '' ORDER BY rowid ASC").all(projectId);
+  const rows = db.prepare("SELECT question, answer FROM kb_items WHERE project_id = ? ORDER BY rowid ASC").all(projectId);
   let text;
   const title = `评测用例 - ${project ? project.name : projectId}`;
   if (format === 'md') {
@@ -4206,12 +3869,12 @@ route(['POST'], '/api/projects/clone', async (req, res) => {
   const copyMode = ['latest', 'all', 'none'].includes(body.copy_mode) ? body.copy_mode : 'latest';
   const newProjectId = 'proj-' + crypto.randomUUID().split('-')[0];
   const cloneOwnerId = cloneUser.id;
-  const kbRows = db.prepare("SELECT * FROM kb_items WHERE project_id = ? AND COALESCE(deleted_at, '') = '' ORDER BY rowid ASC").all(sourceId);
+  const kbRows = db.prepare("SELECT * FROM kb_items WHERE project_id = ? ORDER BY rowid ASC").all(sourceId);
   let snapshotRows = [];
   if (copyMode === 'all') {
-    snapshotRows = db.prepare("SELECT * FROM snapshots WHERE project_id = ? AND COALESCE(deleted_at, '') = '' ORDER BY created_at ASC").all(sourceId);
+    snapshotRows = db.prepare("SELECT * FROM snapshots WHERE project_id = ? ORDER BY created_at ASC").all(sourceId);
   } else if (copyMode === 'latest') {
-    snapshotRows = db.prepare("SELECT * FROM snapshots WHERE project_id = ? AND COALESCE(deleted_at, '') = '' ORDER BY created_at DESC LIMIT 1").all(sourceId);
+    snapshotRows = db.prepare("SELECT * FROM snapshots WHERE project_id = ? ORDER BY created_at DESC LIMIT 1").all(sourceId);
   }
   const now = new Date().toISOString();
   const counts = db.transaction(() => {
@@ -4465,22 +4128,6 @@ function startAutoBackupScheduler() {
   scheduleAutoBackup(needCatchUp ? 5 * 60 * 1000 : msUntilNextAutoHour(), needCatchUp ? '启动补备' : '每日');
 }
 
-/** V1.63：回收站过期清理（启动 90 秒后首次，之后每 24 小时；串行删除） */
-let recycleTimer = null;
-let lastRecyclePurgeAt = '';
-let nextRecyclePurgeAt = '';
-function startRecycleScheduler() {
-  const runOnce = () => {
-    try { purgeExpiredRecycle(); } catch (e) { console.warn('[recycle] 自动清理失败:', e.message); }
-    lastRecyclePurgeAt = new Date().toISOString();
-    nextRecyclePurgeAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-  };
-  nextRecyclePurgeAt = new Date(Date.now() + 90 * 1000).toISOString();
-  setTimeout(runOnce, 90 * 1000).unref();
-  recycleTimer = setInterval(runOnce, 24 * 60 * 60 * 1000);
-  recycleTimer.unref();
-}
-
 (async () => {
   console.log('========================================');
   console.log(` NewRock AI Workbench v${APP_VERSION}（纯 Node.js + Express）`);
@@ -4511,7 +4158,6 @@ function startRecycleScheduler() {
   console.log(`[server] [HEALTH] 健康检查: http://127.0.0.1:${PORT}/api/health`);
   try { db.pragma('wal_checkpoint(TRUNCATE)'); } catch (e) { /* ignore */ }
   startAutoBackupScheduler();
-  startRecycleScheduler();
   const latestBackup = listBackupFiles(1)[0];
   if (latestBackup) console.log(`[backup] 最近备份: ${latestBackup.kind}/${latestBackup.name} (${latestBackup.mtime})`);
   console.log('[server] 按 Ctrl+C 停止服务');
@@ -4522,7 +4168,6 @@ function shutdown(signal) {
   console.log(`\n[server] 收到 ${signal}，正在关闭服务...`);
   const finish = () => {
     if (autoBackupTimer) { try { clearInterval(autoBackupTimer); } catch (e) { /* ignore */ } }
-    if (recycleTimer) { try { clearInterval(recycleTimer); } catch (e) { /* ignore */ } }
     try { db.pragma('wal_checkpoint(TRUNCATE)'); } catch (e) { /* ignore */ }
     try { db.close(); console.log('[server] 数据库连接已关闭'); } catch { /* ignore */ }
     process.exit(0);

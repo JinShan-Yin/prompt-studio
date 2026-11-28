@@ -5,6 +5,7 @@
  * 使用临时数据目录（NEWROCK_DATA_DIR），全程不触碰生产 data/ 下的数据库。
  * 覆盖：V1.64 全部基线 + V1.65 审计分页/筛选、vendor 公共静态、版本备注编辑、文案口径。
  * V1.68：后端删除「功能权限 / 项目只读授权 / 用量看板」——移除相关断言，新增已删接口 404 与旧格式备份兼容断言。
+ * V1.69：后端删除回收站（软删 → 物理删除 + 级联）——移除回收站断言，新增 6 接口 404、物理删除/级联/无孤儿与旧备份软删字段兼容断言。
  */
 import { spawn } from 'node:child_process';
 import http from 'node:http';
@@ -207,6 +208,21 @@ async function main() {
   const meNoFeatures = await c.request('/api/auth/me', { cookie: adminCookie });
   ok('V1.68 登录/me 不再返回 features/overrides', meNoFeatures.status === 200 && meNoFeatures.body.user.features === undefined && meNoFeatures.body.user.overrides === undefined, JSON.stringify(meNoFeatures.body.user));
 
+  // ---------- 3.6) V1.69：已删除回收站接口必须 404 ----------
+  const removedRecycleApis = [
+    { method: 'GET', path: '/api/recycle/list' },
+    { method: 'POST', path: '/api/recycle/restore', body: {} },
+    { method: 'POST', path: '/api/recycle/purge', body: {} },
+    { method: 'POST', path: '/api/recycle/purge-batch', body: {} },
+    { method: 'GET', path: '/api/admin/recycle/settings' },
+    { method: 'POST', path: '/api/admin/recycle/settings', body: {} },
+    { method: 'POST', path: '/api/admin/recycle/prune', body: {} },
+  ];
+  for (const removedApi of removedRecycleApis) {
+    const res = await c.request(removedApi.path, { method: removedApi.method, cookie: adminCookie, body: removedApi.body });
+    ok('V1.69 已删除接口 ' + removedApi.method + ' ' + removedApi.path + ' 返回 404', res.status === 404 && !!res.body && typeof res.body === 'object' && !!res.body.error, JSON.stringify({ status: res.status, body: res.body }));
+  }
+
   // ---------- V1.63.1 备份策略 ----------
   const backupApi = await c.request('/api/admin/backups', { cookie: adminCookie });
   ok('备份策略：每日 10:00、保留 7 份', backupApi.status === 200
@@ -333,48 +349,35 @@ async function main() {
   const u3NormalCookie = u3NormalLogin.cookie;
   ok('团队管理员必须选团队', (await c.request('/api/admin/users/role', { method: 'POST', cookie: adminCookie, body: { user_id: u2Id, role: 'teamadmin', team_id: '' } })).status === 400);
 
-  // ---------- 6) 回收站 ----------
-  const delP2 = await c.request('/api/projects/delete', { method: 'POST', cookie: adminCookie, body: { id: p2Id } });
-  ok('删除项目进入回收站', delP2.status === 200 && delP2.body.batch, JSON.stringify(delP2.body));
-  const adminProjectsAfterDel = await c.request('/api/projects', { cookie: adminCookie });
-  ok('回收站项目不出现在项目树', !(adminProjectsAfterDel.body.data || []).some(function (x) { return x.id === p2Id; }));
-  ok('回收站项目的知识库接口 404', (await c.request('/api/kb/list?project_id=' + p2Id, { cookie: adminCookie })).status === 404);
-  const recycle1 = await c.request('/api/recycle/list', { cookie: adminCookie });
-  ok('回收站列表可见', recycle1.status === 200 && (recycle1.body.data || []).some(function (x) { return x.type === 'project' && x.id === p2Id; }), JSON.stringify(recycle1.body).slice(0, 300));
-  ok('回收站默认保留 30 天', recycle1.status === 200 && recycle1.body.retention_days === 30);
-  const restoreP2 = await c.request('/api/recycle/restore', { method: 'POST', cookie: adminCookie, body: { type: 'project', id: p2Id } });
-  ok('恢复项目', restoreP2.status === 200, JSON.stringify(restoreP2.body));
-  ok('恢复后项目回到项目树', (await c.request('/api/projects', { cookie: adminCookie })).body.data.some(function (x) { return x.id === p2Id; }));
+  // ---------- 6) V1.69：物理删除（回收站已移除，删除即不可恢复） ----------
+  // 6.1 项目物理删除 + 级联知识库/提交记录
+  const phCo = await c.request('/api/companies/create', { method: 'POST', cookie: adminCookie, body: { name: 'V169物理删除公司' } });
+  const phPj = await c.request('/api/projects/create', { method: 'POST', cookie: adminCookie, body: { name: 'V169物理删除项目', company_id: phCo.body.id } });
+  await c.request('/api/kb/save', { method: 'POST', cookie: adminCookie, body: { project_id: phPj.body.id, pairs: [{ question: '物理删除Q1', answer: 'A1' }, { question: '物理删除Q2', answer: 'A2' }] } });
+  await c.request('/api/snapshots/create', { method: 'POST', cookie: adminCookie, body: { project_id: phPj.body.id, layers: layersV1, remark: 'phy-del' } });
+  const phDelPj = await c.request('/api/projects/delete', { method: 'POST', cookie: adminCookie, body: { id: phPj.body.id } });
+  ok('V1.69 删除项目成功且提示不可恢复', phDelPj.status === 200 && phDelPj.body.success === true && String(phDelPj.body.message || '').indexOf('不可恢复') >= 0 && phDelPj.body.batch === undefined, JSON.stringify(phDelPj.body));
+  ok('V1.69 删除项目返回级联数（kb=2/snapshots=1）', phDelPj.body.kb === 2 && phDelPj.body.snapshots === 1, JSON.stringify(phDelPj.body));
+  ok('V1.69 物理删除后项目不在项目树', !(await c.request('/api/projects', { cookie: adminCookie })).body.data.some(function (x) { return x.id === phPj.body.id; }));
+  ok('V1.69 物理删除后项目知识库接口 404', (await c.request('/api/kb/list?project_id=' + phPj.body.id, { cookie: adminCookie })).status === 404);
+  ok('V1.69 物理删除后项目提交记录接口 404', (await c.request('/api/snapshots/list?project_id=' + phPj.body.id, { cookie: adminCookie })).status === 404);
+  ok('V1.69 重复删除项目返回 404', (await c.request('/api/projects/delete', { method: 'POST', cookie: adminCookie, body: { id: phPj.body.id } })).status === 404);
 
-  const delComp = await c.request('/api/companies/delete', { method: 'POST', cookie: adminCookie, body: { id: compId } });
-  ok('删除公司级联进回收站', delComp.status === 200 && delComp.body.projects >= 2, JSON.stringify(delComp.body));
-  ok('公司删除后项目树无该项目', !(await c.request('/api/projects', { cookie: adminCookie })).body.data.some(function (x) { return x.id === p1Id; }));
-  const restoreComp = await c.request('/api/recycle/restore', { method: 'POST', cookie: adminCookie, body: { type: 'company', id: compId } });
-  ok('恢复公司级联恢复项目', restoreComp.status === 200);
-  ok('恢复后项目重新可见', (await c.request('/api/projects', { cookie: adminCookie })).body.data.some(function (x) { return x.id === p1Id; }));
+  // 6.2 知识条目物理删除
+  await c.request('/api/kb/save', { method: 'POST', cookie: adminCookie, body: { project_id: p1Id, pairs: [{ question: '物理删除测试Q', answer: 'A' }] } });
+  const kbPhAll = await c.request('/api/kb/list?project_id=' + p1Id + '&page=1&page_size=200', { cookie: adminCookie });
+  const kbPhItem = kbPhAll.body.data.find(function (x) { return x.question === '物理删除测试Q'; });
+  const kbPhDel = await c.request('/api/kb/delete', { method: 'POST', cookie: adminCookie, body: { id: kbPhItem ? kbPhItem.id : '' } });
+  ok('V1.69 知识条目物理删除成功且提示不可恢复', !!kbPhItem && kbPhDel.status === 200 && String(kbPhDel.body.message || '').indexOf('不可恢复') >= 0, JSON.stringify(kbPhDel.body));
+  ok('V1.69 物理删除后知识条目不可见', !(await c.request('/api/kb/list?project_id=' + p1Id + '&page=1&page_size=200', { cookie: adminCookie })).body.data.some(function (x) { return x.id === (kbPhItem && kbPhItem.id); }));
+  ok('V1.69 重复删除知识条目返回 404', (await c.request('/api/kb/delete', { method: 'POST', cookie: adminCookie, body: { id: kbPhItem ? kbPhItem.id : '' } })).status === 404);
 
-  // KB 单项软删/恢复
-  await c.request('/api/kb/save', { method: 'POST', cookie: adminCookie, body: { project_id: p1Id, pairs: [{ question: '回收站测试Q', answer: 'A' }] } });
-  const kbAll = await c.request('/api/kb/list?project_id=' + p1Id + '&page=1&page_size=200', { cookie: adminCookie });
-  const kbItem = kbAll.body.data.find(function (x) { return x.question === '回收站测试Q'; });
-  ok('知识条目创建成功', !!kbItem);
-  await c.request('/api/kb/delete', { method: 'POST', cookie: adminCookie, body: { id: kbItem.id } });
-  const kbAfterDel = await c.request('/api/kb/list?project_id=' + p1Id + '&page=1&page_size=200', { cookie: adminCookie });
-  ok('知识条目删除后不可见', !kbAfterDel.body.data.some(function (x) { return x.id === kbItem.id; }));
-  const restoreKb = await c.request('/api/recycle/restore', { method: 'POST', cookie: adminCookie, body: { type: 'kb', id: kbItem.id } });
-  ok('知识条目可从回收站恢复', restoreKb.status === 200 && (await c.request('/api/kb/list?project_id=' + p1Id + '&page=1&page_size=200', { cookie: adminCookie })).body.data.some(function (x) { return x.id === kbItem.id; }));
-
-  // 提交记录软删/恢复 + 彻底删除
-  const snap3 = await c.request('/api/snapshots/create', { method: 'POST', cookie: adminCookie, body: { project_id: p2Id, layers: layersV1, remark: 'to-delete' } });
-  await c.request('/api/snapshots/delete', { method: 'POST', cookie: adminCookie, body: { id: snap3.body.snapshot_id } });
-  ok('提交记录删除后列表不可见', !(await c.request('/api/snapshots/list?project_id=' + p2Id, { cookie: adminCookie })).body.data.some(function (x) { return x.id === snap3.body.snapshot_id; }));
-  ok('提交记录可从回收站恢复', (await c.request('/api/recycle/restore', { method: 'POST', cookie: adminCookie, body: { type: 'snapshot', id: snap3.body.snapshot_id } })).status === 200);
-  await c.request('/api/snapshots/delete', { method: 'POST', cookie: adminCookie, body: { id: snap3.body.snapshot_id } });
-  const purgeSnap = await c.request('/api/recycle/purge', { method: 'POST', cookie: adminCookie, body: { type: 'snapshot', id: snap3.body.snapshot_id } });
-  ok('彻底删除回收站记录', purgeSnap.status === 200);
-  ok('彻底删除后恢复接口 404', (await c.request('/api/recycle/restore', { method: 'POST', cookie: adminCookie, body: { type: 'snapshot', id: snap3.body.snapshot_id } })).status === 404);
-  ok('非回收站记录不能彻底删除', (await c.request('/api/recycle/purge', { method: 'POST', cookie: adminCookie, body: { type: 'project', id: p1Id } })).status === 409);
-  ok('普通用户不能访问回收站', (await c.request('/api/recycle/list', { cookie: u1Cookie })).status === 403);
+  // 6.3 提交记录物理删除
+  const snapPh = await c.request('/api/snapshots/create', { method: 'POST', cookie: adminCookie, body: { project_id: p1Id, layers: layersV1, remark: 'phy-snap' } });
+  const snapPhDel = await c.request('/api/snapshots/delete', { method: 'POST', cookie: adminCookie, body: { id: snapPh.body.snapshot_id } });
+  ok('V1.69 提交记录物理删除成功且提示不可恢复', snapPhDel.status === 200 && snapPhDel.body.deleted === 1 && String(snapPhDel.body.message || '').indexOf('不可恢复') >= 0, JSON.stringify(snapPhDel.body));
+  ok('V1.69 物理删除后提交记录列表不可见', !(await c.request('/api/snapshots/list?project_id=' + p1Id, { cookie: adminCookie })).body.data.some(function (x) { return x.id === snapPh.body.snapshot_id; }));
+  ok('V1.69 物理删除后提交记录详情 404', (await c.request('/api/snapshots/detail?id=' + snapPh.body.snapshot_id, { cookie: adminCookie })).status === 404);
 
   // ---------- 7) 知识库分页 / 搜索 / 文件上限 ----------
   const bulk = [];
@@ -402,46 +405,22 @@ async function main() {
     mock.server.close();
   }
 
-  // ---------- V1.64：回收站批量治理 + 保留期 ----------
-  const rcSettings0 = await c.request('/api/admin/recycle/settings', { cookie: adminCookie });
-  ok('V1.64 回收站设置可读（保留期/统计/下次清理）', rcSettings0.status === 200
-    && rcSettings0.body.data.retention_days === 30
-    && rcSettings0.body.data.counts && typeof rcSettings0.body.data.counts.all === 'number'
-    && !!rcSettings0.body.data.next_purge_at, JSON.stringify(rcSettings0.body.data));
-
-  const rcSetBad = await c.request('/api/admin/recycle/settings', { method: 'POST', cookie: adminCookie, body: { retention_days: 0 } });
-  ok('V1.64 保留期范围校验（0 天拒绝）', rcSetBad.status === 400, JSON.stringify(rcSetBad.body));
-  const rcSet = await c.request('/api/admin/recycle/settings', { method: 'POST', cookie: adminCookie, body: { retention_days: 15 } });
-  const rcSettings1 = await c.request('/api/admin/recycle/settings', { cookie: adminCookie });
-  ok('V1.64 保留期可修改并持久化', rcSet.status === 200 && rcSettings1.body.data.retention_days === 15, JSON.stringify(rcSettings1.body.data));
-
-  ok('V1.64 普通用户不能读回收站设置', (await c.request('/api/admin/recycle/settings', { cookie: u1Cookie })).status === 403);
-  ok('V1.64 普通用户不能改保留期', (await c.request('/api/admin/recycle/settings', { method: 'POST', cookie: u1Cookie, body: { retention_days: 7 } })).status === 403);
-
-  const rcCo = await c.request('/api/companies/create', { method: 'POST', cookie: adminCookie, body: { name: 'V164回收站公司' } });
-  const rcPj = await c.request('/api/projects/create', { method: 'POST', cookie: adminCookie, body: { name: 'V164回收站项目', company_id: rcCo.body.id } });
-  await c.request('/api/kb/save', { method: 'POST', cookie: adminCookie, body: { project_id: rcPj.body.id, pairs: [{ question: 'rcQ1', answer: 'rcA1' }, { question: 'rcQ2', answer: 'rcA2' }] } });
-  const rcDel = await c.request('/api/projects/delete', { method: 'POST', cookie: adminCookie, body: { id: rcPj.body.id } });
-  const rcList = await c.request('/api/recycle/list?type=project&page=1&page_size=100', { cookie: adminCookie });
-  const rcRow = (rcList.body.data || []).find(function (x) { return x.id === rcPj.body.id; });
-  ok('V1.64 回收站列表带批次与类型统计', rcList.status === 200 && !!rcRow && !!rcRow.batch
-    && rcList.body.total_all >= 3 && rcList.body.type_counts.kb >= 2, JSON.stringify(rcList.body.type_counts));
-
-  const rcBatchEmpty = await c.request('/api/recycle/purge-batch', { method: 'POST', cookie: adminCookie, body: { batch: 'del-not-exist' } });
-  ok('V1.64 空批次拒绝清理', rcBatchEmpty.status === 400, JSON.stringify(rcBatchEmpty.body));
-  const manyItems = [];
-  for (let i = 0; i < 201; i++) manyItems.push({ type: 'snapshot', id: 'fake-' + i });
-  ok('V1.64 单次批量上限 200', (await c.request('/api/recycle/purge-batch', { method: 'POST', cookie: adminCookie, body: { items: manyItems } })).status === 400);
-
-  const rcPurge = await c.request('/api/recycle/purge-batch', { method: 'POST', cookie: adminCookie, body: { type: 'project', batch: rcRow.batch } });
-  ok('V1.64 按批次彻底删除成功', rcPurge.status === 200 && rcPurge.body.purged === 1 && rcPurge.body.failed.length === 0 && rcDel.status === 200, JSON.stringify(rcPurge.body));
-  const rcListAfter = await c.request('/api/recycle/list?type=project&page=1&page_size=100', { cookie: adminCookie });
-  ok('V1.64 批次清理后项目不可见', !(rcListAfter.body.data || []).some(function (x) { return x.id === rcPj.body.id; }), JSON.stringify(rcListAfter.body.total));
-  const rcKbAfter = await c.request('/api/recycle/list?type=kb&page=1&page_size=100', { cookie: adminCookie });
-  ok('V1.64 级联知识条目一并清理', !(rcKbAfter.body.data || []).some(function (x) { return x.project_name === 'V164回收站项目'; }), JSON.stringify((rcKbAfter.body.data || []).length));
-  const rcPrune = await c.request('/api/admin/recycle/prune', { method: 'POST', cookie: adminCookie, body: {} });
-  ok('V1.64 立即清理过期可用（无过期=0）', rcPrune.status === 200 && rcPrune.body.purged === 0, JSON.stringify(rcPrune.body));
-  ok('V1.64 普通用户不能立即清理', (await c.request('/api/admin/recycle/prune', { method: 'POST', cookie: u1Cookie, body: {} })).status === 403);
+  // ---------- V1.69：物理删除级联（公司 → 项目 → 知识库/提交记录） ----------
+  const casCo = await c.request('/api/companies/create', { method: 'POST', cookie: adminCookie, body: { name: 'V169级联公司' } });
+  const casPj1 = await c.request('/api/projects/create', { method: 'POST', cookie: adminCookie, body: { name: 'V169级联项目1', company_id: casCo.body.id } });
+  const casPj2 = await c.request('/api/projects/create', { method: 'POST', cookie: adminCookie, body: { name: 'V169级联项目2', company_id: casCo.body.id } });
+  await c.request('/api/kb/save', { method: 'POST', cookie: adminCookie, body: { project_id: casPj1.body.id, pairs: [{ question: '级联Q1', answer: 'A1' }, { question: '级联Q2', answer: 'A2' }] } });
+  await c.request('/api/snapshots/create', { method: 'POST', cookie: adminCookie, body: { project_id: casPj1.body.id, layers: layersV1 } });
+  await c.request('/api/snapshots/create', { method: 'POST', cookie: adminCookie, body: { project_id: casPj2.body.id, layers: layersV1 } });
+  const casDel = await c.request('/api/companies/delete', { method: 'POST', cookie: adminCookie, body: { id: casCo.body.id } });
+  ok('V1.69 删除公司返回级联项目数且提示不可恢复', casDel.status === 200 && casDel.body.projects === 2 && String(casDel.body.message || '').indexOf('不可恢复') >= 0, JSON.stringify(casDel.body));
+  ok('V1.69 级联删除后公司不可见', !(await c.request('/api/companies', { cookie: adminCookie })).body.data.some(function (x) { return x.id === casCo.body.id; }));
+  ok('V1.69 级联删除后项目不可见', !(await c.request('/api/projects', { cookie: adminCookie })).body.data.some(function (x) { return x.id === casPj1.body.id || x.id === casPj2.body.id; }));
+  ok('V1.69 级联删除后知识库接口 404', (await c.request('/api/kb/list?project_id=' + casPj1.body.id, { cookie: adminCookie })).status === 404 && (await c.request('/api/kb/list?project_id=' + casPj2.body.id, { cookie: adminCookie })).status === 404);
+  ok('V1.69 级联删除后提交记录接口 404', (await c.request('/api/snapshots/list?project_id=' + casPj1.body.id, { cookie: adminCookie })).status === 404);
+  ok('V1.69 级联删除后项目再次删除 404', (await c.request('/api/projects/delete', { method: 'POST', cookie: adminCookie, body: { id: casPj1.body.id } })).status === 404);
+  ok('V1.69 级联删除后公司再次删除 404', (await c.request('/api/companies/delete', { method: 'POST', cookie: adminCookie, body: { id: casCo.body.id } })).status === 404);
+  ok('V1.69 普通用户不能删除他人公司', (await c.request('/api/companies/delete', { method: 'POST', cookie: u1Cookie, body: { id: compId } })).status === 403);
 
   // ---------- 9) 所有权移交 ----------
   const u2Login = await login(c, '13800000012', 'abc123');
@@ -474,9 +453,8 @@ async function main() {
   const up2 = await c.request('/api/projects/create', { method: 'POST', cookie: adminCookie, body: { name: '待删除项目2', company_id: compId } });
   await c.request('/api/projects/transfer', { method: 'POST', cookie: adminCookie, body: { project_id: up2.body.id, target_user_id: u6.body.id } });
   const forceDelete = await c.request('/api/admin/users/delete', { method: 'POST', cookie: adminCookie, body: { user_id: u6.body.id, force: true, data_mode: 'delete' } });
-  ok('强制删除（连同数据进回收站）成功', forceDelete.status === 200 && forceDelete.body.mode === 'delete', JSON.stringify(forceDelete.body));
-  const recycle2 = await c.request('/api/recycle/list?type=project&page=1&page_size=50', { cookie: adminCookie });
-  ok('强制删除的项目进入回收站', recycle2.status === 200 && recycle2.body.data.some(function (x) { return x.id === up2.body.id; }), JSON.stringify(recycle2.body).slice(0, 300));
+  ok('V1.69 强制删除（连同数据彻底删除）成功', forceDelete.status === 200 && forceDelete.body.mode === 'delete' && String(forceDelete.body.message || '').indexOf('彻底删除') >= 0, JSON.stringify(forceDelete.body));
+  ok('V1.69 强制删除的项目被物理删除（不可恢复）', !(await c.request('/api/projects', { cookie: adminCookie })).body.data.some(function (x) { return x.id === up2.body.id; }), JSON.stringify(up2.body.id));
 
   // ---------- 11) V1.68：全量备份表集合 + 旧格式（已删表/已删字段）兼容 ----------
   const fullBackup = await c.request('/api/backup/export?scope=full', { cookie: adminCookie });
@@ -492,6 +470,11 @@ async function main() {
   legacyFull.tables.project_grants = [{ id: 'pg-legacy-1', scope_type: 'project', company_id: compId }];
   legacyFull.tables.llm_usage = [{ id: 'usage-legacy-1', model_id: 'model-legacy', prompt_tokens: 1 }];
   legacyFull.tables.users = (legacyFull.tables.users || []).map(function (row) { return Object.assign({}, row, { feature_overrides: '{"kb":true}' }); });
+  // V1.69：旧备份行仍含已删软删列，验证导入时忽略
+  const legacySoftFields = { deleted_at: '2026-01-01T00:00:00.000Z', deleted_by: 'user-legacy', deleted_batch: 'del-legacy' };
+  for (const softTable of ['companies', 'projects', 'kb_items', 'snapshots']) {
+    legacyFull.tables[softTable] = (legacyFull.tables[softTable] || []).map(function (row) { return Object.assign({}, row, legacySoftFields); });
+  }
   const legacyPriceKeys = ['price_input_per_m', 'price_output_per_m'];
   legacyFull.tables.model_configs = (legacyFull.tables.model_configs || []).map(function (row) {
     const copy = Object.assign({}, row);
@@ -516,6 +499,9 @@ async function main() {
   const projectsAfterImport = await c.request('/api/projects', { cookie: adminCookie });
   ok('V1.68 旧备份导入后业务数据仍可读', projectsAfterImport.status === 200 && Array.isArray(projectsAfterImport.body.data) && projectsAfterImport.body.data.length > 0,
     JSON.stringify({ status: projectsAfterImport.status, len: (projectsAfterImport.body.data || []).length }));
+  ok('V1.69 旧备份 deleted_* 软删字段被忽略（导入后无该字段）', projectsAfterImport.status === 200
+    && (projectsAfterImport.body.data || []).every(function (row) { return row.deleted_at === undefined && row.deleted_by === undefined && row.deleted_batch === undefined; }),
+    JSON.stringify((projectsAfterImport.body.data || [{}])[0]));
 
   // ---------- 12) V1.65：审计日志分页 / 筛选 ----------
   const auditBase = await c.request('/api/admin/audit-logs?page=1&page_size=10', { cookie: adminCookie });

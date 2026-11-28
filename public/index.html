@@ -1442,7 +1442,7 @@
   </div>
 
 
-  <!-- V1.62：系统管理面板（用户与团队 / 备份与运维 / 回收站） -->
+  <!-- V1.62：系统管理面板（用户与团队 / 备份与运维） -->
   <div id="system-admin-modal" class="modal-mask" onclick="if (event.target === this) closeSystemAdmin();">
     <div class="modal-box sysadmin-box">
       <div class="modal-header">
@@ -1453,7 +1453,6 @@
         <div class="sysadmin-tabs">
           <button type="button" class="sysadmin-tab active" data-satab="users" onclick="switchSystemAdminTab('users')">用户与团队</button>
           <button type="button" class="sysadmin-tab" data-satab="backups" onclick="switchSystemAdminTab('backups')">备份与运维</button>
-          <button type="button" class="sysadmin-tab" data-satab="recycle" onclick="switchSystemAdminTab('recycle')">♻️ 回收站</button>
         </div>
 
         <div class="sysadmin-pane" data-sapane="users">
@@ -1509,44 +1508,6 @@
             </table>
           </div>
           <div class="sysadmin-hint" style="margin-top:10px;">全量备份包含 bcrypt 密码哈希与加密后的模型 Key，属敏感文件；跨机恢复模型 Key 需同时复制 data/.vault-key。</div>
-        </div>
-
-        <div class="sysadmin-pane" data-sapane="recycle" style="display:none;">
-          <div class="sysadmin-toolbar">
-            <select id="recycle-type-select" class="form-input" style="width: 170px;" onchange="loadRecycleList(1)">
-              <option value="all">全部类型</option>
-              <option value="company">客户/行业</option>
-              <option value="project">项目</option>
-              <option value="kb">知识条目</option>
-              <option value="snapshot">提交记录</option>
-            </select>
-            <label class="sysadmin-check" title="到期后自动彻底删除（仅超级管理员可改）">保留期
-              <select id="recycle-retention-select" class="form-input" style="width:106px;" onchange="saveRecycleRetention()">
-                <option value="7">7 天</option>
-                <option value="15">15 天</option>
-                <option value="30">30 天</option>
-                <option value="60">60 天</option>
-                <option value="90">90 天</option>
-              </select>
-            </label>
-            <button type="button" class="btn-plain" id="recycle-prune-btn" onclick="pruneRecycleExpired()" title="立即彻底删除已过期记录">立即清理过期</button>
-            <button type="button" class="btn-plain" style="color:#d9534f;" onclick="purgeRecycleSelected()">彻底删除所选</button>
-            <button type="button" class="btn-link" onclick="loadRecycleList()">刷新</button>
-            <span id="recycle-status" class="sysadmin-status"></span>
-          </div>
-          <div id="recycle-summary" class="sysadmin-hint" style="margin-bottom:8px;"></div>
-          <div class="sysadmin-table-wrap">
-            <table class="table sysadmin-table">
-              <thead><tr><th style="width:34px;"><input type="checkbox" id="recycle-select-all" onchange="toggleRecycleSelectAll(this.checked)" title="全选当前页" /></th><th>类型</th><th>名称</th><th>删除时间</th><th>剩余</th><th>操作</th></tr></thead>
-              <tbody id="recycle-tbody"><tr><td colspan="6" style="text-align:center;color:#909399;">加载中...</td></tr></tbody>
-            </table>
-          </div>
-          <div class="sysadmin-toolbar" style="margin-top:10px;">
-            <button type="button" class="btn-link" id="recycle-prev" onclick="goRecyclePage(-1)">上一页</button>
-            <span id="recycle-page-info" class="sysadmin-hint"></span>
-            <button type="button" class="btn-link" id="recycle-next" onclick="goRecyclePage(1)">下一页</button>
-            <span class="sysadmin-hint" id="recycle-retention-hint"></span>
-          </div>
         </div>
       </div>
     </div>
@@ -3162,7 +3123,7 @@
     async function deleteSelectedSnapshots() {
       if (selectedSnapshotIds.length === 0) { showToast('请先勾选提交记录'); return; }
       const ids = selectedSnapshotIds.slice();
-      if (!window.confirm(`确定要删除选中的 ${ids.length} 条提交记录吗？删除后将移入回收站（30 天内可恢复）。`)) return;
+      if (!window.confirm(`确定要删除选中的 ${ids.length} 条提交记录吗？删除后不可恢复。`)) return;
       let ok = 0, fail = 0;
       for (const id of ids) {
         try {
@@ -3821,7 +3782,7 @@
       document.getElementById('modal-title').innerText = '删除确认';
       document.getElementById('modal-title').style.color = '#303133';
       const deleteMsgEl = document.getElementById('modal-message');
-      deleteMsgEl.innerText = `确定要删除【${name}】吗？删除后进入回收站，30 天内可恢复。`;
+      deleteMsgEl.innerText = `确定要删除【${name}】吗？删除后不可恢复。`;
       deleteMsgEl.style.display = 'block';
       deleteMsgEl.style.maxHeight = '';
       deleteMsgEl.style.overflowY = '';
@@ -3840,7 +3801,7 @@
         try {
           const d = await safeFetchJson(`/api/${apiPath}/delete`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id}) });
           if (d.success) { 
-            showToast(d.message || '已移入回收站'); closeModal();
+            showToast(d.message || '已删除'); closeModal();
             if (activeProjectId === id) {
               activeProjectId = ''; 
               document.getElementById('current-name').innerText = '请选择左侧项目';
@@ -4970,7 +4931,6 @@
     let systemAdminTab = 'users';
     let systemAdminUsers = [];
     let systemAdminTeams = [];
-    let recycleState = { page: 1, pageSize: 20, total: 0, retention: 30, counts: {}, nextPurgeAt: '', lastPurgeAt: '' };
 
     function isManagerRole() {
       return !!(currentUserInfo && ['superadmin', 'teamadmin'].includes(currentUserInfo.role));
@@ -5014,7 +4974,6 @@
       });
       if (tab === 'users') loadSystemAdminUsers();
       else if (tab === 'backups') loadBackupList();
-      else if (tab === 'recycle') loadRecycleList();
     }
     window.switchSystemAdminTab = switchSystemAdminTab;
 
@@ -5199,7 +5158,7 @@
 
     function deleteUserAccount(id) {
       const user = systemAdminUsers.find(function (u) { return u.id === id; });
-      openConfirmModal('删除账号', '确认删除「' + (user ? user.username : id) + '」？若无业务数据将直接删除；若有数据，下一步可选择「移交数据」或「连同数据进回收站」。', async function () {
+      openConfirmModal('删除账号', '确认删除「' + (user ? user.username : id) + '」？若无业务数据将直接删除；若有数据，下一步可选择「移交数据」或「连同数据彻底删除」。', async function () {
         try {
           const d = await safeFetchJson('/api/admin/users/delete', {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: id }),
@@ -5217,182 +5176,6 @@
       });
     }
     window.deleteUserAccount = deleteUserAccount;
-
-    // ---------- V1.63：回收站（V1.64：批量清理 / 保留期 / 类型统计） ----------
-    function resetRecycleSelection() {
-      const all = document.getElementById('recycle-select-all');
-      if (all) all.checked = false;
-      document.querySelectorAll('.recycle-row-cb').forEach(function (cb) { cb.checked = false; });
-    }
-    function getSelectedRecycleItems() {
-      return Array.prototype.slice.call(document.querySelectorAll('.recycle-row-cb:checked')).map(function (cb) {
-        return { type: cb.getAttribute('data-type'), id: cb.getAttribute('data-id') };
-      });
-    }
-    function toggleRecycleSelectAll(checked) {
-      document.querySelectorAll('.recycle-row-cb').forEach(function (cb) { cb.checked = !!checked; });
-    }
-    window.toggleRecycleSelectAll = toggleRecycleSelectAll;
-
-    async function loadRecycleList(page) {
-      if (typeof page === 'number' && page > 0) recycleState.page = page;
-      const tbody = document.getElementById('recycle-tbody');
-      if (!tbody) return;
-      const typeEl = document.getElementById('recycle-type-select');
-      const statusEl = document.getElementById('recycle-status');
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#909399;">加载中...</td></tr>';
-      try {
-        const d = await safeFetchJson('/api/recycle/list?type=' + encodeURIComponent(typeEl ? typeEl.value : 'all') + '&page=' + recycleState.page + '&page_size=' + recycleState.pageSize);
-        if (!d || !d.success) {
-          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--danger);">' + escapeHtml((d && (d.error || d.message)) || '加载失败') + '</td></tr>';
-          return;
-        }
-        recycleState.total = Number(d.total) || 0;
-        recycleState.retention = Number(d.retention_days) || 30;
-        recycleState.counts = d.type_counts || {};
-        recycleState.nextPurgeAt = d.next_purge_at || '';
-        recycleState.lastPurgeAt = d.last_purge_at || '';
-        const rows = Array.isArray(d.data) ? d.data : [];
-        if (rows.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#909399;">回收站为空</td></tr>';
-        } else {
-          tbody.innerHTML = rows.map(function (item) {
-            const typeText = { company: '客户/行业', project: '项目', kb: '知识条目', snapshot: '提交记录' }[item.type] || item.type;
-            const remain = item.expire_at ? Math.max(0, Math.ceil((Date.parse(item.expire_at) - Date.now()) / 86400000)) : '—';
-            const sub = item.company_name || item.project_name || '';
-            const batchBtn = item.batch
-              ? '<button type="button" class="btn-link" title="彻底删除同一删除批次进入回收站的记录" onclick="purgeRecycleBatch(\'' + item.type + '\',\'' + item.batch + '\')">按批次</button>'
-              : '';
-            return '<tr><td><input type="checkbox" class="recycle-row-cb" data-type="' + item.type + '" data-id="' + item.id + '" /></td>'
-              + '<td>' + typeText + '</td>'
-              + '<td>' + escapeHtml(item.name || item.id) + (sub ? '<div class="sysadmin-hint">' + escapeHtml(sub) + '</div>' : '') + '</td>'
-              + '<td>' + escapeHtml(formatDateTime(item.deleted_at)) + '</td>'
-              + '<td>' + remain + ' 天</td>'
-              + '<td><button type="button" class="btn-link" onclick="restoreRecycleItem(\'' + item.type + '\',\'' + item.id + '\')">恢复</button>'
-              + '<button type="button" class="btn-link" style="color:#d9534f;" onclick="purgeRecycleItem(\'' + item.type + '\',\'' + item.id + '\')">彻底删除</button>'
-              + batchBtn + '</td></tr>';
-          }).join('');
-        }
-        const totalPages = Math.max(1, Math.ceil(recycleState.total / recycleState.pageSize));
-        const info = document.getElementById('recycle-page-info');
-        const prev = document.getElementById('recycle-prev');
-        const next = document.getElementById('recycle-next');
-        const hint = document.getElementById('recycle-retention-hint');
-        if (info) info.innerText = '第 ' + recycleState.page + '/' + totalPages + ' 页（共 ' + recycleState.total + ' 条）';
-        if (prev) prev.disabled = recycleState.page <= 1;
-        if (next) next.disabled = recycleState.page >= totalPages;
-        if (hint) hint.innerText = '保留期 ' + recycleState.retention + ' 天，到期自动彻底删除';
-        const isSuper = !!(currentUserInfo && currentUserInfo.role === 'superadmin');
-        const retSel = document.getElementById('recycle-retention-select');
-        if (retSel) { retSel.value = String(recycleState.retention); retSel.disabled = !isSuper; }
-        const pruneBtn = document.getElementById('recycle-prune-btn');
-        if (pruneBtn) pruneBtn.disabled = !isSuper;
-        const summaryEl = document.getElementById('recycle-summary');
-        if (summaryEl) {
-          const counts = recycleState.counts || {};
-          const parts = ['共 ' + (Number(d.total_all) || recycleState.total) + ' 条'];
-          if (Number(counts.company)) parts.push('客户/行业 ' + counts.company);
-          if (Number(counts.project)) parts.push('项目 ' + counts.project);
-          if (Number(counts.kb)) parts.push('知识条目 ' + counts.kb);
-          if (Number(counts.snapshot)) parts.push('提交记录 ' + counts.snapshot);
-          if (recycleState.nextPurgeAt) parts.push('下次自动清理 ' + formatDateTime(recycleState.nextPurgeAt));
-          summaryEl.innerText = parts.join(' · ');
-        }
-        resetRecycleSelection();
-        if (statusEl) statusEl.innerText = '';
-      } catch (e) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--danger);">' + escapeHtml((e && e.message) || '加载失败') + '</td></tr>';
-      }
-    }
-    window.loadRecycleList = loadRecycleList;
-
-    function goRecyclePage(delta) {
-      const totalPages = Math.max(1, Math.ceil(recycleState.total / recycleState.pageSize));
-      const next = recycleState.page + delta;
-      if (next < 1 || next > totalPages) return;
-      loadRecycleList(next);
-    }
-    window.goRecyclePage = goRecyclePage;
-
-    async function restoreRecycleItem(type, id) {
-      if (!confirm('确认从回收站恢复该记录？')) return;
-      try {
-        const d = await safeFetchJson('/api/recycle/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: type, id: id }) });
-        showToast((d && (d.success ? (d.message || '已恢复') : (d.error || d.message))) || '恢复失败');
-        if (d && d.success) { await loadRecycleList(); if (type === 'company' || type === 'project') await fetchData(); }
-      } catch (e) { showToast((e && e.message) || '恢复失败'); }
-    }
-    window.restoreRecycleItem = restoreRecycleItem;
-
-    async function purgeRecycleItem(type, id) {
-      if (!confirm('彻底删除后不可恢复，确认继续？')) return;
-      try {
-        const d = await safeFetchJson('/api/recycle/purge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: type, id: id }) });
-        showToast((d && (d.success ? (d.message || '已彻底删除') : (d.error || d.message))) || '删除失败');
-        if (d && d.success) await loadRecycleList();
-      } catch (e) { showToast((e && e.message) || '删除失败'); }
-    }
-    window.purgeRecycleItem = purgeRecycleItem;
-
-    async function purgeRecycleSelected() {
-      const items = getSelectedRecycleItems();
-      if (items.length === 0) { showToast('请先勾选要彻底删除的记录'); return; }
-      if (!confirm('彻底删除所选 ' + items.length + ' 条？删除后不可恢复。')) return;
-      try {
-        const d = await safeFetchJson('/api/recycle/purge-batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: items }) });
-        showToast((d && (d.success ? (d.message || '已彻底删除') : (d.error || d.message))) || '删除失败');
-        if (d && d.success) await loadRecycleList();
-      } catch (e) { showToast((e && e.message) || '删除失败'); }
-    }
-    window.purgeRecycleSelected = purgeRecycleSelected;
-
-    async function purgeRecycleBatch(type, batch) {
-      if (!batch) return;
-      if (!confirm('彻底删除该删除批次（含级联记录）？删除后不可恢复。')) return;
-      try {
-        const d = await safeFetchJson('/api/recycle/purge-batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: type, batch: batch }) });
-        showToast((d && (d.success ? (d.message || '已彻底删除') : (d.error || d.message))) || '删除失败');
-        if (d && d.success) await loadRecycleList();
-      } catch (e) { showToast((e && e.message) || '删除失败'); }
-    }
-    window.purgeRecycleBatch = purgeRecycleBatch;
-
-    async function saveRecycleRetention() {
-      const sel = document.getElementById('recycle-retention-select');
-      if (!sel) return;
-      const days = Number(sel.value) || 30;
-      if (!(currentUserInfo && currentUserInfo.role === 'superadmin')) {
-        sel.value = String(recycleState.retention);
-        showToast('仅超级管理员可修改保留期');
-        return;
-      }
-      try {
-        const d = await safeFetchJson('/api/admin/recycle/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ retention_days: days }) });
-        if (d && d.success) {
-          recycleState.retention = Number(d.data && d.data.retention_days) || days;
-          showToast(d.message || '保留期已保存');
-          await loadRecycleList();
-        } else {
-          sel.value = String(recycleState.retention);
-          showToast((d && (d.error || d.message)) || '保存失败');
-        }
-      } catch (e) {
-        sel.value = String(recycleState.retention);
-        showToast((e && e.message) || '保存失败');
-      }
-    }
-    window.saveRecycleRetention = saveRecycleRetention;
-
-    async function pruneRecycleExpired() {
-      if (!(currentUserInfo && currentUserInfo.role === 'superadmin')) { showToast('仅超级管理员可立即清理'); return; }
-      if (!confirm('立即彻底删除所有已过期记录？删除后不可恢复。')) return;
-      try {
-        const d = await safeFetchJson('/api/admin/recycle/prune', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
-        showToast((d && (d.success ? (d.message || '已清理') : (d.error || d.message))) || '清理失败');
-        if (d && d.success) await loadRecycleList();
-      } catch (e) { showToast((e && e.message) || '清理失败'); }
-    }
-    window.pruneRecycleExpired = pruneRecycleExpired;
 
     // ---------- V1.63：项目所有权移交 ----------
     async function openProjectTransfer(projectId) {
@@ -5513,7 +5296,7 @@
         + '<div class="modal-body">'
         + '<div class="sysadmin-hint" style="margin-bottom:8px;">账号「' + escapeHtml(user ? user.username : id) + '」仍有业务数据：' + escapeHtml(detail) + '。请选择数据处理方式：</div>'
         + '<label class="sysadmin-check" style="display:flex; margin-bottom:8px;"><input type="radio" name="force-delete-mode" value="transfer" checked /> 把业务数据移交给我（推荐，数据保留）</label>'
-        + '<label class="sysadmin-check" style="display:flex;"><input type="radio" name="force-delete-mode" value="delete" /> 连同业务数据一起删除（进入回收站，30 天内可恢复）</label>'
+        + '<label class="sysadmin-check" style="display:flex;"><input type="radio" name="force-delete-mode" value="delete" /> 连同业务数据一起删除（不可恢复）</label>'
         + '</div>'
         + '<div class="modal-footer"><button type="button" class="btn btn-link" data-act="cancel">取消</button><button type="button" class="btn-plain" style="color:#d9534f;" data-act="ok">确认强制删除</button></div>';
       mask.appendChild(box);
