@@ -1,13 +1,13 @@
-# 核心 API 参考（v1.70.0）
+# 核心 API 参考（v1.71.0）
 
-> 完整路由以 `server.js` 启动日志为准（共 **54 条**）。V1.68.0 已删除功能权限 / 项目只读授权 / 用量看板共 8 条接口，V1.69.0 已删除回收站 6 条接口，V1.70.0 已删除审计日志 / 评测 / 对话 / 模板 / 语境等 16 条接口（见文末「已删除接口」）。所有 `/api` 请求默认要求登录会话（白名单除外），并校验 `Host` / `Origin`。`/vendor/*`（marked / DOMPurify 本地库）为公开静态资源，不要求登录。
+> 完整路由以 `server.js` 启动日志为准（共 **54 条**）。V1.68.0 删 8 条、V1.69.0 删 6 条、V1.70.0 删 16 条接口（见文末「已删除接口」）；V1.71.0 只删数据表与列，**接口数量不变**。所有 `/api` 请求默认要求登录会话（白名单除外），并校验 `Host` / `Origin`。`/vendor/*`（marked / DOMPurify 本地库）为公开静态资源，不要求登录。
 
 ## 鉴权 / 探活 / 配置
 
 - `POST /api/auth/login` `{username,password,remember?}`（v1.66：`remember:true` 会话 Cookie 30 天，缺省 2 小时；响应 `user` 不再含 `need_change_password`）
 - `POST /api/auth/register`（局域网模式默认关闭，返回 `REGISTER_DISABLED`）
 - `POST /api/auth/logout`
-- `GET /api/auth/me` → 含 `trial_count`、`trial_limit`、`status`（v1.66 起无 `need_change_password`；v1.68 起无 `features`）
+- `GET /api/auth/me` → 含 `trial_count`、`trial_limit`、`status`（v1.66 起无 `need_change_password`，该列已于 v1.71 删除）
 - `POST /api/auth/change-password` `{old_password,new_password}`（仍保留兼容；登录不再强制改密）
 - `GET /api/auth/config`（公开）→ `{register_enabled,lan_mode,version,kb_max_file_mb}`
 - `GET /api/health`（公开）→ `{status,version,uptime_s,db_ok,mode,port}`
@@ -46,7 +46,7 @@
 
 ## 模型 / 备份
 
-> v1.70.0 移除评测 / 对话 / 模板接口（表 `eval_runs` / `prompt_templates` 与 `snapshots.eval_pass/eval_score` 列保留兼容）。模型配置中心只保留 DeepSeek。
+> v1.70.0 移除评测 / 对话 / 模板接口；v1.71.0 删除了它们的数据表（`eval_runs` / `prompt_templates`）与 `snapshots.eval_*` 列。模型配置中心只保留 DeepSeek。
 
 - `GET|POST /api/settings/api-key`（超管）
 - `GET /api/models`、`POST /api/models/save|delete|test`（v1.70：`provider` 仅接受 `deepseek`，非 deepseek → 400「仅支持 DeepSeek 模型」；`base_url` / `display_name` 可省略，缺省官方端点与 `DeepSeek`；`/api/models/test` 的 `base_url` / `model_name` 均可省略，`provider` 参数忽略）
@@ -103,5 +103,7 @@
 | POST | `/api/templates/delete` | 同上 |
 | POST | `/api/templates/extract` | 同上 |
 
-> 数据层同步删除：`audit_logs` 表 + 3 个索引（迁移日志 `[v1.70] 已删除审计日志表 audit_logs`）。历史表 `eval_runs` / `prompt_templates` / `modules` / `module_versions` 与 `snapshots.eval_pass/eval_score/eval_run_id` 列**保留**（备份范围与旧数据兼容）。旧全量备份仍含 `audit_logs` 表时导入会**接受并跳过**。
+> 数据层同步删除：`audit_logs` 表 + 3 个索引（迁移日志 `[v1.70] 已删除审计日志表 audit_logs`）。旧全量备份仍含 `audit_logs` 表时导入会**接受并跳过**。
+>
+> v1.71.0 已把当时的「兼容保留」全部删除：`eval_runs` / `prompt_templates` / `modules` / `module_versions` 四张表与 `snapshots.eval_pass|eval_score|eval_run_id|kb_versions_json|p0_validation_log|exported_at`、`users.need_change_password` 列；旧备份中的这些表/字段同样**接受并跳过**。
 
