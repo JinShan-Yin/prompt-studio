@@ -1,6 +1,6 @@
 # NewRock AI Workbench · 移交记录（给新窗口）
 
-> 生成时间：2026-11-28 12:50（Asia/Shanghai，v1.67.1 更新）
+> 生成时间：2026-11-28 13:25（Asia/Shanghai，v1.68.0 更新）
 > 工作区：`D:\prompt-studio`
 > 交接对象：下一个接管本项目的 Agent 窗口
 > 原则：**先读本文件 + `Readme.md` + DSH 工作区记忆；再动代码。**
@@ -9,7 +9,7 @@
 
 ## 0. 一句话现状
 
-项目是 **NewRock AI Workbench v1.67.1**，单机 Node.js + Express 5 + SQLite，生产服务跑在 `http://127.0.0.1:3100`（LAN 模式）。V1.67.0 已完成（评测板块移除 + 三 Tab），V1.67.1 做了提交记录列宽修复；冒烟 **150/150** + 页面全按钮回归 **145/145**（事件处理函数 108 个）；路由 84 条。备份策略不变（每日 10:00 / 保留 7 份 / 启动前快照关闭）。
+项目是 **NewRock AI Workbench v1.68.0**（轻量化批次 1 完成），单机 Node.js + Express 5 + SQLite，生产服务跑在 `http://127.0.0.1:3100`（LAN 模式）。V1.68.0 已彻底删除功能权限 / 项目只读授权 / 用量看板（8 路由、3 表、3 列）；冒烟 **135/135** + 页面全按钮回归 **150/150**（事件处理函数 93 个）；路由 **76 条**。备份策略不变（每日 10:00 / 保留 7 份 / 启动前快照关闭）。
 
 > **进程管理（2026-11-27 实测，务必看 §1-1）**：本机 DSH 沙箱会杀掉命令结束时仍存活的子进程——agent 用 `wscript` / `Start-Process` / `ShellExecute` 拉起的 node 都会在工具调用返回后被终止（曾在同一命令内 health 正常、下一次调用即掉线）。因此 **持久生产进程只能由用户在本机双击 `autostart/start-newrock-silent.vbs` 启动**；agent 可用后台作业临时托管（会话结束即停）。
 
@@ -21,7 +21,7 @@
 2. **生产库是 `data/newrock.db`**，禁止用于测试。V1.63.1 起**启动前快照默认关闭**；如需在结构迁移前备份，先手动「立即备份」，或临时设 `BACKUP_STARTUP_ENABLED=true`。
 3. **QA 必须隔离**：端口 3101 + `NEWROCK_DATA_DIR=.qa-test/data`；测试结束停进程并清理。生产库当前为 4 用户、2 模型配置、2 公司、3 项目、43 知识条目、3 提交（未被本轮测试触碰）。
 4. **Git**：本轮改动以 `git status -sb` 为准；提交前确认。**不要提交** `.env`、`data/`、`logs/`、`.session-headers.jsonl`、`.qa-test/`。
-5. **浏览器自动化受本机限制**：Edge 在本机因命名管道/mojo 被系统拒绝而无法启动（即使完全访问权限），真实浏览器 E2E 跑不了；本轮改用 jsdom DOM 级回归（见 §6）。
+5. **浏览器自动化**：受限沙箱下 Edge 因命名管道/mojo 被拒而无法启动，常规回归用 jsdom DOM 级回归（见 §6）；`danger-full-access` 策略下 headless Edge 可用（v1.67.1 列宽像素实测即用 CDP）。
 6. **评测已移除、门禁兼容**：`/api/snapshots/create` 仍写死 `eval_pass=1 / eval_score=5.0` 兼容历史数据；`/api/gate/export` 自 v1.67.0 起**移除评测校验**，一律放行且导出头不含评测分；评测板块前端已删除，后端接口仅兼容（见 §3.9）。
 
 > 数据状态（2026-11-26 03:00）：生产已有真实业务数据（见上一行）；V1.64 改动前备份：`data/backups/manual/pre-v1.64-20261126_0245.db`（含 -wal/-shm）。
@@ -32,15 +32,15 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | `1.67.1`（package.json / 启动日志 / `/api/health`） |
-| 入口 | `server.js`（约 5.3k 行） |
-| 前端 | `public/index.html`（约 6.4k 行，单文件原生 HTML/CSS/JS） |
+| 版本 | `1.68.0`（package.json / 启动日志 / `/api/health`） |
+| 入口 | `server.js`（约 4.5k 行，v1.68 删除 −720 行） |
+| 前端 | `public/index.html`（约 5.7k 行，单文件原生 HTML/CSS/JS） |
 | 数据库 | `data/newrock.db`（SQLite + WAL） |
 | 主密钥 / 会话密钥 | `data/.vault-key` / `data/.session-secret` |
-| 路由数 | **84 条** `/api` |
+| 路由数 | **76 条** `/api` |
 | 生产 URL | http://127.0.0.1:3100 |
-| 冒烟 | `node scripts/smoke-v1.65.mjs`（**150 项**，临时目录，零依赖） |
-| 页面回归 | `.qa-test\run-dom.ps1`（jsdom，**145 项**；依赖已装在 `.qa-test`，仓库依赖未变） |
+| 冒烟 | `node scripts/smoke-v1.65.mjs`（**135 项**，临时目录，零依赖） |
+| 页面回归 | `.qa-test\run-dom.ps1`（jsdom，**150 项**；依赖已装在 `.qa-test`，仓库依赖未变） |
 | 文案守卫 | `node scripts/qa-wording.mjs`（白名单外不得出现「快照」） |
 
 启动：
@@ -49,7 +49,7 @@
 cd D:\prompt-studio
 npm start        # = node server.js
 curl.exe -s http://127.0.0.1:3100/api/health
-# 期望 version=1.67.1 / db_ok / mode=lan
+# 期望 version=1.68.0 / db_ok / mode=lan
 ```
 
 > 不要改这两个「3000」：`EVAL_KB_MAX=3000`、关闭超时 `3000`。
@@ -149,20 +149,30 @@ curl.exe -s http://127.0.0.1:3100/api/health
 - **验证**：四道测试不变（冒烟 150/150、DOM 145/145、事件 108、文案 0）；Edge headless + CDP 实测 1366×900 下列宽 **40/630/148/190**、容器 `scrollWidth==clientWidth`（无横向滚动）、三按钮右边界均在 16px 安全边距内。`danger-full-access` 策略下 headless Edge 可正常启动（此前受限沙箱 mojo 被拒）。
 - **版本**：`1.67.0 → 1.67.1`；纯 CSS，**无接口/表结构/依赖变更**。
 
+### 3.11 V1.68.0 轻量化批次 1：删除功能权限 / 只读授权 / 用量看板
+
+- **产品面**：系统管理 6 Tab → **3 Tab**（用户与团队 / 备份与运维 / ♻️ 回收站）；「功能权限」「项目只读授权」「📊 用量看板」三面板及全部配套 JS/CSS 删除；项目/公司菜单「共享只读…」入口、克隆弹窗共享只读文案、模型配置单价输入全部移除。回收站保留（批次 2 再删，届时 2 Tab）。
+- **接口**（84 → **76** 条，8 条已删，现均 404）：`/api/admin/features`、`/api/admin/features/matrix`、`/api/admin/users/features`、`/api/projects/grants`、`/api/projects/grants/save`、`/api/admin/usage/summary|export|settings`。
+- **后端删除**：功能矩阵/门禁中间件/个人覆盖；`hasReadGrant/isReadOnlyGrantee` 与授权清理；`recordLlmUsage`、用量聚合/导出/告警、模型单价与成本估算。`canReadProject` 收敛为「所有者 / 公共参考」；`auth/me` 与用户列表不再返回 features/overrides。
+- **数据迁移（破坏性，已先备份）**：删表 `read_grants`(4 行) / `project_grants`(0) / `llm_usage`(43)；删列 `users.feature_overrides`（0 非空）、`model_configs.price_input_per_m|price_output_per_m`；清 `app_settings.feature_matrix`/`usage_alert_*`。启动时事务内幂等执行，二次启动无动作。备份：`data/backups/manual/pre-v1.68-20261128_1250.db` + `data/backups/manual/v1.68-export/*.csv`。
+- **备份兼容**：`FULL_BACKUP_TABLES` 移除 3 表；旧备份未知表/未知字段「接受并跳过」；导入后清理残留配置。生产库副本实测旧格式全量备份导入 200 success。
+- **测试**：冒烟 150 → **135/135**（删 30 条已删功能断言、新增 15 条 v1.68 断言）；DOM 145 → **150/150**；事件处理函数 108 → **93**；文案 0；`server.js` 5267 → 4547 行、`index.html` 6404 → 5708 行。
+- **版本**：`1.67.1 → 1.68.0`；**无新依赖**。
+
 ---
 
 ## 4. 代码地图
 
 ```
-server.js                    后端：路由、DB/迁移、权限、加密、备份、LLM、评测（兼容）、回收站、用量
+server.js                    后端：路由、DB/迁移、权限、加密、备份、LLM、评测（兼容）、回收站
 public/index.html            前端全部 UI/JS
 public/login.html            登录/注册（v1.66 极简卡片：logo 主标题、眼睛、记住我、忘记密码）
 lib/markdownChunker.js       Markdown 切片
 public/vendor/               marked 9.1.6 / DOMPurify 3.0.6 本地库（v1.65 起唯一加载源）
-scripts/smoke-v1.65.mjs      后端 150 项冒烟
+scripts/smoke-v1.65.mjs      后端 135 项冒烟（v1.68 更新）
 scripts/smoke-v1.64.mjs      历史冒烟（保留参考）
 scripts/smoke-v1.63.mjs      历史冒烟（保留参考）
-scripts/qa-button-inventory.mjs  页面事件清单（108 个）
+scripts/qa-button-inventory.mjs  页面事件清单（93 个）
 scripts/qa-wording.mjs       文案守卫（用户可见文案不得出现「快照」）
 scripts/smoke-v1.62.mjs      历史冒烟（保留参考）
 .qa-test/                    QA 产物（已忽略）：dom-e2e.mjs / run-dom.ps1 / e2e.mjs / run-e2e.ps1
@@ -176,6 +186,8 @@ UPDATE_v1.67.md              V1.67 升级说明（移除评测板块，收敛三
 QA_REPORT_v1.67.md           V1.67 回归记录（150 冒烟 / 145 DOM / 108 事件）
 UPDATE_v1.67.1.md            V1.67.1 升级说明（提交记录列宽修复）
 QA_REPORT_v1.67.1.md         V1.67.1 回归记录（CSS 修复 + 真实浏览器列宽实测）
+UPDATE_v1.68.md              V1.68 升级说明（删除功能权限/只读授权/用量看板 + 破坏性迁移与备份）
+QA_REPORT_v1.68.md           V1.68 回归记录（135 冒烟 / DOM / 93 事件 / 迁移实测）
 UPDATE_v1.65.md              V1.65 升级说明（登录页/项目树为 V1.65.1，见 UPDATE_v1.65.1.md）
 QA_REPORT_v1.65.md           V1.65 回归记录
 UPDATE_v1.65.1.md            V1.65.1 升级说明（登录页改版 + 首页树默认收起）
@@ -187,7 +199,7 @@ QA_REPORT_v1.63.md           V1.63 回归记录
 API_REFERENCE.md             API 精简参考（以 server.js 实际路由为准）
 ```
 
-关键表：`users / teams / companies / projects / kb_items / kb_item_versions / snapshots / eval_runs / model_configs / prompt_templates / audit_logs / app_settings / project_grants / project_pins / read_grants / llm_usage`。
+关键表（v1.68 起 16 张）：`users / teams / companies / projects / kb_items / kb_item_versions / snapshots / eval_runs / model_configs / prompt_templates / audit_logs / app_settings / project_pins / company_pins / modules / module_versions`（`read_grants` / `project_grants` / `llm_usage` 已删）。
 
 ---
 
@@ -200,12 +212,12 @@ API_REFERENCE.md             API 精简参考（以 server.js 实际路由为准
 
 ### 5.2 SQLite
 - 批量删除必须串行，严禁 `Promise.all`。
-- 表结构迁移幂等、先备份；不直接 DROP COLUMN，用重建表；新表保留全部旧字段。
-- 软删除查询统一 `COALESCE(deleted_at,'') = ''`；彻底删除要显式清理 kb/snapshots/read_grants/pins。
+- 表结构迁移幂等、先备份；v1.68 起可在事务内 `ALTER TABLE ... DROP COLUMN`（SQLite≥3.35），但必须幂等 + 事务 + 迁移前备份；旧备份字段由导入白名单跳过。
+- 软删除查询统一 `COALESCE(deleted_at,'') = ''`；彻底删除要显式清理 kb/snapshots/pins。
 
 ### 5.3 权限与数据
 - 业务 SQL 必须带 `user_id` 或角色过滤；越权 403、不存在 404、已删除 404。
-- 功能关闭 = 隐藏入口 + 后端 403；超管功能权限不可禁用。
+- 功能权限体系已删除（v1.68）：不再有按角色/用户关闭功能的门禁；权限只由所有者/角色/公共参考决定。
 - 数据变更前备份真实库；不提交 `.env`、`data/`、`logs/`。
 
 ### 5.4 网络
@@ -220,25 +232,25 @@ API_REFERENCE.md             API 精简参考（以 server.js 实际路由为准
 
 ```powershell
 node scripts/smoke-v1.65.mjs
-# 期望 RESULT pass=150 fail=0（临时目录 data/tmp/smoke165-*）
+# 期望 RESULT pass=135 fail=0（临时目录 data/tmp/smoke165-*）
 ```
 
 ### 6.2 页面全按钮回归（DOM 级）
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .qa-test\run-dom.ps1
-# 期望 RESULT pass=145 fail=0
+# 期望 RESULT pass=150 fail=0
 ```
 
 - 环境：3101 + `.qa-test/data` 全新库；`.qa-test` 内 mock LLM 3301；jsdom 执行真实页面脚本。
-- 覆盖：登录（默认密码直进 / 眼睛切换 / 记住我回填 / 忘记密码提示 / 品牌纵排 / 注册入口）、三个 Tab（评测已移除）、侧边栏全部菜单、系统管理六面板、备份策略与清理、模型配置、回收站（含批量清理/保留期）、用量（含导出/阈值告警/明细导出）、审计（分页+筛选）、提交记录备注编辑、只读编辑器级联校验、本地 vendor 加载、退出；末尾校验清单内 108 个事件处理函数全部已定义。
+- 覆盖：登录（默认密码直进 / 眼睛切换 / 记住我回填 / 忘记密码提示 / 品牌纵排 / 注册入口）、三个 Tab（评测已移除）、侧边栏全部菜单、系统管理三面板（用户与团队 / 备份与运维 / 回收站）、备份策略与清理、模型配置（无单价）、回收站（含批量清理/保留期）、审计（分页+筛选）、提交记录备注编辑、公共参考项目只读编辑器、本地 vendor 加载、退出；末尾校验清单内 **93** 个事件处理函数全部已定义。
 - 文案守卫：`node scripts/qa-wording.mjs` 期望「白名单外 0 条」。
-- **真实浏览器 E2E 不可用**：本机系统策略拒绝 Edge 的命名管道/IPC（mojo 0x5），沙箱内 Playwright/Edge 启动即崩溃；**加宽沙箱权限可跑 `msedge --headless=new --screenshot`**（2026-11-27 实测：v1.66 登录页像素验收即用此方式，见 `QA_REPORT_v1.66.md`），但窗口有最小宽度约 500px，390px 视口截图会被裁剪。
+- **真实浏览器 E2E**：受限沙箱下本机系统策略拒绝 Edge 的命名管道/IPC（mojo 0x5）；`danger-full-access` 下 Edge headless / CDP 可正常启动（v1.66 登录页、v1.67.1 列宽像素实测均用此方式）。常规回归仍跑 jsdom；窗口最小宽度约 500px，390px 视口截图会被裁剪。
 
 ### 6.3 隔离 QA（人工）
 
 - 端口 3101 + 独立 `NEWROCK_DATA_DIR`；不直接复制正在写入的 `-wal`。
-- 手工验收建议：用真实 Key 跑一次 AI 润色 → 提交 → 下载/导出，确认提交记录与用量看板有数据；评测接口仅兼容，无需验证 UI。
+- 手工验收建议：用真实 Key 跑一次 AI 润色 → 提交 → 下载/导出，确认提交记录有数据；评测接口仅兼容，无需验证 UI（用量看板 v1.68 已删）。
 
 ---
 
@@ -254,33 +266,33 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .qa-test\run-dom.ps1
 8. **角色变更后目标账号需重新登录**（会话版本 +1）。
 9. **删除账号**：无数据直接删；有数据必须走强制删除二选一。
 10. **回滚注意**：升级后软删的数据在 v1.62 代码看来仍存在，回滚前先恢复需要保留的数据。
-11. **前端已更新但服务端未重启时**：授权面板会显示「服务端版本不匹配，请管理员重启 3100」并禁用保存，不再报「缺少 project_id」或一直「加载中」。
 12. **启动前快照默认关闭（产品决定）**：升级/迁移前请先「立即备份」或临时设 `BACKUP_STARTUP_ENABLED=true`；关闭状态下启动会清理 `data/backups/startup/` 历史快照。
 13. **批量彻底删除不可恢复**：`/api/recycle/purge-batch` 单次最多 200 条，逐条校验归属；操作前建议先导出或确认批次。
 14. **回收站保留期修改不立即删除**：下次自动清理（启动 90 秒后首次，之后每 24h）才生效；需要立即清过期用「立即清理过期」。
-15. **用量告警只提示不阻断**：阈值按 UTC 日切分与近 7 天日均判定；0 表示关闭。
 16. **知识库大文档仍不自动分块**（v1.65 未做）：LLM 模式 `parseTxt` 按 500 字切块后全量并发，超长文档占满模型队列、长时间挂起且失败块静默丢弃；`parse-markdown` 一次收全文并同步计算，超大文档短时阻塞事件循环；右侧「解析文本」仍固定走 LLM。大文档先人工拆分。
-17. **审计日志不提供导出**；用量明细导出单次上限 5 万行（`max_rows` 可调至 10 万）。
+17. **审计日志不提供导出**；审计 `limit` 上限 200（见第 18 条）。
 18. **`audit-logs` 的 `limit` 上限为 200**：旧调用若传 1000 会被归一为 200，改用 `page/page_size` 翻页。
 19. **文案口径守卫**：用户可见文案不得再出现「快照」，改「提交记录」；备份域「启动前快照」保留。改完文案先跑 `node scripts/qa-wording.mjs`。
 20. **默认密码不再提醒（v1.66.0 产品决定）**：所有账号用默认密码可直接登录，不强制也不提示改密；`need_change_password` 列保留但写入 0、接口不再返回（历史值 1 无消费者）。安全前提仍是「仅可信内网、未做 HTTPS」。
 21. **「记住我」30 天受 MemoryStore 限制**：会话存进程内存，服务重启后失效；且只对勾选后新发起的登录生效，不保存密码（仅 `localStorage` 存账号）。
 22. **评测板块已移除（v1.67.0 产品决定）**：不要恢复评测 Tab / 对话模拟器 / 一键回归 / 评测导出 UI；后端 `/api/eval/*`、`/api/chat/reply`、`eval_runs` 仅兼容保留。`public/index.html` 中已无评测相关 DOM/CSS/JS。
+23. **功能权限 / 项目只读授权 / 用量看板已彻底移除（v1.68.0 产品决定）**：不要恢复 UI/接口/表结构；4 条只读授权删除后相关账号失去原只读访问，历史 43 条用量仅存 CSV 与备份。
+24. **v1.68 破坏性迁移回滚**：必须用 `data/backups/manual/pre-v1.68-20261128_1250.db` 恢复 `data/newrock.db`（删 `-wal/-shm`），再 `git checkout` 回 v1.67.1，否则删表删列不可逆。
 
 ---
 
-## 8. V1.68 候选（未开始；v1.67 已发版：移除评测板块）
+## 8. 后续批次（轻量化 v1.68~v1.70）
 
-- 知识库大文档自动分块（前端按标题/段落分片 → 顺序调用 `parse-markdown` → 去重 → 预览 → 批量入库；LLM 模式加上限与串行化；是否引入 `kb_parse_jobs` 另议）。
-- 审计日志导出（CSV）与按 `action` 下拉筛选。
-- 用量明细在面板内直接按用户/模型过滤（当前仅时间范围）。
+- **批次 2 · v1.69.0（未开始，风险最高）**：回收站彻底删（软删 → 物理删除 + 级联），删 6 条 `/api/recycle/*` 与 `softDelete*`、12 个软删列 + 4 索引 + `recycle_retention_days` + 定时清理；系统管理 3 Tab → 2 Tab；旧备份含软删字段需继续「忽略未知字段」导入。
+- **批次 3 · v1.70.0（未开始）**：删遗留接口（context×3 / templates×4 / eval×4 / chat×1 / users-assign-team / companies-delete / projects-export_zip）、前端死代码、依赖（cheerio/typescript/@types/node）、压缩 logo 与 vbs.ico、历史冒烟移入 `scripts/legacy/`。
+- 其他候选：知识库大文档自动分块、审计日志 CSV 导出。
 - 真实发布门禁、可选 HTTPS、模板/变量 UI 恢复：**按产品决定继续不做**。
 
 ---
 
 ## 9. 新窗口接管步骤
 
-1. 读：本文件 → `Readme.md` → `UPDATE_v1.67.md` → `QA_REPORT_v1.67.md` → DSH 工作区记忆。
+1. 读：本文件 → `Readme.md` → `UPDATE_v1.68.md` → `QA_REPORT_v1.68.md` → `HANDOFF_v1.67_轻量化交接.md` → DSH 工作区记忆。
 2. 查状态：
    ```powershell
    git status -sb
@@ -288,7 +300,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .qa-test\run-dom.ps1
    curl.exe -s http://127.0.0.1:3100/api/health
    ```
 3. 不改生产：纯前端改动刷新即可；`server.js` 改动需管理员重启 3100。
-4. 改代码前先跑 `node scripts/smoke-v1.65.mjs`；涉及 UI 再跑 `.qa-test\run-dom.ps1`；改文案跑 `scripts/qa-wording.mjs`。
+4. 改代码前先跑 `node scripts/smoke-v1.65.mjs`（期望 135/135）；涉及 UI 再跑 `.qa-test\run-dom.ps1`；改文案跑 `scripts/qa-wording.mjs`。
 5. 提交只 add 代码/文档；不要提交 `.env`、`data/`、`logs/`、`.session-headers.jsonl`、`.qa-test/`。
 
 ---
@@ -308,11 +320,15 @@ V1.64.0 已提交（`94c7806`）；V1.65.0 已推送（`04ff8d1`）；V1.65.1 �
 
 **V1.67.0 已提交、尚未 push**（等确认）：`73ef50f`（feat：移除评测板块，三 Tab）+ `dc07013`（docs：Readme/HANDOVER/API_REFERENCE/UPDATE_v1.67/QA_REPORT_v1.67）+ `00aac8d`（docs 哈希记录）。
 
-**V1.67.1 已提交、尚未 push**：`2c6b801`（feat：提交记录列宽修复）+ 本次 docs 提交（Readme/HANDOVER/UPDATE_v1.67.1/QA_REPORT_v1.67.1）。
+**V1.67.1 已提交、尚未 push**：`2c6b801`（feat：提交记录列宽修复）+ `fc0840b`（docs：Readme/HANDOVER/UPDATE_v1.67.1/QA_REPORT_v1.67.1）。
+
+**V1.68.0 已提交、尚未 push**：`dacb33a`（feat：删除功能权限/只读授权/用量看板，删 8 路由与 3 表 3 列）+ 本次 docs 提交（Readme/HANDOVER/API_REFERENCE/UPDATE_v1.68/QA_REPORT_v1.68）。
 
 实际提交信息：
 
 ```
+feat(v1.68): 删除功能权限/只读授权/用量看板，删 8 路由与 3 表 3 列
+docs(v1.68): 文档同步并新增升级说明与 QA 报告
 feat(v1.67.1): 提交记录列宽修复，生成时间左移 38px、操作列加宽至 190px
 docs(v1.67.1): 升级说明、QA 报告与文档同步
 feat(v1.67): 移除评测板块，导航收敛为三大 Tab
