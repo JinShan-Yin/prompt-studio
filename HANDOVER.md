@@ -1,6 +1,6 @@
 # NewRock AI Workbench · 移交记录（给新窗口）
 
-> 生成时间：2026-11-28 10:45（Asia/Shanghai，v1.67.0 更新）
+> 生成时间：2026-11-28 12:50（Asia/Shanghai，v1.67.1 更新）
 > 工作区：`D:\prompt-studio`
 > 交接对象：下一个接管本项目的 Agent 窗口
 > 原则：**先读本文件 + `Readme.md` + DSH 工作区记忆；再动代码。**
@@ -9,7 +9,7 @@
 
 ## 0. 一句话现状
 
-项目是 **NewRock AI Workbench v1.67.0**，单机 Node.js + Express 5 + SQLite，生产服务跑在 `http://127.0.0.1:3100`（LAN 模式）。V1.67.0 已完成并通过冒烟 **150/150** + 页面全按钮回归 **145/145**（事件处理函数 108 个）；路由 84 条。备份策略不变（每日 10:00 / 保留 7 份 / 启动前快照关闭）。
+项目是 **NewRock AI Workbench v1.67.1**，单机 Node.js + Express 5 + SQLite，生产服务跑在 `http://127.0.0.1:3100`（LAN 模式）。V1.67.0 已完成（评测板块移除 + 三 Tab），V1.67.1 做了提交记录列宽修复；冒烟 **150/150** + 页面全按钮回归 **145/145**（事件处理函数 108 个）；路由 84 条。备份策略不变（每日 10:00 / 保留 7 份 / 启动前快照关闭）。
 
 > **进程管理（2026-11-27 实测，务必看 §1-1）**：本机 DSH 沙箱会杀掉命令结束时仍存活的子进程——agent 用 `wscript` / `Start-Process` / `ShellExecute` 拉起的 node 都会在工具调用返回后被终止（曾在同一命令内 health 正常、下一次调用即掉线）。因此 **持久生产进程只能由用户在本机双击 `autostart/start-newrock-silent.vbs` 启动**；agent 可用后台作业临时托管（会话结束即停）。
 
@@ -32,7 +32,7 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | `1.67.0`（package.json / 启动日志 / `/api/health`） |
+| 版本 | `1.67.1`（package.json / 启动日志 / `/api/health`） |
 | 入口 | `server.js`（约 5.3k 行） |
 | 前端 | `public/index.html`（约 6.4k 行，单文件原生 HTML/CSS/JS） |
 | 数据库 | `data/newrock.db`（SQLite + WAL） |
@@ -49,7 +49,7 @@
 cd D:\prompt-studio
 npm start        # = node server.js
 curl.exe -s http://127.0.0.1:3100/api/health
-# 期望 version=1.67.0 / db_ok / mode=lan
+# 期望 version=1.67.1 / db_ok / mode=lan
 ```
 
 > 不要改这两个「3000」：`EVAL_KB_MAX=3000`、关闭超时 `3000`。
@@ -142,6 +142,15 @@ curl.exe -s http://127.0.0.1:3100/api/health
 
 ---
 
+### 3.10 V1.67.1 提交记录列宽修复
+
+- **问题**：v1.67.0 删「评测状态」列后，`table.snapshot-table` 仍留 5 列时代 CSS：生成时间 `170px` 未左移、操作列 `130px/居中` 过窄、两条 `nth-child(5)`（230px）无对应单元格 → 右侧「预览 / 下载 ▾ / 复制」被压贴边。
+- **修复**（`public/index.html` 5 行 CSS）：生成时间 `170px` → `148px; text-align:left; padding-left:12px; white-space:nowrap`；操作列 `130px/center` → `190px/right; padding-right:16px`（表头 22px）；删两条 `nth-child(5)`。位移 (148+190)−(170+130)=**38px≈1cm**，`table-layout:fixed` 下与容器宽无关。
+- **验证**：四道测试不变（冒烟 150/150、DOM 145/145、事件 108、文案 0）；Edge headless + CDP 实测 1366×900 下列宽 **40/630/148/190**、容器 `scrollWidth==clientWidth`（无横向滚动）、三按钮右边界均在 16px 安全边距内。`danger-full-access` 策略下 headless Edge 可正常启动（此前受限沙箱 mojo 被拒）。
+- **版本**：`1.67.0 → 1.67.1`；纯 CSS，**无接口/表结构/依赖变更**。
+
+---
+
 ## 4. 代码地图
 
 ```
@@ -165,6 +174,8 @@ UPDATE_v1.66.md              V1.66 升级说明（登录页重构 + 移除默认
 QA_REPORT_v1.66.md           V1.66 回归记录（150 冒烟 / 146 DOM / 像素量测）
 UPDATE_v1.67.md              V1.67 升级说明（移除评测板块，收敛三 Tab）
 QA_REPORT_v1.67.md           V1.67 回归记录（150 冒烟 / 145 DOM / 108 事件）
+UPDATE_v1.67.1.md            V1.67.1 升级说明（提交记录列宽修复）
+QA_REPORT_v1.67.1.md         V1.67.1 回归记录（CSS 修复 + 真实浏览器列宽实测）
 UPDATE_v1.65.md              V1.65 升级说明（登录页/项目树为 V1.65.1，见 UPDATE_v1.65.1.md）
 QA_REPORT_v1.65.md           V1.65 回归记录
 UPDATE_v1.65.1.md            V1.65.1 升级说明（登录页改版 + 首页树默认收起）
@@ -295,11 +306,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .qa-test\run-dom.ps1
 
 V1.64.0 已提交（`94c7806`）；V1.65.0 已推送（`04ff8d1`）；V1.65.1 已推送（`b49c138` + `2a50644`）；V1.66.0 已提交、尚未 push（`928085e` + `f534ffc` + 哈希记录 docs）。
 
-**V1.67.0 已提交、尚未 push**（等确认）：`73ef50f`（feat：移除评测板块，三 Tab）+ `dc07013`（docs：Readme/HANDOVER/API_REFERENCE/UPDATE_v1.67/QA_REPORT_v1.67）+ 本次哈希记录提交。
+**V1.67.0 已提交、尚未 push**（等确认）：`73ef50f`（feat：移除评测板块，三 Tab）+ `dc07013`（docs：Readme/HANDOVER/API_REFERENCE/UPDATE_v1.67/QA_REPORT_v1.67）+ `00aac8d`（docs 哈希记录）。
+
+**V1.67.1 已提交、尚未 push**：`2c6b801`（feat：提交记录列宽修复）+ 本次 docs 提交（Readme/HANDOVER/UPDATE_v1.67.1/QA_REPORT_v1.67.1）。
 
 实际提交信息：
 
 ```
+feat(v1.67.1): 提交记录列宽修复，生成时间左移 38px、操作列加宽至 190px
+docs(v1.67.1): 升级说明、QA 报告与文档同步
 feat(v1.67): 移除评测板块，导航收敛为三大 Tab
 docs(v1.67): 文档同步并新增升级说明与 QA 报告
 ```
