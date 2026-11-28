@@ -39,7 +39,7 @@ import { parseMarkdownChunks } from './lib/markdownChunker.js'; // v1.61：本�
 // 一、常量与运行环境
 // ============================================================
 
-const APP_VERSION = '1.70.0';
+const APP_VERSION = '1.71.0';
 const PORT = Number(process.env.PORT) || 3100;
 /** V1.63：知识库单文件上传上限（MB），前端通过 /api/auth/config 读取 */
 const KB_MAX_FILE_MB = Math.max(1, Math.min(200, Number(process.env.KB_MAX_FILE_MB) || 20));
@@ -411,25 +411,10 @@ function initDb() {
     CREATE TABLE IF NOT EXISTS model_configs ( id TEXT PRIMARY KEY, provider TEXT NOT NULL, display_name TEXT NOT NULL, base_url TEXT NOT NULL, api_key TEXT NOT NULL, model_name TEXT NOT NULL, temperature REAL DEFAULT 0.1, max_context_length INTEGER NOT NULL DEFAULT 32000, is_active INTEGER DEFAULT 1 );
     CREATE TABLE IF NOT EXISTS companies ( id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL );
     CREATE TABLE IF NOT EXISTS projects ( id TEXT PRIMARY KEY, company_id TEXT, name TEXT NOT NULL, target_agent_id TEXT, context_json TEXT DEFAULT '{}' );
-    CREATE TABLE IF NOT EXISTS modules ( id TEXT PRIMARY KEY, layer TEXT, name TEXT, sensitivity TEXT DEFAULT 'P2' );
-    CREATE TABLE IF NOT EXISTS module_versions ( id TEXT PRIMARY KEY, module_id TEXT, version TEXT, content TEXT );
     CREATE TABLE IF NOT EXISTS kb_items ( id TEXT PRIMARY KEY, project_id TEXT, question TEXT, answer TEXT );
     CREATE TABLE IF NOT EXISTS kb_item_versions ( id TEXT PRIMARY KEY, item_id TEXT, version_hash TEXT, content TEXT, is_deleted INTEGER DEFAULT 0 );
-    CREATE TABLE IF NOT EXISTS snapshots ( id TEXT PRIMARY KEY, project_id TEXT, module_versions_json TEXT, kb_versions_json TEXT, final_prompt_content TEXT, eval_run_id TEXT, p0_validation_log TEXT, created_at TEXT, exported_at TEXT, eval_pass INTEGER DEFAULT 0, eval_score REAL DEFAULT 0 );
-    CREATE TABLE IF NOT EXISTS eval_runs ( id TEXT PRIMARY KEY, snapshot_id TEXT, l1_pass_rate REAL, l2_avg_score REAL, status TEXT );
-    CREATE TABLE IF NOT EXISTS prompt_templates ( id TEXT PRIMARY KEY, name TEXT NOT NULL, system_prompt TEXT DEFAULT '', created_at TEXT DEFAULT '', is_public INTEGER DEFAULT 0, public_scope TEXT DEFAULT 'private', user_id TEXT );
+    CREATE TABLE IF NOT EXISTS snapshots ( id TEXT PRIMARY KEY, project_id TEXT, module_versions_json TEXT, final_prompt_content TEXT, created_at TEXT );
   `);
-
-  // 兼容旧库：snapshots 缺 eval_pass / eval_score 时补列
-  try {
-    const snapshotColumns = database.prepare('PRAGMA table_info(snapshots)').all();
-    if (!snapshotColumns.some((c) => c.name === 'eval_pass')) {
-      database.exec('ALTER TABLE snapshots ADD COLUMN eval_pass INTEGER DEFAULT 0;');
-      database.exec('ALTER TABLE snapshots ADD COLUMN eval_score REAL DEFAULT 0;');
-    }
-  } catch (e) {
-    console.error('[db] 数据库升级检查失败（snapshots.eval_pass/eval_score）:', e.message);
-  }
 
   // v1.60 重构：snapshots 缺 remark（版本备注）时安全补列。先 PRAGMA 确认无该列再 ALTER，整段 try/catch 防重复执行崩溃
   try {
@@ -481,14 +466,14 @@ function initDb() {
   try {
     database.exec(`
       CREATE TABLE IF NOT EXISTS teams ( id TEXT PRIMARY KEY, name TEXT, created_at TEXT );
-      CREATE TABLE IF NOT EXISTS users ( id TEXT PRIMARY KEY, username TEXT UNIQUE, password_hash TEXT, role TEXT, team_id TEXT, need_change_password INTEGER, trial_count INTEGER DEFAULT 0, created_at TEXT );
+      CREATE TABLE IF NOT EXISTS users ( id TEXT PRIMARY KEY, username TEXT UNIQUE, password_hash TEXT, role TEXT, team_id TEXT, trial_count INTEGER DEFAULT 0, created_at TEXT );
       CREATE TABLE IF NOT EXISTS app_settings ( key TEXT PRIMARY KEY, value TEXT );
       CREATE TABLE IF NOT EXISTS project_pins ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, project_id TEXT NOT NULL, created_at TEXT, UNIQUE(user_id, project_id) );
     `);
     const userCount = database.prepare('SELECT COUNT(*) c FROM users').get().c;
     if (userCount === 0) {
-      database.prepare('INSERT INTO users (id, username, password_hash, role, team_id, need_change_password, trial_count, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        .run('user-admin', 'admin', bcrypt.hashSync(ADMIN_DEFAULT_PASSWORD, 10), 'superadmin', '', 0, 0, new Date().toISOString());
+      database.prepare('INSERT INTO users (id, username, password_hash, role, team_id, trial_count, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run('user-admin', 'admin', bcrypt.hashSync(ADMIN_DEFAULT_PASSWORD, 10), 'superadmin', '', 0, new Date().toISOString());
       console.log('[v5] 已创建默认超管 admin / newrock123');
     }
 
@@ -507,10 +492,8 @@ function initDb() {
     // 可见性字段
     addColumnIfMissing('projects', 'is_public', 'INTEGER DEFAULT 0');
     addColumnIfMissing('projects', 'public_scope', "TEXT DEFAULT 'private'");
-    addColumnIfMissing('prompt_templates', 'is_public', 'INTEGER DEFAULT 0');
-    addColumnIfMissing('prompt_templates', 'public_scope', "TEXT DEFAULT 'private'");
     // 所有业务表加 user_id（旧数据统一归属 admin）
-    const V5_BUSINESS_TABLES = ['companies', 'projects', 'kb_items', 'kb_item_versions', 'snapshots', 'eval_runs', 'model_configs', 'modules', 'module_versions', 'prompt_templates'];
+    const V5_BUSINESS_TABLES = ['companies', 'projects', 'kb_items', 'kb_item_versions', 'snapshots', 'model_configs'];
     for (const table of V5_BUSINESS_TABLES) addColumnIfMissing(table, 'user_id', 'TEXT');
     // V1.62：账号治理
     addColumnIfMissing('users', 'status', "TEXT DEFAULT 'active'");
@@ -550,16 +533,6 @@ function initDb() {
   }
 
   // ============================================================
-  // v1.60：提示词扁平化迁移（L0/L1/L3 → 单一 system_prompt；重建表方案）
-  // ============================================================
-  try {
-    migratePromptTemplatesV160(database);
-  } catch (e) {
-    console.error('[v1.60] prompt_templates 扁平化迁移失败（旧表保留，服务继续运行）:', e.message);
-  }
-
-
-  // ============================================================
   // V1.63：评测历史 / 软删除回收站 / 客户级授权 / 用量统计
   // 全部为幂等加列/加表，不重建、不删除任何既有数据
   // ============================================================
@@ -572,15 +545,7 @@ function initDb() {
         console.log(`[v1.63] ${table} 补充列: ${column}`);
       }
     };
-    // 1) 评测历史
-    ensureColumn('eval_runs', 'project_id', 'TEXT');
-    ensureColumn('eval_runs', 'prompt_hash', "TEXT DEFAULT ''");
-    ensureColumn('eval_runs', 'case_total', 'INTEGER DEFAULT 0');
-    ensureColumn('eval_runs', 'case_passed', 'INTEGER DEFAULT 0');
-    ensureColumn('eval_runs', 'p0_failures', 'INTEGER DEFAULT 0');
-    ensureColumn('eval_runs', 'details_json', "TEXT DEFAULT ''");
-    ensureColumn('eval_runs', 'created_at', "TEXT DEFAULT ''");
-    // 2) 新表与索引（V1.69：回收站已删除，不再创建软删除列/索引）
+    // 1) 新表与索引（V1.69：回收站已删除，不再创建软删除列/索引）
     database.exec(`
       CREATE TABLE IF NOT EXISTS company_pins (
         id TEXT PRIMARY KEY,
@@ -591,10 +556,9 @@ function initDb() {
       );
       CREATE INDEX IF NOT EXISTS idx_kb_items_project ON kb_items(project_id);
       CREATE INDEX IF NOT EXISTS idx_snapshots_project ON snapshots(project_id, created_at);
-      CREATE INDEX IF NOT EXISTS idx_eval_runs_project ON eval_runs(project_id, created_at);
       CREATE INDEX IF NOT EXISTS idx_company_pins_user ON company_pins(user_id);
     `);
-    console.log('[v1.63] 数据库升级完成（评测历史）');
+    console.log('[v1.63] 数据库升级完成（索引与公司置顶表）');
   } catch (e) {
     console.error('[v1.63] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
   }
@@ -714,112 +678,77 @@ function initDb() {
     console.error('[v1.70] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
   }
 
+  // ============================================================
+  // v1.71：轻量化批次 4 —— 清理遗留列与死表（延续减法）
+  // 删列：users.need_change_password、snapshots 的 eval_pass / eval_score / eval_run_id
+  //       以及 kb_versions_json / p0_validation_log / exported_at（create 从不写，实测全空）
+  // 删表：modules / module_versions / eval_runs / prompt_templates（全仓库零写入、零读取）
+  // 破坏性迁移：受影响数据已导出 CSV 并留档 pre-v1.71-*.db；旧备份多余字段/表由导入白名单跳过
+  // 保留：snapshots.module_versions_json（层级数据 layers，与 modules 表无关）
+  // ============================================================
+  try {
+    const hasColumn = (table, column) => {
+      try {
+        return database.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
+      } catch (e) {
+        return false;
+      }
+    };
+    const columnIndexes = (table, column) => {
+      try {
+        const idxNames = database.prepare(`SELECT name FROM pragma_index_list('${table}')`).all().map((r) => r.name);
+        return idxNames.filter((name) => {
+          try {
+            return database.prepare(`SELECT name FROM pragma_index_info('${name}')`).all().some((r) => r.name === column);
+          } catch (e) {
+            return false;
+          }
+        });
+      } catch (e) {
+        return [];
+      }
+    };
+    const droppedV171 = [];
+    const skippedV171 = [];
+    database.transaction(() => {
+      // 1) 删遗留列（SQLite 不允许删除被索引引用的列，先确认无索引）
+      for (const [table, column] of [
+        ['users', 'need_change_password'],
+        ['snapshots', 'eval_pass'],
+        ['snapshots', 'eval_score'],
+        ['snapshots', 'eval_run_id'],
+        ['snapshots', 'kb_versions_json'],
+        ['snapshots', 'p0_validation_log'],
+        ['snapshots', 'exported_at'],
+      ]) {
+        if (!hasColumn(table, column)) continue;
+        const idx = columnIndexes(table, column);
+        if (idx.length > 0) {
+          skippedV171.push(`${table}.${column}（被索引 ${idx.join(', ')} 引用）`);
+          continue;
+        }
+        database.exec(`ALTER TABLE ${table} DROP COLUMN ${column};`);
+        droppedV171.push(`${table}.${column}`);
+      }
+      // 2) 删死表（子表在前；均为 0 路由、0 消费）
+      database.exec('DROP INDEX IF EXISTS idx_eval_runs_project');
+      for (const table of ['module_versions', 'modules', 'eval_runs', 'prompt_templates']) {
+        const exists = !!database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
+        if (!exists) continue;
+        database.exec(`DROP TABLE IF EXISTS ${table};`);
+        droppedV171.push('表 ' + table);
+      }
+    })();
+    if (skippedV171.length > 0) console.warn('[v1.71] 已跳过（列被索引引用，未删除）:', skippedV171.join(', '));
+    if (droppedV171.length > 0) console.log('[v1.71] 已删除遗留列/表:', droppedV171.join(', '));
+    console.log('[v1.71] 数据库升级完成（清理遗留列与死表）');
+  } catch (e) {
+    console.error('[v1.71] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
+  }
+
   return database;
 }
 
-/**
- * v1.60 prompt_templates 扁平化迁移（幂等）
- * 1. 仅当旧表仍存在 l0_content/l1_content/l3_content 任一列时才执行；
- * 2. 先做文件级备份（迁移前最后一道保险）；
- * 3. 事务内：先把旧三层非空内容合并写入临时 system_prompt 列，再用「重建表」方案
- *    生成全新结构表（保留 id/name/created_at/is_public/public_scope/user_id 全部字段；
- *    原库无物理外键，新表保持相同结构以避免行为变化），迁移全部数据后删除旧表并改名；
- * 4. 任一步骤失败事务自动回滚，旧数据完好无损。
- */
-function migratePromptTemplatesV160(database) {
-  const columns = database.prepare('PRAGMA table_info(prompt_templates)').all().map((c) => c.name);
-  if (columns.length === 0) return; // 表不存在（全新库由建表语句直接创建新结构）
-  const legacyColumns = ['l0_content', 'l1_content', 'l3_content'];
-  if (!legacyColumns.some((c) => columns.includes(c))) {
-    if (!columns.includes('system_prompt')) {
-      // 异常兜底：既无旧列也无新列时补新列
-      database.exec("ALTER TABLE prompt_templates ADD COLUMN system_prompt TEXT DEFAULT '';");
-    }
-    return; // 已是新结构，幂等跳过
-  }
-
-  // 1) 迁移前文件级备份（带时间戳，与主备份目录区分）
-  try {
-    const backupDir = path.join(DATA_DIR, 'backup-v1.60');
-    if (!fs.existsSync(backupDir)) fs.mkdirSync(backupDir, { recursive: true });
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    database.pragma('wal_checkpoint(TRUNCATE)');
-    fs.copyFileSync(DB_PATH, path.join(backupDir, `prompt-studio-pre-v160-${stamp}.db`));
-    console.log('[v1.60] 迁移前文件级备份已完成:', backupDir);
-  } catch (e) {
-    console.warn('[v1.60] 迁移前备份失败（继续执行，事务仍可回滚）:', e.message);
-  }
-
-  // 2) 若尚无 system_prompt 列则先添加（ALTER 不能在事务内依赖旧列名，先加列）
-  if (!columns.includes('system_prompt')) {
-    database.exec("ALTER TABLE prompt_templates ADD COLUMN system_prompt TEXT DEFAULT '';");
-  }
-
-  // 3) 事务内合并旧三层（过滤 NULL 与空串，保留层级语义标题，用空行分隔）
-  //    真实旧数据本身可能已带「【Lx …】」标题，若内容已以该标题开头则不重复添加，避免标题重复
-  const LAYER_TITLES = {
-    l0: '【L0 全局安全基座】',
-    l1: '【L1 语音基座】',
-    l3: '【L3 项目专属话术】',
-  };
-  const buildLayerBlock = (raw, title) => {
-    const text = String(raw ?? '').trim();
-    if (!text) return '';
-    if (text.startsWith(title)) return text;
-    return `${title}\n${text}`;
-  };
-
-  // 4) 重建表（SQLite 不支持 DROP COLUMN 的可靠替代方案）
-  const runMigration = database.transaction(() => {
-    // 3.1 逐行在 JS 中合并，写入 system_prompt
-    const rows = database.prepare('SELECT id, l0_content, l1_content, l3_content FROM prompt_templates').all();
-    const updateStmt = database.prepare('UPDATE prompt_templates SET system_prompt = ? WHERE id = ?');
-    for (const r of rows) {
-      const blocks = [
-        buildLayerBlock(r.l0_content, LAYER_TITLES.l0),
-        buildLayerBlock(r.l1_content, LAYER_TITLES.l1),
-        buildLayerBlock(r.l3_content, LAYER_TITLES.l3),
-      ].filter(Boolean);
-      updateStmt.run(blocks.join('\n\n'), r.id);
-    }
-
-    database.exec('PRAGMA foreign_keys = OFF;');
-    database.exec(`
-      CREATE TABLE prompt_templates_new (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        system_prompt TEXT DEFAULT '',
-        created_at TEXT DEFAULT '',
-        is_public INTEGER DEFAULT 0,
-        public_scope TEXT DEFAULT 'private',
-        user_id TEXT
-      );
-    `);
-    // 动态适配：V5 多租户升级通常已补 is_public/public_scope/user_id；
-    // 若个别列缺失则用固定默认值，避免 "no such column"
-    const sel = [
-      'id',
-      'name',
-      'system_prompt',
-      'created_at',
-      columns.includes('is_public') ? 'is_public' : '0',
-      columns.includes('public_scope') ? 'public_scope' : `'private'`,
-      columns.includes('user_id') ? 'user_id' : 'NULL',
-    ].join(', ');
-    database.exec(`
-      INSERT INTO prompt_templates_new (id, name, system_prompt, created_at, is_public, public_scope, user_id)
-      SELECT ${sel}
-      FROM prompt_templates;
-    `);
-    database.exec('DROP TABLE prompt_templates;');
-    database.exec('ALTER TABLE prompt_templates_new RENAME TO prompt_templates;');
-    database.exec('PRAGMA foreign_keys = ON;');
-  });
-  runMigration();
-
-  const migrated = database.prepare('SELECT COUNT(*) c FROM prompt_templates').get().c;
-  console.log(`[v1.60] prompt_templates 扁平化迁移完成，共迁移 ${migrated} 条真实数据（旧三层已合并为 system_prompt）`);
-}
 
 let db;
 try {
@@ -1769,8 +1698,8 @@ route(['POST'], '/api/auth/register', async (req, res) => {
   if (exists) return sendJson(res, 409, { success: false, error: '该账号已注册' });
   const id = 'user-' + crypto.randomUUID().split('-')[0];
   try {
-    db.prepare('INSERT INTO users (id, username, password_hash, role, team_id, need_change_password, trial_count, created_at, status, session_version, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, username, bcrypt.hashSync(password, 10), 'user', '', 0, 0, new Date().toISOString(), 'active', 1, new Date().toISOString());
+    db.prepare('INSERT INTO users (id, username, password_hash, role, team_id, trial_count, created_at, status, session_version, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, username, bcrypt.hashSync(password, 10), 'user', '', 0, new Date().toISOString(), 'active', 1, new Date().toISOString());
   } catch (e) {
     return sendJson(res, 409, { success: false, error: '注册失败：账号已存在' });
   }
@@ -1864,7 +1793,7 @@ route(['POST'], '/api/auth/change-password', async (req, res) => {
     return sendJson(res, 400, { success: false, error: '原密码不正确' });
   }
   if (newPassword.length < 6) return sendJson(res, 400, { success: false, error: '新密码至少 6 位' });
-  db.prepare('UPDATE users SET password_hash = ?, need_change_password = 0 WHERE id = ?').run(bcrypt.hashSync(newPassword, 10), user.id);
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(newPassword, 10), user.id);
   return sendJson(res, 200, { success: true, message: '密码已修改' });
 });
 
@@ -1907,7 +1836,7 @@ function toAdminUserRow(row, teamNames) {
 route(['GET'], '/api/admin/users', async (req, res) => {
   const user = currentSessionUser(req);
   if (!user || !['superadmin', 'teamadmin'].includes(user.role)) return sendJson(res, 403, { success: false, error: '需要管理权限' });
-  const columns = 'id, username, role, team_id, need_change_password, trial_count, created_at, status, last_login_at';
+  const columns = 'id, username, role, team_id, trial_count, created_at, status, last_login_at';
   let rows;
   if (user.role === 'superadmin') {
     rows = db.prepare(`SELECT ${columns} FROM users ORDER BY created_at ASC`).all();
@@ -1944,7 +1873,7 @@ route(['POST'], '/api/admin/users/create', async (req, res) => {
   }
   const id = 'user-' + crypto.randomUUID().split('-')[0];
   try {
-    db.prepare('INSERT INTO users (id, username, password_hash, role, team_id, need_change_password, trial_count, created_at, status, session_version, last_login_at) VALUES (?, ?, ?, ?, ?, 0, 0, ?, ?, 1, \'\')')
+    db.prepare('INSERT INTO users (id, username, password_hash, role, team_id, trial_count, created_at, status, session_version, last_login_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?, 1, \'\')')
       .run(id, username, bcrypt.hashSync(password, 10), role, teamId, new Date().toISOString(), 'active');
   } catch (e) {
     return sendJson(res, 409, { success: false, error: '创建失败：账号已存在' });
@@ -2001,7 +1930,7 @@ route(['POST'], '/api/admin/users/delete', async (req, res) => {
   const dataMode = body.data_mode === 'delete' ? 'delete' : 'transfer';
   const tables = [
     ['companies', '客户/行业'], ['projects', '项目'], ['kb_items', '知识条目'], ['snapshots', '提交记录'],
-    ['model_configs', '模型配置'], ['prompt_templates', '提示词模板'],
+    ['model_configs', '模型配置'],
   ];
   const counts = {};
   let total = 0;
@@ -2033,7 +1962,7 @@ route(['POST'], '/api/admin/users/delete', async (req, res) => {
     }
     if (dataMode === 'transfer') {
       db.transaction(() => {
-        for (const table of ['companies', 'projects', 'kb_items', 'snapshots', 'prompt_templates', 'model_configs']) {
+        for (const table of ['companies', 'projects', 'kb_items', 'snapshots', 'model_configs']) {
           db.prepare(`UPDATE ${table} SET user_id = ? WHERE user_id = ?`).run(admin.id, target.id);
         }
         db.prepare('DELETE FROM project_pins WHERE user_id = ?').run(target.id);
@@ -2053,7 +1982,6 @@ route(['POST'], '/api/admin/users/delete', async (req, res) => {
     for (const snapshotId of snapshotIds) deleteSnapshotCascade(snapshotId);
     db.transaction(() => {
       db.prepare('DELETE FROM model_configs WHERE user_id = ?').run(target.id);
-      db.prepare('DELETE FROM prompt_templates WHERE user_id = ?').run(target.id);
       db.prepare('DELETE FROM project_pins WHERE user_id = ?').run(target.id);
       db.prepare('DELETE FROM company_pins WHERE user_id = ?').run(target.id);
       db.prepare('DELETE FROM users WHERE id = ?').run(target.id);
@@ -2095,7 +2023,7 @@ route(['POST'], '/api/admin/users/reset-password', async (req, res) => {
   if (admin.role === 'superadmin' && target.role === 'superadmin' && target.id !== admin.id) {
     return sendJson(res, 403, { success: false, error: '不能重置其他超管密码' });
   }
-  db.prepare('UPDATE users SET password_hash = ?, need_change_password = 0, session_version = COALESCE(session_version, 1) + 1 WHERE id = ?')
+  db.prepare('UPDATE users SET password_hash = ?, session_version = COALESCE(session_version, 1) + 1 WHERE id = ?')
     .run(bcrypt.hashSync('123456', 10), target.id);
   sendJson(res, 200, { success: true, message: '密码已重置为 123456，该账号在线会话已失效' });
 });
@@ -2349,9 +2277,9 @@ route(['POST'], '/api/snapshots/create', async (req, res) => {
 
   const snapshotId = 'snap-' + crypto.randomUUID().split('-')[0];
   const now = new Date().toISOString();
-  // V1.63：eval_pass / eval_score 口径保持不变（1 / 5.0），仅额外关联同版提示词的最近评测记录
-  db.prepare('INSERT INTO snapshots (id, project_id, module_versions_json, final_prompt_content, created_at, eval_pass, eval_score, user_id, remark) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(snapshotId, project_id, JSON.stringify(layers), prompt, now, 1, 5.0, snapshotUser.id, snapshotRemark);
+  // v1.71：已删除 eval_pass / eval_score / eval_run_id 三列，提交只写提示词正文
+  db.prepare('INSERT INTO snapshots (id, project_id, module_versions_json, final_prompt_content, created_at, user_id, remark) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(snapshotId, project_id, JSON.stringify(layers), prompt, now, snapshotUser.id, snapshotRemark);
 
   sendJson(res, 200, {
     success: true,
@@ -2365,7 +2293,7 @@ route(['POST'], '/api/snapshots/create', async (req, res) => {
 route(['GET'], '/api/snapshots/list', async (req, res) => {
   if (!req.query.project_id) return sendJson(res, 400, { success: false, error: '缺少 project_id' });
   requireProjectAccess(req.query.project_id, currentSessionUser(req));
-  const rows = db.prepare("SELECT id, created_at, eval_pass, eval_score, remark FROM snapshots WHERE project_id = ? ORDER BY created_at DESC").all(req.query.project_id);
+  const rows = db.prepare("SELECT id, created_at, remark FROM snapshots WHERE project_id = ? ORDER BY created_at DESC").all(req.query.project_id);
   sendJson(res, 200, { success: true, data: rows });
 });
 
@@ -2374,7 +2302,7 @@ route(['GET'], '/api/snapshots/detail', async (req, res) => {
   const id = req.query.id || body.id;
   if (!id) return sendJson(res, 400, { success: false, error: '缺少 id' });
   requireSnapshotAccess(id, currentSessionUser(req));
-  const row = db.prepare('SELECT id, project_id, final_prompt_content, created_at, module_versions_json, eval_pass, eval_score, remark FROM snapshots WHERE id = ?').get(id);
+  const row = db.prepare('SELECT id, project_id, final_prompt_content, created_at, module_versions_json, remark FROM snapshots WHERE id = ?').get(id);
   if (!row) return sendJson(res, 404, { success: false, error: '提交记录不存在' });
   sendJson(res, 200, {
     success: true,
@@ -2383,8 +2311,6 @@ route(['GET'], '/api/snapshots/detail', async (req, res) => {
       project_id: row.project_id,
       final_prompt_content: row.final_prompt_content,
       created_at: row.created_at,
-      eval_pass: row.eval_pass,
-      eval_score: row.eval_score,
       remark: row.remark || '',
       layers: safeParseLayers(row.module_versions_json),
     },
@@ -2901,8 +2827,8 @@ route(['POST'], '/api/models/test', async (req, res) => {
 
 /** 备份涉及的全部数据表（顺序无关，导入前先 DELETE 全部再 INSERT） */
 const BACKUP_TABLES = [
-  'model_configs', 'companies', 'projects', 'modules', 'module_versions',
-  'kb_items', 'kb_item_versions', 'snapshots', 'eval_runs', 'prompt_templates',
+  'model_configs', 'companies', 'projects',
+  'kb_items', 'kb_item_versions', 'snapshots',
 ];
 /** V1.62：全量备份额外覆盖账号体系与权限（旧备份仍按 business 解析；v1.70 起含 audit_logs 的旧备份按未知表跳过） */
 const FULL_BACKUP_TABLES = [
@@ -3170,21 +3096,15 @@ route(['POST'], '/api/projects/clone', async (req, res) => {
         row.structure_mode === 'raw' ? 'raw' : 'qa',
       );
     }
-    const insertSnapshot = db.prepare('INSERT INTO snapshots (id, project_id, module_versions_json, kb_versions_json, final_prompt_content, eval_run_id, p0_validation_log, created_at, exported_at, eval_pass, eval_score, user_id, remark) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    const insertSnapshot = db.prepare('INSERT INTO snapshots (id, project_id, module_versions_json, final_prompt_content, created_at, user_id, remark) VALUES (?, ?, ?, ?, ?, ?, ?)');
     for (const row of snapshotRows) {
       const isLatestMode = copyMode === 'latest';
       insertSnapshot.run(
         'snap-' + crypto.randomUUID().split('-')[0],
         newProjectId,
         row.module_versions_json || '[]',
-        '{}',
         row.final_prompt_content || '',
-        isLatestMode ? '' : (row.eval_run_id || ''),
-        isLatestMode ? '' : (row.p0_validation_log || ''),
         isLatestMode ? now : (row.created_at || now),
-        null,
-        isLatestMode ? 0 : (Number(row.eval_pass) || 0),
-        isLatestMode ? 0 : (Number(row.eval_score) || 0),
         cloneOwnerId,
         isLatestMode
           ? `克隆自「${source.name || '未命名项目'}」${row.remark ? ' · ' + row.remark : ''}`.slice(0, 200)

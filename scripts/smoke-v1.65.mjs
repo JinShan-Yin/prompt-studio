@@ -314,12 +314,11 @@ async function main() {
   const layersV1 = [{ layer: 'SYSTEM', name: '系统提示词', content: 'prompt v1' }];
 
   const snap1 = await c.request('/api/snapshots/create', { method: 'POST', cookie: adminCookie, body: { project_id: p1Id, layers: layersV1, remark: 'v1' } });
-  ok('提交仍写死 eval_pass=1 / eval_score=5.0', snap1.status === 200 && snap1.body.success === true, JSON.stringify(snap1.body));
-  ok('V1.70 提交响应不再返回 eval_run_id', snap1.status === 200 && snap1.body.eval_run_id === undefined, JSON.stringify(snap1.body));
+  ok('提交成功且响应不含 eval_pass / eval_score / eval_run_id', snap1.status === 200 && snap1.body.success === true && snap1.body.eval_pass === undefined && snap1.body.eval_score === undefined && snap1.body.eval_run_id === undefined, JSON.stringify(snap1.body));
   const layersV2 = [{ layer: 'SYSTEM', name: '系统提示词', content: 'prompt v2 changed' }];
   const snap2 = await c.request('/api/snapshots/create', { method: 'POST', cookie: adminCookie, body: { project_id: p1Id, layers: layersV2, remark: 'v2' } });
   const snapList = await c.request('/api/snapshots/list?project_id=' + p1Id, { cookie: adminCookie });
-  ok('提交记录评测状态仍为通过', snapList.status === 200 && snapList.body.data.length === 2 && snapList.body.data.every(function (s) { return s.eval_pass === 1 && s.eval_score === 5; }), JSON.stringify(snapList.body));
+  ok('提交记录列表不再返回评测字段', snapList.status === 200 && snapList.body.data.length === 2 && snapList.body.data.every(function (s) { return s.eval_pass === undefined && s.eval_score === undefined && s.eval_run_id === undefined; }), JSON.stringify(snapList.body));
   const gateExport = await c.request('/api/gate/export?snapshot_id=' + snap1.body.snapshot_id + '&format=txt', { cookie: adminCookie });
   ok('导出仍放行（未加门禁拦截）', gateExport.status === 200);
 
@@ -480,6 +479,8 @@ async function main() {
     && backupTables.indexOf('audit_logs') < 0, backupTables.join(','));
   ok('V1.68 全量备份仍含 company_pins/users/app_settings', fullBackup.status === 200
     && backupTables.indexOf('company_pins') >= 0 && backupTables.indexOf('users') >= 0 && backupTables.indexOf('app_settings') >= 0, backupTables.join(','));
+  ok('V1.71 全量备份不含 modules/module_versions/prompt_templates/eval_runs', fullBackup.status === 200
+    && ['modules', 'module_versions', 'prompt_templates', 'eval_runs'].every(function (t) { return backupTables.indexOf(t) < 0; }), backupTables.join(','));
 
   // 构造「旧格式全量备份」：含已删表（read_grants/project_grants/llm_usage）+ 已删字段（users.feature_overrides / model_configs.price_*）
   const legacyFull = JSON.parse(JSON.stringify(fullBackup.body));
@@ -488,7 +489,13 @@ async function main() {
   legacyFull.tables.llm_usage = [{ id: 'usage-legacy-1', model_id: 'model-legacy', prompt_tokens: 1 }];
   // V1.70：旧全量备份仍含 audit_logs 表，验证导入时按未知表跳过
   legacyFull.tables.audit_logs = [{ id: 'log-legacy-1', user_id: 'user-admin', action: 'login', target_type: 'user', target_id: 'user-admin', detail: 'legacy', level: 'Info', ip: '127.0.0.1', created_at: '2026-01-01T00:00:00.000Z' }];
-  legacyFull.tables.users = (legacyFull.tables.users || []).map(function (row) { return Object.assign({}, row, { feature_overrides: '{"kb":true}' }); });
+  // V1.71：旧备份仍含 modules/module_versions/prompt_templates/eval_runs 表，验证按未知表跳过
+  legacyFull.tables.modules = [{ id: 'mod-legacy-1', layer: 'L1', name: 'legacy', sensitivity: 'P2' }];
+  legacyFull.tables.module_versions = [{ id: 'mv-legacy-1', module_id: 'mod-legacy-1', version: 'v1', content: 'legacy' }];
+  legacyFull.tables.prompt_templates = [{ id: 'tpl-legacy-1', name: 'legacy', system_prompt: 'legacy', created_at: '2026-01-01T00:00:00.000Z' }];
+  legacyFull.tables.eval_runs = [{ id: 'eval-legacy-1', project_id: p1Id, case_total: 1, case_passed: 1, created_at: '2026-01-01T00:00:00.000Z' }];
+  legacyFull.tables.users = (legacyFull.tables.users || []).map(function (row) { return Object.assign({}, row, { feature_overrides: '{"kb":true}', need_change_password: 1 }); });
+  legacyFull.tables.snapshots = (legacyFull.tables.snapshots || []).map(function (row) { return Object.assign({}, row, { eval_pass: 1, eval_score: 5, eval_run_id: 'eval-legacy-1' }); });
   // V1.69：旧备份行仍含已删软删列，验证导入时忽略
   const legacySoftFields = { deleted_at: '2026-01-01T00:00:00.000Z', deleted_by: 'user-legacy', deleted_batch: 'del-legacy' };
   for (const softTable of ['companies', 'projects', 'kb_items', 'snapshots']) {
@@ -509,6 +516,8 @@ async function main() {
     importLegacyText.slice(0, 300));
   const importLegacyTables = Object.keys(importLegacy.body.imported || {});
   ok('V1.70 旧备份 audit_logs 表被接受并跳过（未导入）', importLegacy.status === 200 && importLegacyTables.indexOf('audit_logs') < 0, importLegacyTables.join(','));
+  ok('V1.71 旧备份死表被接受并跳过（modules/module_versions/prompt_templates/eval_runs）', importLegacy.status === 200
+    && ['modules', 'module_versions', 'prompt_templates', 'eval_runs'].every(function (t) { return importLegacyTables.indexOf(t) < 0; }), importLegacyTables.join(','));
   const usersAfterImport = await c.request('/api/admin/users', { cookie: adminCookie });
   const modelsAfterImport = await c.request('/api/models', { cookie: adminCookie });
   ok('V1.68 导入后已删字段被跳过（users 无 feature_overrides / models 无 price_*）',
