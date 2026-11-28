@@ -1,15 +1,16 @@
-# NewRock AI Workbench v1.69.0
+# NewRock AI Workbench v1.70.0
 
 企业级、多租户的**提示词协作与 AI 资产管理平台**。纯 Node.js（Express 5）+ 原生前端构建，用于集中管理 AI 智能体的提示词、知识库、多模型路由与提交记录。数据通过 SQLite 本地存储；默认仅监听本机 `127.0.0.1:3100`，开启 `LAN_ACCESS` 后可让局域网内设备访问。
 
-> **版本说明**：当前代码为 **v1.60 底座 + v1.61 知识库结构化升级 + v1.62（局域网 / 权限框架 / 置顶 / 跨公司克隆 / 个人 Key / 账号治理 / 备份与运维）+ v1.63（评测历史 / 客户级授权 / 回收站 / 知识库分页 / 用量看板 / 所有权移交 / 用户治理 + 顶部精简）+ v1.63.1（备份降噪：每日 10:00 / 保留 7 份 / 关闭启动前快照）+ v1.64（回收站批量治理与保留期配置 / 用量 CSV 导出与阈值告警）+ v1.65（审计日志分页筛选 / 用量逐条明细导出 / 提交记录备注可编辑 / 只读编辑器可见性 / 首登加载提速 / 文案统一为「提交记录」）+ v1.65.1（登录页极简改版：品牌移出卡片、删除登录/注册胶囊标签组；首页项目树默认收起且展开态不被数据刷新重置）+ v1.66.0（登录页重构：logo 主标题 + 浅蓝副标题、密码眼睛图标、记住我 30 天、忘记密码提示；默认密码登录不再提醒改密）+ v1.67.0（产品做减法：移除「智能体评测」板块与多轮对话模拟器，导航收敛为提示词编辑 / 知识库 / 提交记录三大 Tab；后端评测接口仅保留兼容）+ v1.67.1（提交记录表格列宽修复：生成时间列左移 38px、操作列加宽至 190px，三按钮不再被压/遮挡）+ v1.68.0（轻量化批次 1：彻底删除功能权限 / 项目只读授权 / 用量看板，系统管理收敛为 3 Tab；删 8 条接口与 3 张表/3 个字段，旧备份兼容）+ v1.69.0（轻量化批次 2：彻底删除回收站，软删除改为物理删除 + 级联，系统管理收敛为 2 Tab；删 6 条接口、12 个软删列、4 个索引与保留期配置，旧备份兼容）**。
-> `package.json`、启动日志与 `/api/health` 统一为 `1.69.0`。
+> **版本说明**：当前代码为 **v1.60 底座 + v1.61 知识库结构化升级 + v1.62（局域网 / 权限框架 / 置顶 / 跨公司克隆 / 个人 Key / 账号治理 / 备份与运维）+ v1.63（评测历史 / 客户级授权 / 回收站 / 知识库分页 / 用量看板 / 所有权移交 / 用户治理 + 顶部精简）+ v1.63.1（备份降噪：每日 10:00 / 保留 7 份 / 关闭启动前快照）+ v1.64（回收站批量治理与保留期配置 / 用量 CSV 导出与阈值告警）+ v1.65（审计日志分页筛选 / 用量逐条明细导出 / 提交记录备注可编辑 / 只读编辑器可见性 / 首登加载提速 / 文案统一为「提交记录」）+ v1.65.1（登录页极简改版：品牌移出卡片、删除登录/注册胶囊标签组；首页项目树默认收起且展开态不被数据刷新重置）+ v1.66.0（登录页重构：logo 主标题 + 浅蓝副标题、密码眼睛图标、记住我 30 天、忘记密码提示；默认密码登录不再提醒改密）+ v1.67.0（产品做减法：移除「智能体评测」板块与多轮对话模拟器，导航收敛为提示词编辑 / 知识库 / 提交记录三大 Tab；后端评测接口仅保留兼容）+ v1.67.1（提交记录表格列宽修复：生成时间列左移 38px、操作列加宽至 190px，三按钮不再被压/遮挡）+ v1.68.0（轻量化批次 1：彻底删除功能权限 / 项目只读授权 / 用量看板，系统管理收敛为 3 Tab；删 8 条接口与 3 张表/3 个字段，旧备份兼容）+ v1.69.0（轻量化批次 2：彻底删除回收站，软删除改为物理删除 + 级联，系统管理收敛为 2 Tab；删 6 条接口、12 个软删列、4 个索引与保留期配置，旧备份兼容）+ v1.70.0（轻量化批次 3：彻底删除审计日志（黑匣子），模型配置中心只保留 DeepSeek；删 16 条遗留接口、死代码与 4 个依赖，压缩 logo、删除 vbs.ico、归档历史冒烟）**。
+> `package.json`、启动日志与 `/api/health` 统一为 `1.70.0`。
 
 ---
 
 ## 目录
 
 - [功能特性](#功能特性)
+- [v1.70.0 更新要点](#v1700-更新要点)
 - [v1.69.0 更新要点](#v1690-更新要点)
 - [v1.68.0 更新要点](#v1680-更新要点)
 - [v1.67.1 更新要点](#v1671-更新要点)
@@ -46,7 +47,7 @@
 - 手机号或邮箱注册、bcrypt 密码哈希；管理员重置密码为 `123456`；**默认密码可直接登录，不做任何改密提醒**（v1.66.0 起）。
 - 数据按 `user_id` + 角色做行级隔离：个人仅见本人，团管可见同团队，超管可见全部。
 - 公共参考项目（`global` / `team` 两种范围）全员或同团队只读访问。
-- 审计日志（黑匣子）：记录登录、增删改、代管操作、备份导入等；分 `Info` / `Warn` / `Danger` 三级并记录 IP，仅超管可查看；支持**分页**与级别 / 时间范围 / 用户 / 关键词筛选（v1.65）。
+- ~~审计日志（黑匣子）~~：**v1.70.0 已彻底移除**（表、接口、面板、写日志调用全部删除）；历史审计仅存 `data/backups/manual/v1.70-export/audit_logs_*.csv` 与数据库备份。
 - 普通用户可使用超管配置的公共模型 Key 试用 3 次；超出后需配置自己的 Key。
 
 ### 提示词工程
@@ -55,7 +56,7 @@
 - **单层系统提示词编辑**（v1.60 起由原 L0/L1/L3 扁平化而来）。
 - **双层镜像编辑器**：底层 mirror div 着色、上层透明 textarea 输入，绝不使用 contenteditable；实时字符数与 Token 估算（`字符数 × 0.6`，50ms 防抖）。
 - AI 润色：卡片右上角入口，整段系统提示词交给大模型精简改写，保留业务语义与结构。
-- 模板库：搜索 / 应用 / 删除已有模板、恢复初始模板；「提取新模板」入口已移除（后端 `/api/templates/extract|save` 仅保留兼容）。
+- ~~模板库~~：前端入口已于 v1.63 移除，后端 `/api/templates*` 于 **v1.70.0 删除**（`prompt_templates` 表保留在备份范围）。
 - 本地草稿：按项目写入 `localStorage`，切换项目自动恢复。
 - 提交时可填写版本备注，并支持 `Ctrl/Cmd + S` 快捷提交。
 
@@ -83,7 +84,7 @@
 
 ### 多模型路由
 
-- 模型配置中心：厂商预设（DeepSeek / OpenAI / 通义千问 / 智谱 / Moonshot / 自定义）、Base URL、模型名、温度、最大上下文、激活开关。
+- 模型配置中心（**v1.70.0 起只保留 DeepSeek**）：模型名（默认 `deepseek-chat`）、温度、API Key、激活开关；`provider` 固定 `deepseek`，`base_url` / 显示名称不再由界面输入（服务端仍接受 `base_url` 覆盖，走 SSRF 校验，供测试/私有网关使用）。
 - API Key 使用 **AES-256-GCM** 加密后落库（密钥在 `data/.vault-key`），前端只返回掩码（前 3 + 后 4）。
 - 连通性测试（20s 超时）、单用户单活模型、超管公共模型回落与试用扣减。
 - `.env` 的 `DEEPSEEK_API_KEY` 支持页面原子写入、立即生效；仅超管可查看/修改。
@@ -92,13 +93,14 @@
 ### 兼容保留（无 UI）
 
 - 「智能体评测」板块与多轮对话模拟器已于 **v1.67.0 移除**（产品做减法）：前端不再有评测 Tab、对话模拟器、AI 出题、一键回归、评测历史与评测导出入口。
-- 后端 `/api/eval/*`、`/api/chat/reply` 与 `eval_runs` 表仅保留向后兼容，无 UI 调用方；提交不再关联新评测，导出不再校验评测结果。
+- `/api/eval/*`、`/api/chat/reply` 于 **v1.70.0 删除**；`eval_runs` 表与 `snapshots.eval_pass/eval_score/eval_run_id` 列保留在备份范围；提交不再关联新评测，导出不再校验评测结果。
 - 「功能权限」「项目只读授权」「📊 用量看板」已于 **v1.68.0 彻底移除**（UI + 接口 + 数据表/字段）：不再有按角色/用户关闭功能的门禁，不再有共享只读授权，不再记录 LLM 用量与成本。旧备份导入仍兼容。
 - 「回收站」已于 **v1.69.0 彻底移除**：项目 / 公司 / 知识条目 / 提交记录的删除改为**物理删除 + 级联**（公司 → 项目 → 知识库/提交记录），立即不可恢复、无回收站入口；系统管理收敛为 2 Tab（用户与团队 / 备份与运维）。
+- 「审计日志」与「语境 / 评测 / 对话 / 模板」接口已于 **v1.70.0 删除**：`audit_logs` 表 DROP、`logAction` 移除、系统管理菜单不再有审计入口；16 条遗留接口现均 404。
 
 ### 备份与迁移
 
-- 备份两档：**业务数据**（10 张业务表，兼容旧备份）与**全量**（额外含 `users` / `teams` / `audit_logs` / `app_settings` / `project_pins` / `company_pins`）。v1.68 起旧备份中的已删表（`read_grants` / `project_grants` / `llm_usage`）与已删字段会被**接受并跳过**；v1.69 起旧备份行中的 `deleted_at/deleted_by/deleted_batch` 软删字段同样被忽略。
+- 备份两档：**业务数据**（10 张业务表，兼容旧备份）与**全量**（额外含 `users` / `teams` / `app_settings` / `project_pins` / `company_pins`）。v1.68 起旧备份中的已删表（`read_grants` / `project_grants` / `llm_usage`）与已删字段会被**接受并跳过**；v1.69 起旧备份行中的 `deleted_at/deleted_by/deleted_batch` 软删字段同样被忽略；v1.70 起旧备份中的 `audit_logs` 表按未知表跳过。
 - 备份导入：按 `version/scope` 分流严格校验（字段白名单、主键、引用完整性、至少 1 个可登录超管）；导入前自动落一份全量安全备份；事务失败自动回滚。
 - 自动备份：**每日 10:00 在线备份一次，保留 7 份**（`BACKUP_AUTO_HOUR` / `BACKUP_AUTO_KEEP` 可调）；**启动前快照默认关闭**（`BACKUP_STARTUP_ENABLED=true` 可临时开启，保留 3 份）；管理面板可查看、手动触发与清理。
 - 数据库自动迁移：旧库改名、补列、多租户升级、`prompt_templates` 重建表，全部幂等，失败不影响启动。
@@ -114,6 +116,23 @@
 - 静态资源托管、SPA 回退、`/favicon.ico` 映射品牌 logo。
 - 三套开机自启：systemd、supervisord、Windows 任务计划 + VBS 静默启动（详见 `autostart/`）。
 - 管理员一键重启：双击 `autostart/restart-newrock-elevated.bat`（UAC 点“是”），或运行 `autostart/restart-newrock.ps1`（停旧进程 → 后台启动 → 等待 `/api/health` 并打印版本，日志见 `logs/restart-elevated.log`）。
+
+---
+
+## v1.70.0 更新要点
+
+| 类别 | 内容 |
+|---|---|
+| 删除审计日志 | 彻底移除「审计日志（黑匣子）」：删 `GET /api/admin/audit-logs`（现 404）、`inferAuditLevel` / `logAction` 与 **38 处**写日志调用、建表与 v5 补列/回填、3 个索引、备份清单条目；前端删系统管理菜单项、弹窗 HTML、`.audit-*` CSS 与面板 JS |
+| 模型中心只留 DeepSeek | 删「厂商」下拉（固定文案 DeepSeek）/ Base URL / 显示名称 / ⚡快速添加；后端 `provider` 仅接受 `deepseek`（其余 400「仅支持 DeepSeek 模型」），`base_url` / `display_name` 可省略（缺省官方端点 / `DeepSeek`），`/api/models/test` 的 `base_url`、`model_name` 均可省略 |
+| 删 15 条遗留接口 | `POST /api/admin/users/assign-team`、`/api/context/{get,save,extract}`、`GET /api/projects/export_zip`、`POST /api/companies/delete`、`/api/eval/{run,runs,generate_questions,export}`、`POST /api/chat/reply`、`/api/templates{,/save,/delete,/extract}`（路由 70 → **54**） |
+| 删死代码 | 评测 L1/L2 / 中文数字检测 / `sha256Hex` / 提交时「关联同版评测」代码块与响应 `eval_run_id` / `parseExtractResult`、对话 5 个常量与 4 个函数、`setRequestProjectId`、`KNOWN_LLM_HOSTS`、`archiver` 导入 |
+| 数据迁移（破坏性） | 启动事务内幂等：`DROP INDEX idx_audit_logs_{created,user,action}` → `DROP TABLE audit_logs`；**迁移前已备份** `data/backups/manual/pre-v1.70-20261128_1730.db`（+ `-raw` 含 -wal/-shm）并导出 `data/backups/manual/v1.70-export/audit_logs_20261128_1730.csv`（164 行） |
+| 依赖与资源 | 删 `cheerio` / `typescript` / `@types/node` / `archiver`（`npm install` 移除 62 个包）；`logo.png` 133,843 → **14,017 字节**（1200×342 PNG8 带透明）；删 `vbs.ico`（108KB）；历史冒烟移入 `scripts/legacy/` |
+| 前端 | 事件处理函数 84 → **78**；系统管理菜单 5 项（无审计）；备份弹窗文案去掉「审计日志」 |
+| 备份兼容 | 旧全量备份仍含 `audit_logs` 表时按「未知表接受并跳过」，导入 200 success、业务数据可读 |
+| 测试与规模 | 路由 70 → **54**；冒烟 **127/127**；DOM **142/142**；事件 **78**；文案 0；`server.js` 4192 → **3238 行**；`index.html` 5491 → **4865 行** |
+| 兼容性 | 历史表 `eval_runs` / `prompt_templates` / `modules` / `module_versions` 与 `snapshots.eval_pass/eval_score/eval_run_id` 列保留；旧备份可导入 |
 
 ---
 
@@ -294,7 +313,7 @@
 | 后端 | Node.js（ESM）+ Express 5 + express-session（内存会话） |
 | 数据库 | SQLite（better-sqlite3）+ WAL 模式 |
 | 文档解析 | mammoth（.docx）、xlsx（.xls/.xlsx）、pdf-parse（.pdf） |
-| 其他依赖 | bcryptjs、archiver 8（`ZipArchive`）、cors、dotenv、p-limit |
+| 其他依赖 | bcryptjs、cors、dotenv、p-limit |
 | 运行环境 | Node.js 20+（实测 24.21），npm 10+；better-sqlite3 为原生模块，首次安装需可用的编译环境或预编译二进制 |
 
 ---
@@ -344,17 +363,17 @@ curl -I http://127.0.0.1:3100/               # 未登录 302 到登录页
 
 ```
 .
-├── server.js                  # 主入口：路由、中间件、DB 初始化、LLM 路由、启动逻辑（约 5.3k 行）
+├── server.js                  # 主入口：路由、中间件、DB 初始化、LLM 路由、启动逻辑（约 3.2k 行）
 ├── package.json
 ├── .env.example               # 环境变量模板
 ├── lib/
 │   └── markdownChunker.js     # v1.61 本地 Markdown 切片（标题切块 / 熔断 / 表格自然语言化）
 ├── scripts/                   # 零依赖 QA 脚本：smoke-v1.65.mjs / qa-wording.mjs / qa-button-inventory.mjs
+│   └── legacy/                # v1.70 起归档的历史冒烟（smoke-v1.62/63/64，无代码引用）
 ├── public/
 │   ├── index.html             # 主工作台（单文件，内嵌 CSS/HTML/JS）
 │   ├── login.html             # 登录 / 注册（极简卡片：logo 主标题、眼睛图标、记住我、忘记密码提示）
-│   ├── logo.png
-│   ├── vbs.ico
+│   ├── logo.png               # v1.70 起 1200px 宽 PNG8（14KB，原 130KB）
 │   └── vendor/                # marked 9.1.6 / DOMPurify 3.0.6 本地库（v1.65 起唯一加载源）
 ├── data/                      # SQLite 数据库、备份与加密密钥（git 忽略）
 │   ├── newrock.db             # 业务库（WAL：newrock.db-wal / -shm）
@@ -418,11 +437,11 @@ SESSION_SECRET=
   - `snapshots` 补 `eval_pass` / `eval_score` / `remark`（v1.67 起不再有 UI 消费评测字段，仅保留历史数据兼容）；
   - `projects` 补 `context_json` / `is_public` / `public_scope` / `user_id`；
   - `model_configs` 补齐动态路由所需列；
-  - 新建 `teams` / `users` / `audit_logs`，业务表补 `user_id`，旧数据归属超管；
+  - 新建 `teams` / `users`，业务表补 `user_id`，旧数据归属超管（`audit_logs` 建表已于 v1.70 删除，旧库由 v1.70 迁移 DROP）；
   - 历史明文模型 Key 自动加密；
   - `prompt_templates` 三层合并为 `system_prompt` 并重建表（迁移前自动备份到 `data/backup-v1.60/`）；
-  - `audit_logs` 补 `level` / `ip` 列与分页筛选索引（v1.65，`CREATE INDEX IF NOT EXISTS` 幂等）。
-- **备份范围**：全量 JSON 备份只覆盖 10 张业务表，**不含 `users` / `teams` / `audit_logs`**；导入只替换这 10 张表，账号与团队不受影响。
+  - v1.68 删 `read_grants` / `project_grants` / `llm_usage` 与 3 个字段；v1.69 删 12 个软删列 + 4 索引 + 保留期配置；v1.70 `DROP INDEX idx_audit_logs_*` + `DROP TABLE audit_logs`（均事务内幂等）。
+- **备份范围**：业务备份覆盖 10 张业务表；全量备份额外含 `users` / `teams` / `app_settings` / `project_pins` / `company_pins`（v1.70 起不再含 `audit_logs`）；导入按 scope 替换对应表。
 - **加密密钥**：`data/.vault-key` 丢失后，数据库中已加密的模型 Key 将无法解密，迁移/换机时请与数据库一并保留。
 
 ---
@@ -480,19 +499,16 @@ bash autostart/start-newrock.sh stop
 
 ## API 概览
 
-服务启动时注册 **70 条** `/api` 路由（启动日志会逐条打印）。主要分组：
+服务启动时注册 **54 条** `/api` 路由（启动日志会逐条打印）。主要分组：
 
 | 分组 | 代表端点 |
 |---|---|
 | 鉴权 / 探活 | `POST /api/auth/login`、`/logout`、`/register`、`/change-password`；`GET /api/auth/me`、`/api/auth/config`、`/api/health` |
-| 团队 / 用户 / 审计 | `GET /api/teams`、`POST /api/teams/create`、`GET /api/admin/users`、`POST /api/admin/users/create`、`/role`、`/status`、`/kick`、`/delete`（支持 `force + data_mode`）、`/reset-password`、`/assign-team`、`GET /api/admin/backups`、`POST /api/admin/backups/run`、`GET /api/admin/audit-logs` |
-| 语境（遗留） | `GET /api/context/get`、`POST /api/context/save`、`POST /api/context/extract` |
+| 团队 / 用户 | `GET /api/teams`、`POST /api/teams/create`、`GET /api/admin/users`、`POST /api/admin/users/create`、`/role`、`/status`、`/kick`、`/delete`（支持 `force + data_mode`）、`/reset-password`、`GET /api/admin/backups`、`POST /api/admin/backups/run` |
 | 知识库 | `POST /api/kb/parse`、`/parse-markdown`、`/extract-text`、`/save`、`/update`、`/delete`；`GET /api/kb/list`、`/export` |
 | 提示词 / 快照 | `POST /api/prompt/assemble`、`/api/snapshots/create`、`/delete`、`/update-remark`（v1.65）；`GET /api/snapshots/list`、`/detail`、`/api/gate/export` |
-| 客户 / 项目 | `GET/POST /api/companies*`、`/api/projects*`、`POST /api/projects/clone`（支持 `target_company_id` / `copy_mode`）、`/api/projects/pin`、`/api/companies/pin`、`GET /api/projects/transfer/candidates`、`POST /api/projects/transfer`、`GET /api/projects/export_zip` |
-| 评测 / 对话（v1.67 兼容保留，无 UI） | `POST /api/eval/run`、`/generate_questions`、`POST/GET /api/eval/runs`（评测历史）、`GET /api/eval/export`、`POST /api/chat/reply` |
-| 模型 / 设置 | `GET/POST /api/settings/api-key`、`GET /api/models`、`POST /api/models/save`、`/delete`、`/test` |
-| 模板 / 润色 | `GET /api/templates`、`POST /api/templates/save`、`/delete`、`/extract`、`POST /api/ai/polish` |
+| 客户 / 项目 | `GET/POST /api/companies*`（无 delete）、`/api/projects*`、`POST /api/projects/clone`（支持 `target_company_id` / `copy_mode`）、`/api/projects/pin`、`/api/companies/pin`、`GET /api/projects/transfer/candidates`、`POST /api/projects/transfer` |
+| 模型 / 设置 / 润色 | `GET/POST /api/settings/api-key`、`GET /api/models`、`POST /api/models/save`、`/delete`、`/test`（仅 DeepSeek）、`POST /api/ai/polish` |
 | 备份 | `GET /api/backup/export`、`POST /api/backup/import`、`GET /api/admin/backups`、`POST /api/admin/backups/run`、`POST /api/admin/backups/prune` |
 
 > `API_REFERENCE.md` 为精简版；完整路由、参数与返回结构以 `server.js` 与启动日志为准。
@@ -509,7 +525,7 @@ bash autostart/start-newrock.sh stop
 - **密钥加密**：模型 API Key 使用 AES-256-GCM 加密落库，`data/.vault-key` 权限 0600；前端只展示掩码，保存时留空或含 `*` 表示保持原值。
 - **防 SSRF / Key 外泄**：非本机 Base URL 必须 HTTPS，禁止内网/链路本地地址；`.env` 真实 Key 只允许注入 `api.deepseek.com`。
 - **防 XSS**：Markdown 先 `marked.parse` 再 `DOMPurify.sanitize`，失败降级纯文本；动态 HTML 统一 `escapeHtml`。
-- **审计可追溯**：关键操作写 `audit_logs`，代管修改记 `Warn`，删除/备份导入记 `Danger`。
+- **删除不可恢复**：v1.69 起公司/项目/知识条目/提交记录为物理删除 + 级联；v1.70 起 `audit_logs` 表已 DROP，不再记录操作审计（如需追溯请依赖数据库备份）。
 - **响应头**：`X-Frame-Options: DENY`、`Content-Security-Policy: frame-ancestors 'none'`、`X-Content-Type-Options: nosniff`。
 
 ---
@@ -527,7 +543,7 @@ bash autostart/start-newrock.sh stop
 ## 已知限制
 
 1. **评测板块已移除（v1.67.0 产品决定）**：前端「智能体评测 / 多轮对话 / 一键回归 / 评测导出」入口全部删除，不要恢复；后端 `/api/eval/*`、`/api/chat/reply`、`eval_runs` 与 `snapshots.eval_pass/eval_score` 仅保留兼容。提交仍写死 `eval_pass=1 / eval_score=5.0`，`/api/gate/export` 不再校验评测、导出头不再输出评测分。
-2. **变量/语境配置与模板库 UI 已移除**（2026-11-25）：前端不再有「插入变量」、语境卡片、变量高亮、模板应用入口；后端 `/api/context/*`、`/api/templates*` 与 `applyContextReplace` 仅保留兼容。
+2. **变量/语境配置与模板库已移除**：前端不再有「插入变量」、语境卡片、变量高亮、模板应用入口；后端 `/api/context/*`、`/api/templates*` 已于 **v1.70 删除**，仅 `applyContextReplace` 等内部函数保留（提交/导出使用）。
 3. **全量备份中的模型 Key 依赖本机主密钥**：`model_configs.api_key` 由 `data/.vault-key` 加密；跨机恢复时需同时复制该文件，否则导入后这些 Key 无法解密（界面会提示，需重新填写）。
 4. **会话为内存存储**：重启服务后需重新登录；禁用 / 踢下线 / 重置密码通过 `session_version` 立即失效。
 5. **删除账号分两种**：无业务数据可直接删除；有数据时超管可选择强制删除（业务数据移交给当前超管 / 连同数据彻底删除，v1.69 起为物理删除不可恢复）。
@@ -565,7 +581,7 @@ taskkill /PID <PID> /F
 超管在「模型配置中心 → 快速设置 .env Key」配置系统 Key，或每人在模型配置中保存自己的 Key；普通用户 3 次试用用完后必须配置私有 Key。
 
 **Q：导入备份会覆盖账号吗？**
-分两种：导入「业务数据」备份只替换 10 张业务表，账号保持不变；导入「全量」备份会同时替换 `users` / `teams` / `audit_logs` / 权限表，导入后可能需要重新登录。
+分两种：导入「业务数据」备份只替换 10 张业务表，账号保持不变；导入「全量」备份会同时替换 `users` / `teams` / `app_settings` / 置顶表，导入后可能需要重新登录；旧备份中的 `audit_logs` 表按未知表跳过。
 
 **Q：局域网内其他电脑打不开？**
 1) 确认 `.env` 有 `LAN_ACCESS=true` 且已重启；2) 启动日志应出现 `[server] [LAN] 局域网访问: http://...`；3) 以管理员运行 `autostart/open-lan-firewall.ps1` 放行 3100；4) 用 `http://<本机局域网IP>:3100` 访问，不要用 `127.0.0.1`。若仍失败，检查是否处于「公用网络」配置文件或路由隔离。
