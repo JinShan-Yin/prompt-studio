@@ -191,6 +191,7 @@ async function main() {
   const adminCookie = adminLogin.cookie;
   const me = await c.request('/api/auth/me', { cookie: adminCookie });
   ok('me 返回超管权限', me.status === 200 && me.body.user.role === 'superadmin');
+  ok('V1.74 me 不再返回 trial_count/trial_limit', me.body.user.trial_count === undefined && me.body.user.trial_limit === undefined, JSON.stringify(me.body.user));
 
   // ---------- 3.5) V1.68：已删除接口必须 404（登录后按注册方法逐个请求） ----------
   const removedFeatureApis = [
@@ -399,6 +400,8 @@ async function main() {
     ok('V1.70 连通性测试失败也返回 200 JSON', testBad.status === 200 && testBad.body.success === false, JSON.stringify(testBad.body));
     const polish = await c.request('/api/ai/polish', { method: 'POST', cookie: adminCookie, body: { layer: 'SYSTEM', content: '请介绍业务' } });
     ok('V1.70 mock LLM 调用链路（AI 润色）成功', polish.status === 200 && typeof polish.body.content === 'string' && String(polish.body.content).length > 0, JSON.stringify(polish.body));
+    const polishDenied = await c.request('/api/ai/polish', { method: 'POST', cookie: u1Cookie, body: { layer: 'SYSTEM', content: '请介绍业务' } });
+    ok('V1.74 普通用户无私有 Key 润色返回 403 且提示配置 Key', polishDenied.status === 403 && String(polishDenied.body.error || '').indexOf('模型配置中心') >= 0, JSON.stringify(polishDenied.body));
   } finally {
     mock.server.close();
   }
@@ -441,7 +444,7 @@ async function main() {
     const res = await c.request(removedApi.path, { method: removedApi.method, cookie: adminCookie, body: removedApi.body });
     ok('V1.73 已删除接口 ' + removedApi.method + ' ' + removedApi.path + ' 返回 404', res.status === 404 && !!res.body && typeof res.body === 'object' && !!res.body.error, JSON.stringify({ status: res.status, body: res.body }));
   }
-  const registerGone = await c.request('/api/auth/register', { method: 'POST', body: { username: 'reg@example.com', password: 'abc123' } });
+  const registerGone = await c.request('/api/auth/register', { method: 'POST', cookie: adminCookie, body: { username: 'reg@example.com', password: 'abc123' } });
   ok('V1.73 自助注册接口已删除（404）', registerGone.status === 404, registerGone.status);
 
   ok('V1.73 普通用户不能建号', (await c.request('/api/admin/users/create', { method: 'POST', cookie: u1Cookie, body: { username: '13800000099', password: 'abc123' } })).status === 403);

@@ -33,7 +33,7 @@ import pLimit from 'p-limit';
 // 一、常量与运行环境
 // ============================================================
 
-const APP_VERSION = '1.73.0';
+const APP_VERSION = '1.74.0';
 const PORT = Number(process.env.PORT) || 3100;
 /** v1.72：知识库单条正文上限（字节），超出要求拆分后再上传 */
 const KB_IMPORT_MAX_BYTES = 64 * 1024;
@@ -75,11 +75,10 @@ const INDEX_HTML = path.join(PUBLIC_DIR, 'index.html');
 const KEY_NAME = 'DEEPSEEK_API_KEY';
 
 // ============================================================
-// V5.0 多租户 / 认证 / 加密常量与基础工具
+// V5.0 账号 / 认证 / 加密常量与基础工具
 // ============================================================
 const VAULT_KEY_PATH = path.join(DATA_DIR, '.vault-key');
 const ADMIN_DEFAULT_PASSWORD = 'newrock123';
-const TRIAL_LIMIT = 3;
 const requestContext = new AsyncLocalStorage();
 
 let vaultKeyCache = null;
@@ -196,9 +195,6 @@ async function createDatabaseBackup() {
   return dest;
 }
 
-// 快照层顺序（与 V2.0 保持一致）
-const LAYER_ORDER = ['L0', 'L1', 'L2', 'L3.5', 'L3'];
-
 // 阶段一固定 LLM 配置（阶段二将改为按 model_configs 动态路由）
 const DEFAULT_LLM_CONFIG = { base_url: 'https://api.deepseek.com/v1', model_name: 'deepseek-chat', temperature: 0.1 };
 
@@ -288,17 +284,17 @@ function initDb() {
   }
 
   // ============================================================
-  // V5.0 阶段一：多租户底层平滑升级（幂等；绝不删除/重建旧业务表）
+  // V5.0 阶段一：账号与数据归属底层平滑升级（幂等；绝不删除/重建旧业务表）
   // ============================================================
   try {
     database.exec(`
-      CREATE TABLE IF NOT EXISTS users ( id TEXT PRIMARY KEY, username TEXT UNIQUE, password_hash TEXT, role TEXT, trial_count INTEGER DEFAULT 0, created_at TEXT );
+      CREATE TABLE IF NOT EXISTS users ( id TEXT PRIMARY KEY, username TEXT UNIQUE, password_hash TEXT, role TEXT, created_at TEXT );
       CREATE TABLE IF NOT EXISTS project_pins ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, project_id TEXT NOT NULL, created_at TEXT, UNIQUE(user_id, project_id) );
     `);
     const userCount = database.prepare('SELECT COUNT(*) c FROM users').get().c;
     if (userCount === 0) {
-      database.prepare('INSERT INTO users (id, username, password_hash, role, trial_count, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-        .run('user-admin', 'admin', bcrypt.hashSync(ADMIN_DEFAULT_PASSWORD, 10), 'superadmin', 0, new Date().toISOString());
+      database.prepare('INSERT INTO users (id, username, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)')
+        .run('user-admin', 'admin', bcrypt.hashSync(ADMIN_DEFAULT_PASSWORD, 10), 'superadmin', new Date().toISOString());
       console.log('[v5] 已创建默认超管 admin / newrock123');
     }
 
@@ -346,7 +342,7 @@ function initDb() {
     } catch (e) {
       console.error('[v5] 模型 Key 加密迁移失败:', e.message);
     }
-    console.log('[v5] 数据库升级完成（多租户/认证 + user_id 迁移）');
+    console.log('[v5] 数据库升级完成（账号/认证 + user_id 迁移）');
   } catch (e) {
     console.error('[v5] 数据库升级失败（旧数据保持不变，服务继续以兼容模式运行）:', e.message);
   }
@@ -695,6 +691,40 @@ function initDb() {
     console.error('[v1.73] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
   }
 
+  // ============================================================
+  // v1.74：移除「公共 Key 免费试用」——删除 users.trial_count
+  // 破坏性迁移：先复制 .db 留档，再事务内 DROP COLUMN；幂等、失败不阻断
+  // ============================================================
+  try {
+    const hasColumn74 = (table, column) => {
+      try { return database.prepare('PRAGMA table_info(' + table + ')').all().some((c) => c.name === column); } catch (e) { return false; }
+    };
+    if (hasColumn74('users', 'trial_count')) {
+      const backupDir = path.join(DATA_DIR, 'backups', 'manual');
+      const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+      try {
+        fs.mkdirSync(backupDir, { recursive: true });
+        database.pragma('wal_checkpoint(TRUNCATE)');
+        const dest = path.join(backupDir, 'pre-v1.74-' + stamp + '.db');
+        fs.copyFileSync(DB_PATH, dest);
+        const walSide = DB_PATH + '-wal';
+        if (fs.existsSync(walSide)) {
+          try { if (fs.statSync(walSide).size > 0) fs.copyFileSync(walSide, dest + '-wal'); } catch (e) { /* ignore */ }
+        }
+        console.log('[v1.74] 迁移前数据库副本:', dest);
+      } catch (e) {
+        console.warn('[v1.74] 迁移前副本失败（继续迁移）:', e.message);
+      }
+      database.transaction(() => {
+        database.exec('ALTER TABLE users DROP COLUMN trial_count;');
+      })();
+      console.log('[v1.74] 已删除列: users.trial_count');
+      console.log('[v1.74] 数据库升级完成（移除公共 Key 免费试用）');
+    }
+  } catch (e) {
+    console.error('[v1.74] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
+  }
+
   return database;
 }
 
@@ -707,25 +737,6 @@ try {
   console.error('  提示：请检查 data/ 目录权限，或从备份恢复 data/newrock.db');
   process.exit(1);
 }
-// V5.0：默认超管 ID（旧数据归属 & 公共 Key 提供者；后续所有隔离逻辑依赖）
-let ADMIN_USER_ID = '';
-try {
-  const adminRow = db.prepare("SELECT id FROM users WHERE role = 'superadmin' ORDER BY rowid ASC LIMIT 1").get();
-  ADMIN_USER_ID = adminRow ? adminRow.id : '';
-} catch (e) {
-  console.error('[v5] 查询超管账号失败:', e.message);
-}
-/** V1.62：全量备份导入后账号可能会变，必须重新解析超管 ID（公共模型/旧数据归属都依赖它） */
-function refreshAdminUserId() {
-  try {
-    const adminRow = db.prepare("SELECT id FROM users WHERE role = 'superadmin' ORDER BY rowid ASC LIMIT 1").get()
-      || db.prepare('SELECT id FROM users ORDER BY rowid ASC LIMIT 1').get();
-    ADMIN_USER_ID = adminRow ? adminRow.id : '';
-  } catch (e) {
-    console.error('[v1.62] 刷新超管 ID 失败:', e.message);
-  }
-}
-
 // ============================================================
 // 三、可复用纯函数 / 业务函数（从原插件内联平移）
 // ============================================================
@@ -740,15 +751,11 @@ function stripCodeFence(text) {
 
 // ---------- 3.3 快照组装（原 project-snapshot） ----------
 
-/** 组装：v1.60 单层（系统提示词）直接输出正文；多层时按 LAYER_ORDER 排序 + 标题拼接 */
+/** 组装：v1.74 起只保留单层（系统提示词）——取首个有效层的正文 */
 function assemblePrompt(layers) {
   const list = Array.isArray(layers) ? layers : [];
-  const valid = list.filter((l) => l && typeof l === 'object');
-  if (valid.length === 1) {
-    return String(valid[0].content ?? '');
-  }
-  const sorted = [...valid].sort((a, b) => LAYER_ORDER.indexOf(a?.layer) - LAYER_ORDER.indexOf(b?.layer));
-  return sorted.map((l) => `\n\n### ${l?.name ?? ''} (${l?.layer ?? ''})\n${l?.content ?? ''}`).join('');
+  const first = list.find((l) => l && typeof l === 'object');
+  return first ? String(first.content ?? '') : '';
 }
 
 /** 安全解析 snapshots.module_versions_json（layers）：坏 JSON / 非数组 -> [] */
@@ -797,27 +804,6 @@ function getActiveModelConfigForUser(userId) {
     return null;
   }
 }
-/** V5.0：超管公共激活模型（无私有 Key 的用户走此模型 + 试用扣减） */
-function getActiveAdminModel() {
-  if (!ADMIN_USER_ID) return null;
-  return getActiveModelConfigForUser(ADMIN_USER_ID);
-}
-/** V5.0：原子占用一次免费试用额度（并发安全：UPDATE ... WHERE trial_count < 3） */
-function consumeTrialOrThrow(userId) {
-  const info = db.prepare('UPDATE users SET trial_count = trial_count + 1 WHERE id = ? AND trial_count < ?').run(userId, TRIAL_LIMIT);
-  if (!info || info.changes === 0) {
-    throw httpError(403, `免费试用额度已用完（${TRIAL_LIMIT}/${TRIAL_LIMIT}），请配置自己的 API Key`, 'TRIAL_EXHAUSTED');
-  }
-}
-/** V5.0：请求失败补偿——回滚已占用的试用次数 */
-function rollbackTrial(userId) {
-  try {
-    db.prepare('UPDATE users SET trial_count = trial_count - 1 WHERE id = ? AND trial_count > 0').run(userId);
-  } catch (e) {
-    console.error('[v5] 试用次数回滚失败:', e.message);
-  }
-}
-
 /** 阶段一 .env 回退配置（base_url/model 默认 deepseek；Key 来自 DEEPSEEK_API_KEY） */
 function buildEnvLlmConfig(temperature) {
   return {
@@ -829,77 +815,47 @@ function buildEnvLlmConfig(temperature) {
 }
 
 /** 发起一次 Chat Completions 请求（含超时；错误由上层统一脱敏） */
-async function requestChatCompletion(config, messages, timeoutOrOptions = LLM_REQUEST_TIMEOUT_MS) {
-  const options = timeoutOrOptions && typeof timeoutOrOptions === 'object' ? timeoutOrOptions : { timeoutMs: timeoutOrOptions };
-  const timeoutMs = Number.isFinite(Number(options.timeoutMs)) ? Number(options.timeoutMs) : LLM_REQUEST_TIMEOUT_MS;
-  const startedAt = Date.now();
+async function requestChatCompletion(config, messages, timeoutMs = LLM_REQUEST_TIMEOUT_MS) {
+  const effectiveTimeoutMs = Number.isFinite(Number(timeoutMs)) ? Number(timeoutMs) : LLM_REQUEST_TIMEOUT_MS;
   const baseUrl = String(config.base_url || DEFAULT_LLM_CONFIG.base_url).replace(/\/$/, '');
   const apiKey = config.api_key;
   if (!apiKey) throw new Error('未提供 API Key，且环境变量中未找到 DEEPSEEK_API_KEY');
-  try {
-    const response = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: config.model_name || DEFAULT_LLM_CONFIG.model_name,
-        messages,
-        temperature: Number.isFinite(Number(config.temperature)) ? Number(config.temperature) : DEFAULT_LLM_CONFIG.temperature,
-      }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`LLM 调用失败 (${response.status}): ${String(errorText).slice(0, 500)}`);
-    }
-    const data = await response.json();
-    const content = data && data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : null;
-    if (typeof content !== 'string') throw new Error('LLM 返回内容为空或格式异常');
-    return content;
-  } catch (error) {
-    throw error;
+  const response = await fetch(`${baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model: config.model_name || DEFAULT_LLM_CONFIG.model_name,
+      messages,
+      temperature: Number.isFinite(Number(config.temperature)) ? Number(config.temperature) : DEFAULT_LLM_CONFIG.temperature,
+    }),
+    signal: AbortSignal.timeout(effectiveTimeoutMs),
+  });
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`LLM 调用失败 (${response.status}): ${String(errorText).slice(0, 500)}`);
   }
+  const data = await response.json();
+  const content = data && data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : null;
+  if (typeof content !== 'string') throw new Error('LLM 返回内容为空或格式异常');
+  return content;
 }
 
 /**
- * 统一 LLM 调用入口（阶段二核心）：
- * 1) 每次调用先查 model_configs 活跃模型（is_active=1，rowid 最新）；
- * 2) 有激活模型 -> 使用其 base_url / model_name / api_key（Key 空则回落 .env）/ temperature；
- * 3) 无激活模型 -> 回落 .env（DEEPSEEK_API_KEY + base_url 默认 deepseek / model deepseek-chat）；
- * 4) DB 模型请求失败 -> 记录 fallback 日志（已脱敏），自动用 .env 配置重试一次，防全盘崩溃。
- * 函数签名保持 chatCompletion(config, messages)，现有 kb/import、ai/polish、models/test、
- * chat/reply 调用点无需改动（config 中的 temperature 仅用于 .env 回退分支）。
+ * 统一 LLM 调用入口（v1.74：只保留「本人私有 Key / 超管 .env 兜底」两条路）：
+ * 1) 本人有激活模型且 Key 可解密 -> 使用该模型；
+ * 2) 超管无私有 Key -> 使用 .env 系统 Key 兜底；
+ * 3) 普通用户无私有 Key -> 403，引导去「模型配置中心」配置自己的 Key。
+ * 函数签名保持 chatCompletion(config, messages)，config 中的 temperature 仅用于 .env 回退分支。
  */
-async function chatCompletion(config, messages, purpose = 'chat') {
+async function chatCompletion(config, messages) {
   const callerConfig = { ...DEFAULT_LLM_CONFIG, ...(config || {}) };
   return llmLimit(async () => {
     const contextUserId = (requestContext.getStore() && requestContext.getStore().userId) || '';
     const contextUser = contextUserId ? db.prepare('SELECT * FROM users WHERE id = ?').get(contextUserId) : null;
-
-    // 无登录上下文（仅内部/兼容调用；API 层已被 auth gate 拦截）→ 沿用 V4 全局路由
-    if (!contextUser) {
-      const activeModel = getActiveModelConfig();
-      if (activeModel) {
-        try {
-          const security = validateModelBaseUrl(activeModel.base_url || DEFAULT_LLM_CONFIG.base_url);
-          if (!security.ok) throw new Error('激活模型 Base URL 不安全：' + security.error);
-          const key = decryptSecret(activeModel.api_key);
-          if (key) {
-            return await requestChatCompletion({
-              base_url: activeModel.base_url || DEFAULT_LLM_CONFIG.base_url,
-              model_name: activeModel.model_name || DEFAULT_LLM_CONFIG.model_name,
-              api_key: key,
-              temperature: Number.isFinite(Number(activeModel.temperature)) ? Number(activeModel.temperature) : callerConfig.temperature,
-            }, messages, { purpose, provider: 'deepseek', routeKind: 'global' });
-          }
-        } catch (dbError) {
-          console.warn('[LLM] DB 激活模型调用失败，自动回落 .env:', redactSecrets(dbError && dbError.message ? dbError.message : dbError));
-        }
-      }
-      return requestChatCompletion(buildEnvLlmConfig(callerConfig.temperature), messages, { purpose, provider: 'env', routeKind: 'global-env' });
-    }
+    if (!contextUser) throw httpError(401, '未登录或会话已过期，请重新登录');
 
     const isSuperadmin = contextUser.role === 'superadmin';
-    let route = null; // { kind: 'private'|'public'|'public-env'|'admin-env', row, key }
+    let route = null; // { kind: 'private'|'admin-env', row, key }
 
     // 1) 私有 Key：本人激活模型
     const ownModel = getActiveModelConfigForUser(contextUser.id);
@@ -913,26 +869,13 @@ async function chatCompletion(config, messages, purpose = 'chat') {
       }
     }
 
-    // 2) 无私有 Key：普通用户使用超管公共 Key（或系统 .env），并消耗一次试用额度
-    if (!route && !isSuperadmin) {
-      const publicModel = getActiveAdminModel();
-      if (publicModel) {
-        const publicKey = decryptSecret(publicModel.api_key) || resolveModelApiKey(publicModel.base_url || DEFAULT_LLM_CONFIG.base_url, '');
-        if (publicKey) route = { kind: 'public', row: publicModel, key: publicKey };
-      }
-      if (!route) {
-        const envKey = resolveModelApiKey(DEFAULT_LLM_CONFIG.base_url, '');
-        if (envKey) route = { kind: 'public-env', row: null, key: envKey };
-      }
-      if (!route) throw new Error('当前没有可用的公共 API Key，请联系管理员配置');
-    }
-    // 3) 超管无激活模型：直接使用 .env 系统 Key（不消耗试用）
+    // 2) 超管无私有 Key：使用 .env 系统 Key 兜底
     if (!route && isSuperadmin) {
       const envConfig = buildEnvLlmConfig(callerConfig.temperature);
-      if (!envConfig.api_key) throw new Error('未配置系统 API Key（管理员可在右上角设置页配置 .env Key）');
+      if (!envConfig.api_key) throw new Error('未配置系统 API Key（请在 .env 中设置 DEEPSEEK_API_KEY）');
       route = { kind: 'admin-env', row: null, key: envConfig.api_key };
     }
-    if (!route) throw new Error('没有可用的模型路由');
+    if (!route) throw httpError(403, '请先在「模型配置中心」配置自己的 API Key');
 
     let dbConfig;
     if (route.row) {
@@ -950,20 +893,15 @@ async function chatCompletion(config, messages, purpose = 'chat') {
       dbConfig.api_key = route.key || dbConfig.api_key;
     }
 
-    const usingTrial = route.kind === 'public' || route.kind === 'public-env';
-    // 防并发白嫖：原子占用额度（trial_count < 3 才成功，并发竞争失败者直接 403）
-    if (usingTrial) consumeTrialOrThrow(contextUser.id);
-    console.log(`[LLM] 路由: ${route.kind} (${route.row ? (route.row.model_name || route.row.id) : '.env'}) user=${contextUser.username}${usingTrial ? ' / trial+1' : ''}`);
+    console.log(`[LLM] 路由: ${route.kind} (${route.row ? (route.row.model_name || route.row.id) : '.env'}) user=${contextUser.username}`);
     try {
-      return await requestChatCompletion(dbConfig, messages, { purpose, provider: route.row ? 'deepseek' : 'env', routeKind: route.kind });
+      return await requestChatCompletion(dbConfig, messages);
     } catch (error) {
-      // 大模型报错/超时 → 回滚本次试用扣减
-      if (usingTrial) rollbackTrial(contextUser.id);
       if (isSuperadmin && route.kind === 'private') {
-        // 管理员私有模型失败 → 仍回落 .env（保持既有韧性；不涉及试用）
+        // 管理员私有模型失败 → 仍回落 .env（保持既有韧性）
         try {
           console.warn('[LLM] 管理员私有模型失败，自动回落 .env:', redactSecrets(error && error.message ? error.message : error, [route.key]));
-          return await requestChatCompletion(buildEnvLlmConfig(callerConfig.temperature), messages, { purpose, provider: 'env', routeKind: 'fallback-env' });
+          return await requestChatCompletion(buildEnvLlmConfig(callerConfig.temperature), messages);
         } catch (envError) {
           throw new Error(redactSecrets(envError && envError.message ? envError.message : envError));
         }
@@ -1126,13 +1064,13 @@ app.use(session({
   saveUninitialized: false,
   cookie: { maxAge: SESSION_COOKIE_MAX_AGE_MS, httpOnly: true, sameSite: 'lax' }
 }));
-// 为每个请求建立用户上下文（供 chatCompletion 试用扣减/模型路由使用）
+// 为每个请求建立用户上下文（供 chatCompletion 模型路由使用）
 app.use((req, res, next) => {
   requestContext.run({ userId: req.session && req.session.userId ? req.session.userId : null }, next);
 });
 
 // 白名单：登录页 / 登录注册接口 / 启动配置 / 健康检查；其余未登录访问一律拦截
-const AUTH_WHITELIST_PATHS = new Set(['/login.html', '/api/auth/login', '/api/auth/register', '/api/auth/logout', '/api/auth/config', '/api/health']);
+const AUTH_WHITELIST_PATHS = new Set(['/login.html', '/api/auth/login', '/api/auth/logout', '/api/auth/config', '/api/health']);
 // v1.65：品牌 logo / favicon 未登录也要能取（会话过期后硬刷新依赖）
 const AUTH_PUBLIC_STATIC_RE = /^\/(logo\.png|favicon\.ico)$/i;
 function destroySessionQuietly(req) {
@@ -1179,8 +1117,6 @@ function publicUser(user) {
     id: user.id,
     username: user.username,
     role: user.role,
-    trial_count: Number(user.trial_count) || 0,
-    trial_limit: TRIAL_LIMIT,
   };
 }
 function isValidUsername(username) {
@@ -1204,10 +1140,6 @@ function canAccessOwner(ownerUserId, user) {
 function canReadProject(project, user) {
   return !!project && canAccessOwner(project.user_id, user);
 }
-/** 公司级可见性：只看自己（超管全部） */
-function canReadCompany(company, user) {
-  return !!company && canAccessOwner(company.user_id, user);
-}
 function requireProjectAccess(projectId, user) {
   const project = projectId ? db.prepare('SELECT * FROM projects WHERE id = ?').get(String(projectId)) : null;
   if (!project) throw httpError(404, '项目不存在或无权访问');
@@ -1217,10 +1149,6 @@ function requireProjectAccess(projectId, user) {
 /** 写操作校验：先有访问权（v1.73 起无公共只读项目） */
 function requireProjectWritable(projectId, user) {
   return requireProjectAccess(projectId, user);
-}
-/** 已有项目行时的写保护（v1.73：无公共只读，保留以统一调用点） */
-function assertProjectWritableByRow(project) {
-  return project;
 }
 /** 校验公司访问权 */
 function requireCompanyAccess(companyId, user) {
@@ -1356,7 +1284,6 @@ route(['POST'], '/api/auth/login', async (req, res) => {
 });
 
 route(['POST'], '/api/auth/logout', async (req, res) => {
-  const user = getSessionUser(req);
   req.session.destroy(() => {
     res.clearCookie('newrock.sid');
     return sendJson(res, 200, { success: true, message: '已退出登录' });
@@ -1434,7 +1361,7 @@ route(['POST'], '/api/admin/users/create', async (req, res) => {
   }
   const id = 'user-' + crypto.randomUUID().split('-')[0];
   try {
-    db.prepare('INSERT INTO users (id, username, password_hash, role, trial_count, created_at, session_version, last_login_at) VALUES (?, ?, ?, ?, 0, ?, 1, \'\')')
+    db.prepare('INSERT INTO users (id, username, password_hash, role, created_at, session_version, last_login_at) VALUES (?, ?, ?, ?, ?, 1, \'\')')
       .run(id, username, bcrypt.hashSync(password, 10), 'user', new Date().toISOString());
   } catch (e) {
     return sendJson(res, 409, { success: false, error: '创建失败：账号已存在' });
@@ -1549,8 +1476,7 @@ route(['POST'], '/api/kb/delete', async (req, res) => {
   const body = req.body || {};
   if (!body.id) return sendJson(res, 400, { error: '缺少 ID' });
   const user = currentSessionUser(req);
-  const kbAccess = requireKbAccess(body.id, user);
-  assertProjectWritableByRow(kbAccess.project, user);
+  requireKbAccess(body.id, user);
   deleteKbItemCascade(body.id);
   sendJson(res, 200, { success: true, message: '已删除（不可恢复）' });
 });
@@ -1569,8 +1495,7 @@ route(['POST'], '/api/kb/update', async (req, res) => {
   }
 
   const kbUser = currentSessionUser(req);
-  const kbAccess = requireKbAccess(id, kbUser);
-  assertProjectWritableByRow(kbAccess.project, kbUser);
+  requireKbAccess(id, kbUser);
   db.prepare('UPDATE kb_items SET title = ?, content = ? WHERE id = ?').run(title.slice(0, 120), content, id);
 
   sendJson(res, 200, { success: true, message: '更新成功' });
@@ -1705,18 +1630,6 @@ function deleteProjectCascade(projectId) {
   })();
   return { kb: kbCount, snapshots: snapshotCount };
 }
-/** 删除公司（物理级联：旗下项目 → 知识库/提交记录 + 置顶） */
-function deleteCompanyCascade(companyId) {
-  let projectCount = 0;
-  db.transaction(() => {
-    const projectIds = db.prepare('SELECT id FROM projects WHERE company_id = ?').all(companyId).map((r) => r.id);
-    projectCount = projectIds.length;
-    for (const pid of projectIds) deleteProjectCascade(pid);
-    db.prepare('DELETE FROM company_pins WHERE company_id = ?').run(companyId);
-    db.prepare('DELETE FROM companies WHERE id = ?').run(companyId);
-  })();
-  return { projects: projectCount };
-}
 
 route(['GET'], '/api/companies', async (req, res) => {
   const user = currentSessionUser(req);
@@ -1753,19 +1666,14 @@ route(['POST'], '/api/companies/update', async (req, res) => {
 });
 
 
-/** 给项目行补充 pinned（前端置顶分区依赖） */
-function decorateProjectsForUser(rows, user) {
+route(['GET'], '/api/projects', async (req, res) => {
+  const user = currentSessionUser(req);
+  const rows = db.prepare("SELECT * FROM projects ORDER BY rowid ASC").all().filter((project) => canReadProject(project, user));
   const pinned = new Set();
   try {
     for (const row of db.prepare('SELECT project_id FROM project_pins WHERE user_id = ?').all(user.id)) pinned.add(row.project_id);
   } catch (e) { /* ignore */ }
-  return rows.map((row) => ({ ...row, pinned: pinned.has(row.id) ? 1 : 0 }));
-}
-
-route(['GET'], '/api/projects', async (req, res) => {
-  const user = currentSessionUser(req);
-  const rows = db.prepare("SELECT * FROM projects ORDER BY rowid ASC").all().filter((project) => canReadProject(project, user));
-  sendJson(res, 200, { success: true, data: decorateProjectsForUser(rows, user) });
+  sendJson(res, 200, { success: true, data: rows.map((row) => ({ ...row, pinned: pinned.has(row.id) ? 1 : 0 })) });
 });
 
 route(['POST'], '/api/projects/create', async (req, res) => {
@@ -1823,7 +1731,7 @@ route(['POST'], '/api/companies/pin', async (req, res) => {
   if (!companyId) return sendJson(res, 400, { success: false, error: '缺少 company_id' });
   const company = db.prepare("SELECT * FROM companies WHERE id = ?").get(companyId);
   if (!company) return sendJson(res, 404, { success: false, error: '客户/行业不存在或无权访问' });
-  if (!canReadCompany(company, user)) return sendJson(res, 403, { success: false, error: '无权访问该客户/行业' });
+  if (!canAccessOwner(company.user_id, user)) return sendJson(res, 403, { success: false, error: '无权访问该客户/行业' });
   const pinned = body.pinned === true || body.pinned === 1 || body.pinned === '1';
   if (pinned) {
     db.prepare('INSERT OR IGNORE INTO company_pins (id, user_id, company_id, created_at) VALUES (?, ?, ?, ?)')
@@ -1960,7 +1868,7 @@ route(['POST'], '/api/models/save', async (req, res) => {
   const autoActivate = !existing && !wantActive && !hasActiveModel;
   const effectiveActive = wantActive || autoActivate;
 
-  // 单活模型：仅重置当前用户自己的模型（多租户互不影响）
+  // 单活模型：仅重置当前用户自己的模型（账号之间互不影响）
   if (effectiveActive) db.prepare('UPDATE model_configs SET is_active = 0 WHERE user_id = ?').run(currentUser.id);
 
   if (existing) {
@@ -2045,7 +1953,7 @@ route(['POST'], '/api/ai/polish', async (req, res) => {
   const rawReply = await chatCompletion(DEFAULT_LLM_CONFIG, [
     { role: 'system', content: polishPrompt },
     { role: 'user', content },
-  ], 'ai_polish');
+  ]);
   const polished = stripCodeFence(rawReply);
   if (!polished) return sendJson(res, 500, { success: false, error: '大模型返回内容为空，请重试' });
   sendJson(res, 200, { success: true, layer, content: polished, message: '系统提示词润色完成' });
@@ -2284,10 +2192,10 @@ function getLanUrls() {
   console.log(`[server] 绑定模式: ${LAN_ACCESS ? '局域网（0.0.0.0，放行私有网段）' : '仅本机（127.0.0.1）'}`);
   console.log(`[server] 已注册 API 路由: ${registeredRoutes.length} 条`);
   registeredRoutes.forEach((item) => console.log(`         - ${item}`));
-  console.log(`[server] LLM Key 是否已配置: ${process.env[KEY_NAME] ? '是 (已加载)' : '否 (请在设置中填写)'}`);
+  console.log(`[server] LLM Key 是否已配置: ${process.env[KEY_NAME] ? '是 (已加载)' : '否（普通用户需在模型配置中心配置）'}`);
   try {
     const activeModel = getActiveModelConfig();
-    console.log(`[server] 活跃模型: ${activeModel ? `${activeModel.model_name || activeModel.id} @ ${activeModel.base_url}` : '无（chatCompletion 将回落 .env 配置）'}`);
+    console.log(`[server] 活跃模型: ${activeModel ? `${activeModel.model_name || activeModel.id} @ ${activeModel.base_url}` : '无（超管将使用 .env 配置）'}`);
   } catch (e) {
     console.log('[server] 活跃模型查询失败:', e.message);
   }

@@ -1,7 +1,7 @@
 {
   "name": "newrock-ai-workbench",
-  "version": "1.73.0",
-  "description": "NewRock AI Workbench - 企业级多租户提示词协作与资产管理平台",
+  "version": "1.74.0",
+  "description": "NewRock AI Workbench - 企业级提示词协作与资产管理平台",
   "main": "server.js",
   "type": "module",
   "scripts": {

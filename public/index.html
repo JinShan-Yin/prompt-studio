@@ -386,8 +386,6 @@
     .model-test-result.ok { color: var(--success); }
     .model-test-result.err { color: var(--danger); }
     .model-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-    .model-quick-link { font-size: 12px; color: var(--text-secondary); background: none; border: none; cursor: pointer; text-decoration: underline; padding: 0; font-family: inherit; }
-    .model-quick-link:hover { color: var(--primary); }
     .model-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
     /* ==================== V3.0 阶段四：功能样式 ==================== */
@@ -561,7 +559,7 @@
     .toast { z-index: 10000 !important; }
     /* 带图标的按钮/菜单强制 Flex 居中 */
     .btn, .btn-link, .btn-new, .icon-btn,
-    .more-btn, .model-close-btn, .model-quick-link {
+    .more-btn, .model-close-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -644,7 +642,7 @@
       padding: 8px 16px !important;
       font-weight: 500 !important;
     }
-    .btn-secondary:hover:not(:disabled), .btn-success:hover:not(:disabled), .btn-warning:hover:not(:disabled) {
+    .btn-secondary:hover:not(:disabled) {
       background: #f9fafb !important;
       color: #111827 !important;
       border-color: #e5e7eb !important;
@@ -1083,11 +1081,6 @@
         <button type="button" class="model-close-btn" onclick="closeModelConfigModal()" title="关闭" aria-label="关闭">×</button>
       </div>
       <div class="modal-body model-body">
-        <div id="model-trial-bar" style="grid-column: 1 / -1; display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid #dbeafe; background:#eff6ff; border-radius:10px; font-size:13px; color:#1e40af;">
-          <span id="model-trial-text">免费试用状态加载中…</span>
-          <span style="flex:1;"></span>
-          <span style="font-size:12px; color:#64748b;">个人 Key 仅加密保存在本机数据库，不随页面回显</span>
-        </div>
         <div>
           <div class="model-section-title">
             <span>已配置模型</span>
@@ -3207,11 +3200,7 @@
       if (!modal) return;
       resetModelForm();
       modal.style.display = 'flex';
-      // V1.62：普通用户不再看到必然 403 的「.env Key」入口
-      const envBtn = document.getElementById('model-quick-key-btn');
-      if (envBtn) envBtn.style.display = (currentUserInfo && currentUserInfo.role === 'superadmin') ? '' : 'none';
       loadModels();
-      refreshModelTrialBar();
       const nameEl = document.getElementById('model-name');
       if (nameEl && typeof nameEl.focus === 'function') nameEl.focus();
     }
@@ -3414,33 +3403,6 @@
     }
     window.saveModelConfig = saveModelConfig;
 
-    /** V1.62：刷新试用状态条（每次打开模型中心时与服务端对齐） */
-    async function refreshModelTrialBar() {
-      let count = currentUserInfo ? Number(currentUserInfo.trial_count) || 0 : 0;
-      let limit = currentUserInfo && currentUserInfo.trial_limit ? Number(currentUserInfo.trial_limit) : 3;
-      try {
-        const res = await fetch('/api/auth/me');
-        if (res.ok) {
-          const d = await res.json();
-          if (d && d.success && d.user) {
-            currentUserInfo = d.user;
-            count = Number(d.user.trial_count) || 0;
-            limit = Number(d.user.trial_limit) || 3;
-          }
-        }
-      } catch (e) { /* 静默 */ }
-      const textEl = document.getElementById('model-trial-text');
-      if (!textEl) return;
-      if (currentUserInfo && currentUserInfo.role === 'superadmin') {
-        textEl.innerText = '系统管理员：直接使用系统 Key 或自己的模型，不消耗试用额度';
-      } else {
-        const remaining = Math.max(0, limit - count);
-        textEl.innerText = `公共 Key 免费试用剩余 ${remaining}/${limit} 次；配置自己的 Key 后不再消耗`;
-      }
-    }
-    window.refreshModelTrialBar = refreshModelTrialBar;
-
-
     /** V1.62：把某个已保存模型设为当前（不填 Key，后端保留原值） */
     async function setModelActive(id) {
       const model = modelConfigList.find((m) => String(m.id) === String(id));
@@ -3459,7 +3421,6 @@
         if (d && d.success) {
           showToast('已设为当前模型');
           await loadModels();
-          await refreshModelTrialBar();
         } else {
           showToast((d && (d.error || d.message)) || '切换失败');
         }
@@ -3472,7 +3433,7 @@
     /** V1.62：删除模型配置（二次确认） */
     function deleteModelConfig(id) {
       const model = modelConfigList.find((m) => String(m.id) === String(id));
-      const label = (model && (model.display_name || model.model_name)) || id;
+      const label = (model && model.model_name) || id;
       openConfirmModal('删除模型配置', `确认删除「${label}」？删除后该 Key 不再可用，且不可恢复。`, async () => {
         try {
           const d = await safeFetchJson('/api/models/delete', {
@@ -3482,7 +3443,6 @@
           if (d && d.success) {
             showToast(d.message || '已删除');
             await loadModels();
-            await refreshModelTrialBar();
           } else {
             showToast((d && (d.error || d.message)) || '删除失败');
           }
@@ -3493,19 +3453,6 @@
       });
     }
     window.deleteModelConfig = deleteModelConfig;
-
-    /** V1.62：试用额度耗尽 → 引导添加个人 Key（只处理明确错误码，避免误扰） */
-    function maybeHandleTrialExhausted(d) {
-      if (d && d.code === 'TRIAL_EXHAUSTED') {
-        showToast(d.error || '免费试用额度已用完，请添加自己的 API Key');
-        setTimeout(() => {
-          openModelConfigModal();
-        }, 350);
-        return true;
-      }
-      return false;
-    }
-    window.maybeHandleTrialExhausted = maybeHandleTrialExhausted;
 
     /** 模型配置中心 UI 初始化：遮罩点击关闭 / Esc 关闭 */
     function initModelConfigUI() {
@@ -3815,7 +3762,6 @@
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ layer, content }),
         });
-        if (maybeHandleTrialExhausted(d)) return;
         if (d && d.success && typeof d.content === 'string') {
           const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
           setter.call(textarea, d.content);
