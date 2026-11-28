@@ -113,6 +113,11 @@ function makeClient(port) {
   return { request: request, base: base, port: port };
 }
 
+/** V1.72：知识库播种——一个文件一条（POST /api/kb/import） */
+function kbImport(client, cookie, projectId, fileName, text) {
+  return client.request('/api/kb/import', { method: 'POST', cookie: cookie, body: { project_id: projectId, file_name: fileName, text: text } });
+}
+
 async function login(client, username, password, remember) {
   const res = await client.request('/api/auth/login', { method: 'POST', body: { username: username, password: password, remember: remember === true } });
   return { status: res.status, body: res.body, cookie: res.cookie, setCookie: res.setCookie };
@@ -152,7 +157,7 @@ async function main() {
   ok('本机模式：私有 Host 被拒', (await rawGet(localPort, '/api/health', '192.168.1.9:' + localPort)).status === 403);
   ok('本机模式：恶意 Host 被拒', (await rawGet(localPort, '/api/health', 'evil.example.com')).status === 403);
   const cfg0 = await c0.request('/api/auth/config');
-  ok('auth/config 返回 KB 上限', cfg0.status === 200 && cfg0.body.data.kb_max_file_mb === 20, JSON.stringify(cfg0.body));
+  ok('auth/config 返回版本且不再下发文件上限', cfg0.status === 200 && cfg0.body.data.version === PKG_VERSION && cfg0.body.data.kb_max_file_mb === undefined, JSON.stringify(cfg0.body));
 
   // ---------- 2) 局域网模式基线 ----------
   const lanPort = await freePort();
@@ -365,7 +370,8 @@ async function main() {
   // 6.1 项目物理删除 + 级联知识库/提交记录
   const phCo = await c.request('/api/companies/create', { method: 'POST', cookie: adminCookie, body: { name: 'V169物理删除公司' } });
   const phPj = await c.request('/api/projects/create', { method: 'POST', cookie: adminCookie, body: { name: 'V169物理删除项目', company_id: phCo.body.id } });
-  await c.request('/api/kb/save', { method: 'POST', cookie: adminCookie, body: { project_id: phPj.body.id, pairs: [{ question: '物理删除Q1', answer: 'A1' }, { question: '物理删除Q2', answer: 'A2' }] } });
+  await kbImport(c, adminCookie, phPj.body.id, '物理删除1.md', '物理删除正文1');
+  await kbImport(c, adminCookie, phPj.body.id, '物理删除2.md', '物理删除正文2');
   await c.request('/api/snapshots/create', { method: 'POST', cookie: adminCookie, body: { project_id: phPj.body.id, layers: layersV1, remark: 'phy-del' } });
   const phDelPj = await c.request('/api/projects/delete', { method: 'POST', cookie: adminCookie, body: { id: phPj.body.id } });
   ok('V1.69 删除项目成功且提示不可恢复', phDelPj.status === 200 && phDelPj.body.success === true && String(phDelPj.body.message || '').indexOf('不可恢复') >= 0 && phDelPj.body.batch === undefined, JSON.stringify(phDelPj.body));
@@ -376,9 +382,9 @@ async function main() {
   ok('V1.69 重复删除项目返回 404', (await c.request('/api/projects/delete', { method: 'POST', cookie: adminCookie, body: { id: phPj.body.id } })).status === 404);
 
   // 6.2 知识条目物理删除
-  await c.request('/api/kb/save', { method: 'POST', cookie: adminCookie, body: { project_id: p1Id, pairs: [{ question: '物理删除测试Q', answer: 'A' }] } });
+  await kbImport(c, adminCookie, p1Id, '物理删除测试.md', 'A');
   const kbPhAll = await c.request('/api/kb/list?project_id=' + p1Id + '&page=1&page_size=200', { cookie: adminCookie });
-  const kbPhItem = kbPhAll.body.data.find(function (x) { return x.question === '物理删除测试Q'; });
+  const kbPhItem = kbPhAll.body.data.find(function (x) { return x.title === '物理删除测试'; });
   const kbPhDel = await c.request('/api/kb/delete', { method: 'POST', cookie: adminCookie, body: { id: kbPhItem ? kbPhItem.id : '' } });
   ok('V1.69 知识条目物理删除成功且提示不可恢复', !!kbPhItem && kbPhDel.status === 200 && String(kbPhDel.body.message || '').indexOf('不可恢复') >= 0, JSON.stringify(kbPhDel.body));
   ok('V1.69 物理删除后知识条目不可见', !(await c.request('/api/kb/list?project_id=' + p1Id + '&page=1&page_size=200', { cookie: adminCookie })).body.data.some(function (x) { return x.id === (kbPhItem && kbPhItem.id); }));
@@ -392,18 +398,27 @@ async function main() {
   ok('V1.69 物理删除后提交记录详情 404', (await c.request('/api/snapshots/detail?id=' + snapPh.body.snapshot_id, { cookie: adminCookie })).status === 404);
 
   // ---------- 7) 知识库分页 / 搜索 / 文件上限 ----------
-  const bulk = [];
-  for (let i = 1; i <= 60; i++) bulk.push({ question: '批量Q' + i, answer: '批量A' + i });
-  await c.request('/api/kb/save', { method: 'POST', cookie: adminCookie, body: { project_id: p2Id, pairs: bulk } });
+  for (let i = 1; i <= 60; i++) await kbImport(c, adminCookie, p2Id, '批量Q' + i + '.md', '批量正文' + i);
   const page1 = await c.request('/api/kb/list?project_id=' + p2Id + '&page=1&page_size=25', { cookie: adminCookie });
   const page3 = await c.request('/api/kb/list?project_id=' + p2Id + '&page=3&page_size=25', { cookie: adminCookie });
   ok('知识库分页返回 total', page1.status === 200 && page1.body.total === 60 && page1.body.data.length === 25, JSON.stringify({ total: page1.body.total, len: page1.body.data.length }));
   ok('知识库第 3 页数量正确', page3.status === 200 && page3.body.data.length === 10, JSON.stringify({ len: page3.body.data.length }));
   const searchRes = await c.request('/api/kb/list?project_id=' + p2Id + '&q=' + encodeURIComponent('批量Q5') + '&page=1&page_size=50', { cookie: adminCookie });
-  ok('知识库服务端搜索', searchRes.status === 200 && searchRes.body.total >= 1 && searchRes.body.data.every(function (x) { return String(x.question).indexOf('批量Q5') >= 0; }), JSON.stringify({ total: searchRes.body.total }));
-  const bigBase64 = Buffer.alloc(21 * 1024 * 1024, 97).toString('base64');
-  const tooBig = await c.request('/api/kb/extract-text', { method: 'POST', cookie: adminCookie, body: { file_name: 'big.txt', file_base64: bigBase64 } });
-  ok('超大文件返回 413 JSON', tooBig.status === 413 && tooBig.body && tooBig.body.code === 'FILE_TOO_LARGE', JSON.stringify(tooBig.body));
+  ok('知识库服务端搜索（title/content）', searchRes.status === 200 && searchRes.body.total >= 1 && searchRes.body.data.every(function (x) { return String(x.title).indexOf('批量Q5') >= 0; }), JSON.stringify({ total: searchRes.body.total }));
+  const firstKb = (await c.request('/api/kb/list?project_id=' + p2Id + '&page=1&page_size=1', { cookie: adminCookie })).body.data[0];
+  ok('V1.72 一个文件 = 一条记录（标题取文件名、正文原样保存）', !!firstKb && firstKb.title === '批量Q1' && firstKb.content === '批量正文1'
+    && firstKb.question === undefined && firstKb.answer === undefined && firstKb.structure_mode === undefined, JSON.stringify(firstKb));
+  const kbUpd = await c.request('/api/kb/update', { method: 'POST', cookie: adminCookie, body: { id: firstKb.id, title: '改后标题', content: '# 改后正文' } });
+  const kbAfterUpd = (await c.request('/api/kb/list?project_id=' + p2Id + '&page=1&page_size=1', { cookie: adminCookie })).body.data[0];
+  ok('V1.72 编辑只改 title / content', kbUpd.status === 200 && kbAfterUpd.title === '改后标题' && kbAfterUpd.content === '# 改后正文', JSON.stringify(kbAfterUpd));
+  const tooBig = await kbImport(c, adminCookie, p2Id, 'huge.txt', 'A'.repeat(64 * 1024 + 1));
+  ok('V1.72 单条超过 64KB 返回 400「请拆分后再上传」', tooBig.status === 400 && String(tooBig.body.error || '').indexOf('请拆分后再上传') >= 0, JSON.stringify(tooBig.body));
+  const removedKbRoutes = [];
+  for (const kbRoute of ['/api/kb/parse', '/api/kb/parse-markdown', '/api/kb/extract-text', '/api/kb/save']) {
+    const kbRes = await c.request(kbRoute, { method: 'POST', cookie: adminCookie, body: {} });
+    removedKbRoutes.push(kbRoute + ' -> ' + kbRes.status);
+  }
+  ok('V1.72 已删 4 条解析/入库接口全部 404', removedKbRoutes.every(function (line) { return line.indexOf('-> 404') > 0; }), removedKbRoutes.join(' | '));
 
   // ---------- 8) V1.70：模型配置中心仅 DeepSeek + LLM 调用链路 ----------
   const mock = await startMockLlm();
@@ -458,7 +473,7 @@ async function main() {
   const u6Login = await login(c, '13800000016', 'abc123');
   const u6Co = await c.request('/api/companies/create', { method: 'POST', cookie: u6Login.cookie, body: { name: 'U6待删公司' } });
   const u6Pj = await c.request('/api/projects/create', { method: 'POST', cookie: u6Login.cookie, body: { name: 'U6待删项目', company_id: u6Co.body.id } });
-  await c.request('/api/kb/save', { method: 'POST', cookie: u6Login.cookie, body: { project_id: u6Pj.body.id, pairs: [{ question: 'U6Q', answer: 'A' }] } });
+  await kbImport(c, u6Login.cookie, u6Pj.body.id, 'U6.md', 'U6 正文');
   const up2 = await c.request('/api/projects/create', { method: 'POST', cookie: adminCookie, body: { name: '待删除项目2', company_id: compId } });
   await c.request('/api/projects/transfer', { method: 'POST', cookie: adminCookie, body: { project_id: up2.body.id, target_user_id: u6.body.id } });
   const forceDelete = await c.request('/api/admin/users/delete', { method: 'POST', cookie: adminCookie, body: { user_id: u6.body.id, force: true, data_mode: 'delete' } });
@@ -481,6 +496,7 @@ async function main() {
     && backupTables.indexOf('company_pins') >= 0 && backupTables.indexOf('users') >= 0 && backupTables.indexOf('app_settings') >= 0, backupTables.join(','));
   ok('V1.71 全量备份不含 modules/module_versions/prompt_templates/eval_runs', fullBackup.status === 200
     && ['modules', 'module_versions', 'prompt_templates', 'eval_runs'].every(function (t) { return backupTables.indexOf(t) < 0; }), backupTables.join(','));
+  ok('V1.72 全量备份不含 kb_item_versions', fullBackup.status === 200 && backupTables.indexOf('kb_item_versions') < 0, backupTables.join(','));
 
   // 构造「旧格式全量备份」：含已删表（read_grants/project_grants/llm_usage）+ 已删字段（users.feature_overrides / model_configs.price_*）
   const legacyFull = JSON.parse(JSON.stringify(fullBackup.body));
@@ -494,6 +510,9 @@ async function main() {
   legacyFull.tables.module_versions = [{ id: 'mv-legacy-1', module_id: 'mod-legacy-1', version: 'v1', content: 'legacy' }];
   legacyFull.tables.prompt_templates = [{ id: 'tpl-legacy-1', name: 'legacy', system_prompt: 'legacy', created_at: '2026-01-01T00:00:00.000Z' }];
   legacyFull.tables.eval_runs = [{ id: 'eval-legacy-1', project_id: p1Id, case_total: 1, case_passed: 1, created_at: '2026-01-01T00:00:00.000Z' }];
+  // V1.72：旧备份含 kb_item_versions 表与 question/answer/structure_mode 字段，验证跳过
+  legacyFull.tables.kb_item_versions = [{ id: 'kbv-legacy-1', item_id: 'kb-legacy-1', version_hash: 'h1', content: 'legacy', is_deleted: 0 }];
+  legacyFull.tables.kb_items = [{ id: 'kb-legacy-1', project_id: p1Id, question: '旧Q', answer: '旧A', structure_mode: 'qa', user_id: 'user-admin' }];
   legacyFull.tables.users = (legacyFull.tables.users || []).map(function (row) { return Object.assign({}, row, { feature_overrides: '{"kb":true}', need_change_password: 1 }); });
   legacyFull.tables.snapshots = (legacyFull.tables.snapshots || []).map(function (row) { return Object.assign({}, row, { eval_pass: 1, eval_score: 5, eval_run_id: 'eval-legacy-1' }); });
   // V1.69：旧备份行仍含已删软删列，验证导入时忽略
@@ -518,6 +537,12 @@ async function main() {
   ok('V1.70 旧备份 audit_logs 表被接受并跳过（未导入）', importLegacy.status === 200 && importLegacyTables.indexOf('audit_logs') < 0, importLegacyTables.join(','));
   ok('V1.71 旧备份死表被接受并跳过（modules/module_versions/prompt_templates/eval_runs）', importLegacy.status === 200
     && ['modules', 'module_versions', 'prompt_templates', 'eval_runs'].every(function (t) { return importLegacyTables.indexOf(t) < 0; }), importLegacyTables.join(','));
+  ok('V1.72 旧备份 kb_item_versions 表被接受并跳过', importLegacy.status === 200 && importLegacyTables.indexOf('kb_item_versions') < 0
+    && importLegacy.body.imported && importLegacy.body.imported.kb_items === 1, JSON.stringify(importLegacy.body.imported));
+  const kbAfterLegacy = await c.request('/api/kb/list?project_id=' + p1Id + '&page=1&page_size=200', { cookie: adminCookie });
+  ok('V1.72 旧备份 question/answer/structure_mode 字段被跳过（导入 200）', kbAfterLegacy.status === 200
+    && (kbAfterLegacy.body.data || []).every(function (r) { return r.question === undefined && r.answer === undefined && r.structure_mode === undefined; }),
+    JSON.stringify((kbAfterLegacy.body.data || [])[0]));
   const usersAfterImport = await c.request('/api/admin/users', { cookie: adminCookie });
   const modelsAfterImport = await c.request('/api/models', { cookie: adminCookie });
   ok('V1.68 导入后已删字段被跳过（users 无 feature_overrides / models 无 price_*）',

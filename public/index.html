@@ -173,7 +173,6 @@
     /* 知识库列表 */
     .kb-item { padding: 12px; background: #f8f9fa; border-radius: 6px; margin-bottom: 12px; border: 1px solid #ebeef5; display: flex; justify-content: space-between; align-items: flex-start; }
     .kb-q { font-weight: bold; color: #303133; margin-bottom: 4px; }
-    .kb-q-raw-title { font-size: 15px; font-weight: 700; color: #0a2d6e; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #ebeef5; }
     .kb-a { color: #606266; font-size: 13px; }
     
     /* 弹窗 */
@@ -254,9 +253,6 @@
     .kb-page-info { font-size: 12px; color: #909399; }
     .kb-count b { color: #1a1a1a; }
     .kb-import-status { font-size: 12px; color: #e6a23c; }
-    .kb-banner { display: none; margin-bottom: 12px; padding: 10px 30px 10px 12px; background: var(--danger-light); border: 1px solid rgba(192, 57, 43, 0.2); border-radius: 4px; color: var(--danger); font-size: 13px; line-height: 1.6; position: relative; }
-    .kb-banner-close { position: absolute; top: 6px; right: 8px; border: none; background: transparent; color: var(--danger); font-size: 15px; cursor: pointer; line-height: 1; padding: 2px; }
-    .kb-banner-close:hover { color: #c45656; }
     .kb-empty { text-align: center; color: #909399; font-size: 13px; padding: 12px 0; }
     .kb-error { text-align: center; color: var(--danger); font-size: 13px; padding: 12px 0; }
 
@@ -384,7 +380,6 @@
     .batch-fail-item { background: var(--danger-light); border-color: rgba(192, 57, 43, 0.2); border-radius: var(--radius-md); }
     .batch-fail-item .batch-fail-title { color: var(--danger); }
     .batch-all-pass { background: var(--success-light); border-color: #d1fae5; color: var(--success); border-radius: var(--radius-md); }
-    .kb-banner { border-radius: var(--radius-sm); }
 
     /* ---- 弹窗 / Toast / 滚动条 ---- */
     .modal-box { border-radius: var(--radius-card); border: 1px solid var(--border); box-shadow: var(--shadow-modal); }
@@ -787,23 +782,6 @@
     .tab-bar.disabled { opacity: .45; pointer-events: none; }
     #main-content .card[data-tab] { animation: tabFadeIn .2s ease; }
     @keyframes tabFadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-    .kb-main-grid { display: grid; grid-template-columns: 7fr 3fr; gap: 20px; align-items: start; }
-    .kb-right { border-left: 1px solid #e5e7eb; padding-left: 20px; }
-    .kb-right-title { font-size: 14px; font-weight: 600; color: #334155; margin-bottom: 6px; }
-    .kb-right-hint { font-size: 12px; color: #6b7280; margin-bottom: 10px; line-height: 1.6; }
-
-    /* 导入模式选择弹窗 */
-    .kb-modal-mask { position: fixed; inset: 0; z-index: 10000; background: rgba(15, 23, 42, .45); display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .kb-modal { width: 440px; max-width: 100%; background: #fff; border-radius: 12px; padding: 22px; box-shadow: 0 20px 50px rgba(15, 23, 42, .25); }
-    .kb-modal-title { font-size: 16px; font-weight: 700; color: #0f172a; }
-    .kb-modal-desc { font-size: 12px; color: #6b7280; margin: 6px 0 16px; }
-    .kb-modal-option { display: block; width: 100%; text-align: left; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; cursor: pointer; transition: border-color .15s, background .15s; }
-    .kb-modal-option:hover { border-color: #1a1a1a; background: #f3f4f6; }
-    .kb-modal-opt-title { display: block; font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 4px; }
-    .kb-modal-opt-desc { display: block; font-size: 12px; color: #64748b; line-height: 1.5; }
-    .kb-modal-cancel { width: 100%; margin-top: 4px; padding: 9px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; color: #475569; cursor: pointer; }
-    .kb-modal-cancel:hover { background: #f1f5f9; }
-    .kb-right-actions { display: flex; gap: 10px; justify-content: flex-end; }
     .kb-batch-bar { display: flex; align-items: center; gap: 12px; padding: 2px 0 10px; font-size: 12px; color: #64748b; }
     .snapshot-batch-bar { display: flex; align-items: center; gap: 12px; padding: 2px 0 12px; font-size: 13px; color: #64748b; flex-wrap: wrap; }
     .snapshot-batch-hint { color: #909399; font-size: 12px; }
@@ -820,36 +798,10 @@
     .content-area { padding: 24px; box-sizing: border-box; }
     .kb-card { max-width: 100%; overflow: hidden; box-sizing: border-box; }
     .kb-card .card-body { padding: 24px; box-sizing: border-box; }
-    .kb-main-grid { max-width: 100%; box-sizing: border-box; }
-    .kb-left, .kb-right { min-width: 0; max-width: 100%; box-sizing: border-box; }
     #kb-list-container { max-width: 100%; box-sizing: border-box; }
     .kb-item { max-width: 100%; box-sizing: border-box; overflow: hidden; }
     .kb-item-check-wrap { flex: 0 0 auto; }
 
-    /* ==================== v1.61：知识库 Markdown 安全渲染（表格 / 代码块 / 排版） ==================== */
-    .kb-md-body { font-size: 13px; color: var(--text-secondary); line-height: 1.7; word-break: break-word; }
-    .kb-md-body > :first-child { margin-top: 0; }
-    .kb-md-body > :last-child { margin-bottom: 0; }
-    .kb-md-body p { margin: 6px 0; }
-    .kb-md-body h1, .kb-md-body h2, .kb-md-body h3, .kb-md-body h4 { color: var(--text-main); margin: 12px 0 6px; line-height: 1.4; }
-    .kb-md-body h1 { font-size: 18px; }
-    .kb-md-body h2 { font-size: 16px; }
-    .kb-md-body h3 { font-size: 15px; }
-    .kb-md-body ul, .kb-md-body ol { margin: 6px 0; padding-left: 22px; }
-    .kb-md-body li { margin: 3px 0; }
-    .kb-md-body a { color: #1a1a1a; }
-    .kb-md-body blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid #dfe3ea; color: #909399; background: #fafafa; border-radius: 0 4px 4px 0; }
-    .kb-md-body hr { border: none; border-top: 1px solid #ebeef5; margin: 12px 0; }
-    /* 表格外层：限高 + 横向/纵向滚动（红线：overflow-x: auto; width:100%），表头吸附；宽表只在内部滚动，不撑开页面 */
-    .kb-md-table-wrap { width: 100%; max-width: 100%; max-height: 400px; overflow-x: auto; overflow-y: auto; border: 1px solid #ebeef5; border-radius: 6px; margin: 8px 0; }
-    .kb-md-body table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
-    .kb-md-body th, .kb-md-body td { border: 1px solid #ebeef5; padding: 6px 10px; text-align: left; white-space: nowrap; vertical-align: top; }
-    .kb-md-body th { background: #f5f7fa; color: #303133; font-weight: 600; position: sticky; top: 0; z-index: 1; }
-    .kb-md-body tr:nth-child(even) td { background: #fcfcfd; }
-    /* JSON / 代码块：高亮底色 + 等宽字体 + 清晰边框 */
-    .kb-md-body pre { background: #f8f9fa; border: 1px solid #ebeef5; border-radius: 6px; padding: 12px; margin: 8px 0; overflow-x: auto; }
-    .kb-md-body pre code { background: transparent; border: none; padding: 0; }
-    .kb-md-body code { background: #f1f3f5; border: 1px solid #ebeef5; border-radius: 4px; padding: 1px 5px; font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; font-size: 12px; }
     .fullscreen-loading { position: fixed; inset: 0; z-index: 10120; background: rgba(15, 23, 42, .34); backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; }
     .loading-card { background: #fff; border-radius: 14px; box-shadow: 0 20px 60px rgba(15, 23, 42, .18); padding: 22px 28px; display: flex; align-items: center; gap: 12px; font-size: 14px; color: #334155; }
     .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #d1d5db; border-top-color: #1a1a1a; animation: spin .7s linear infinite; display: inline-block; }
@@ -931,7 +883,6 @@
     body.public-readonly .polish-btn,
     body.public-readonly #generate-snapshot-btn,
     body.public-readonly #kb-batch-delete-btn { opacity: .5; }
-    @media (max-width: 900px) { .kb-main-grid { grid-template-columns: 1fr; } .kb-right { border-left: none; padding-left: 0; } }
     /* V1.62：系统管理面板 */
     .sysadmin-box { width: 1080px; max-width: calc(100vw - 32px); max-height: 90vh; display: flex; flex-direction: column; }
     .sysadmin-body { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: hidden; }
@@ -1079,61 +1030,29 @@
             <span>📚 知识库管理</span>
             <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
               <button class="btn-link" onclick="loadKbList()">刷新列表</button>
-              <button class="btn-link" id="kb-conflict-btn" onclick="detectKbConflicts()">⚠️ 冲突检测</button>
-              <button class="btn-link" id="kb-import-btn" onclick="openKbImportModal()">📥 导入知识库</button>
+              <button class="btn-link" id="kb-import-btn" onclick="pickKbFiles()">📥 导入知识库</button>
               <button class="btn-plain" data-dropdown data-portal-anchor type="button" onclick="toggleExportMenu(this, event)">⬇️ 导出 ▾</button>
             </div>
           </div>
-          <div class="card-body kb-main-grid">
-            <div class="kb-left">
-              <div class="kb-toolbar">
-                <input id="kb-search" class="kb-search-input" type="text" placeholder="🔍 搜索知识库（问题或答案关键字）..." oninput="onKbSearchInput()" />
-                <span class="kb-count" id="kb-count">共 0 条</span>
-                <span class="kb-pager" id="kb-pager">
-                  <button type="button" class="btn-link" id="kb-prev-btn" onclick="goKbPage(-1)">上一页</button>
-                  <span class="kb-page-info" id="kb-page-info"></span>
-                  <button type="button" class="btn-link" id="kb-next-btn" onclick="goKbPage(1)">下一页</button>
-                </span>
-                <span class="kb-import-status" id="kb-import-status"></span>
-              </div>
-              <div class="kb-batch-bar">
-                <label class="kb-select-all-wrap"><input type="checkbox" id="select-all-kb" onchange="toggleSelectAllKb(this.checked)" /> 全选</label>
-                <button class="btn btn-link" type="button" id="kb-batch-delete-btn" onclick="batchDeleteKb()" disabled>🗑️ 删除</button>
-                <span class="kb-selected-count" id="kb-selected-count">已选 0 项</span>
-              </div>
-              <input type="file" id="kb-import-files" accept=".md,.markdown,.txt,.doc,.docx,.xls,.xlsx,.pdf,text/markdown,text/plain,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple style="display: none;" onchange="handleKbImport(event.target.files)" />
-              <!-- 导入模式选择弹窗 -->
-              <div id="kb-import-modal" class="kb-modal-mask" style="display:none;" onclick="if(event.target===this)closeKbImportModal()">
-                <div class="kb-modal" role="dialog" aria-modal="true" aria-label="选择导入模式">
-                  <div class="kb-modal-title">选择导入模式</div>
-                  <div class="kb-modal-desc">请选择知识库文件的解析方式</div>
-                  <button type="button" class="kb-modal-option" onclick="chooseKbImportMode('raw')">
-                    <span class="kb-modal-opt-title">保留原结构（智能分块）</span>
-                    <span class="kb-modal-opt-desc">按 Markdown 标题正则切分，不调用大模型，标题直接作为卡片大标题</span>
-                  </button>
-                  <button type="button" class="kb-modal-option" onclick="chooseKbImportMode('qa')">
-                    <span class="kb-modal-opt-title">提取为 Q/A 问答对</span>
-                    <span class="kb-modal-opt-desc">由大模型把内容改写为标准问答对（Q/A）</span>
-                  </button>
-                  <button type="button" class="kb-modal-cancel" onclick="closeKbImportModal()">取消</button>
-                </div>
-              </div>
-              <div class="kb-banner" id="kb-banner">
-                <span id="kb-banner-text"></span>
-                <button type="button" class="kb-banner-close" title="关闭" onclick="hideKbConflictBanner()">×</button>
-              </div>
-              <div id="kb-list-container" style="max-height: 460px; overflow-y: auto; margin-bottom: 8px;">
-                <div class="kb-empty">暂无数据</div>
-              </div>
+          <div class="card-body">
+            <div class="kb-toolbar">
+              <input id="kb-search" class="kb-search-input" type="text" placeholder="🔍 搜索知识库（标题或正文关键字）..." oninput="onKbSearchInput()" />
+              <span class="kb-count" id="kb-count">共 0 条</span>
+              <span class="kb-pager" id="kb-pager">
+                <button type="button" class="btn-link" id="kb-prev-btn" onclick="goKbPage(-1)">上一页</button>
+                <span class="kb-page-info" id="kb-page-info"></span>
+                <button type="button" class="btn-link" id="kb-next-btn" onclick="goKbPage(1)">下一页</button>
+              </span>
+              <span class="kb-import-status" id="kb-import-status"></span>
             </div>
-            <div class="kb-right">
-              <div class="kb-right-title" id="kb-right-title">txt 解析入库</div>
-              <div class="kb-right-hint" id="kb-right-hint">粘贴 FAQ 文本（每段一问一答），解析后点击「确认入库」。</div>
-              <textarea id="kb-text" class="form-textarea" rows="12" placeholder="在此粘贴 FAQ 文本..." style="margin-bottom: 10px;"></textarea>
-              <div class="kb-right-actions">
-                <button class="btn btn-success" onclick="parseKb()">解析文本</button>
-                <button class="btn-plain" id="save-kb-btn" onclick="saveKb()" style="display: none;">确认入库</button>
-              </div>
+            <div class="kb-batch-bar">
+              <label class="kb-select-all-wrap"><input type="checkbox" id="select-all-kb" onchange="toggleSelectAllKb(this.checked)" /> 全选</label>
+              <button class="btn btn-link" type="button" id="kb-batch-delete-btn" onclick="batchDeleteKb()" disabled>🗑️ 删除</button>
+              <span class="kb-selected-count" id="kb-selected-count">已选 0 项</span>
+            </div>
+            <input type="file" id="kb-import-files" accept=".md,.txt" multiple style="display: none;" onchange="handleKbImport(event.target.files)" />
+            <div id="kb-list-container" style="max-height: 520px; overflow-y: auto; margin-bottom: 8px;">
+              <div class="kb-empty">暂无数据</div>
             </div>
           </div>
         </div>
@@ -1411,12 +1330,12 @@
       </div>
       <div class="modal-body kb-edit-body">
         <div class="form-group" style="margin-bottom: 0;">
-          <label class="form-label" for="kb-edit-question">问题（Q）</label>
-          <textarea id="kb-edit-question" class="form-textarea" rows="3" placeholder="请输入问题..."></textarea>
+          <label class="form-label" for="kb-edit-title">标题</label>
+          <input id="kb-edit-title" class="form-input" type="text" placeholder="请输入标题..." />
         </div>
         <div class="form-group" style="margin-bottom: 0;">
-          <label class="form-label" for="kb-edit-answer">答案（A，原始 Markdown 源码）</label>
-          <textarea id="kb-edit-answer" class="form-textarea" rows="14" placeholder="请输入 Markdown 源码（如 | 字段 | 铜锣湾 |）..."></textarea>
+          <label class="form-label" for="kb-edit-content">正文（原始 Markdown 源码，原样保存）</label>
+          <textarea id="kb-edit-content" class="form-textarea" rows="14" placeholder="请输入正文..."></textarea>
         </div>
         <div id="kb-edit-error" class="model-test-result" style="min-height: 0;"></div>
       </div>
@@ -1472,7 +1391,6 @@
     let activeProjectId = '';
     // V1.62：置顶改为服务端持久化（project_pins，每人一套），前端只读 p.pinned
     let currentDropdownTarget = null;
-    let currentKbPairs = []; // 暂存解析出来的问答对
 
     // --- 工具函数 ---
     function showToast(msg) {
@@ -1530,7 +1448,6 @@
 
     // --- 数据获取与左侧渲染 ---
     async function fetchData() {
-      updateKbRightPanel(getKbImportMode()); // 初始化右侧提示与默认导入模式（raw）一致
       try {
         const cJson = await safeFetchJson(`/api/companies`);
         const pJson = await safeFetchJson(`/api/projects`);
@@ -1953,17 +1870,13 @@
       // v1.60 重构：切换项目重置快照分页到第 1 页并清空跨页选中
       currentSnapshotPage = 1;
       selectedSnapshotIds = [];
-      // 模块三：清空搜索关键字 / 缓存 / 冲突横幅 / 导入进度
+      // 模块三：清空搜索关键字 / 缓存 / 导入进度
       currentKbData = [];
       const kbSearchEl = document.getElementById('kb-search');
       if (kbSearchEl) kbSearchEl.value = '';
-      hideKbConflictBanner();
       setKbImportStatus('');
       // 模块五：切换项目使在途的快照回滚失效，避免旧项目 layers 写入新项目编辑器
       rollbackSeq++;
-      currentKbPairs = [];
-      document.getElementById('save-kb-btn').style.display = 'none';
-      document.getElementById('kb-text').value = '';
 
       loadKbList(1);
       loadSnapshots();
@@ -2040,7 +1953,6 @@
     let kbTotal = 0;
     let kbActiveKeyword = '';
     let kbSearchTimer = null;
-    let kbMaxFileMb = 20;
     const KB_PAGE_SIZE = 50;
 
     /** 重置知识库多选（切换项目 / 批量删除后调用） */
@@ -2111,14 +2023,6 @@
     window.toggleKbSelection = toggleKbSelection;
     window.toggleSelectAllKb = toggleSelectAllKb;
 
-    async function loadClientConfig() {
-      try {
-        const d = await safeFetchJson('/api/auth/config');
-        if (d && d.success && d.data && d.data.kb_max_file_mb) kbMaxFileMb = Number(d.data.kb_max_file_mb) || 20;
-      } catch (e) { /* 使用默认 20MB */ }
-    }
-    window.loadClientConfig = loadClientConfig;
-
     async function loadKbList(page) {
       if (!activeProjectId) return;
       if (typeof page === 'number' && page > 0) kbPage = page;
@@ -2175,17 +2079,9 @@
     }
 
     /** 一次性拉取全部知识库（冲突检测用，按 200/页循环） */
-    async function fetchAllKbItems(projectId) {
-      const items = [];
-      for (let page = 1; page <= 100; page++) {
-        const d = await safeFetchJson(`/api/kb/list?project_id=${encodeURIComponent(projectId)}&page=${page}&page_size=200`);
-        if (!d || !d.success) break;
-        const rows = Array.isArray(d.data) ? d.data : [];
-        items.push(...rows);
-        const total = Number(d.total) || items.length;
-        if (rows.length === 0 || items.length >= total) break;
-      }
-      return items;
+    /** 正文预览：空白压平后截取前 160 字（列表只显示标题 + 预览，不渲染 Markdown） */
+    function kbPreview(text) {
+      return String(text == null ? '' : text).replace(/\s+/g, ' ').trim().slice(0, 160);
     }
 
     /** 渲染当前页知识库列表（搜索与分页均由服务端完成） */
@@ -2211,183 +2107,43 @@
             <input type="checkbox" class="kb-item-checkbox" data-id="${escapeHtml(String(item.id))}" style="display: inline-block; appearance: auto; -webkit-appearance: auto;" ${selectedKbIds.indexOf(item.id) >= 0 ? 'checked' : ''} onchange="toggleKbSelection(this.getAttribute('data-id'))" aria-label="选择知识条目" />
           </label>
           <div class="kb-item-main">
-            ${item.structure_mode === 'raw'
-              ? `<div class="kb-q kb-q-raw-title">${escapeHtml(item.question)}</div>`
-              : `<div class="kb-q">Q: ${escapeHtml(item.question)}</div>`}
-            <div class="kb-a kb-md-body" data-kb-id="${escapeHtml(String(item.id))}"></div>
+            <div class="kb-q">${escapeHtml(item.title || '未命名文档')}</div>
+            <div class="kb-a">${escapeHtml(kbPreview(item.content))}</div>
           </div>
           <div class="kb-item-toolbar">
             <button class="btn btn-link" onclick='editKb(${escapeHtml(JSON.stringify(String(item.id)))})'>编辑</button>
             <button class="btn btn-link btn-danger-outline" onclick='deleteKb(${escapeHtml(JSON.stringify(String(item.id)))})'>删除</button>
           </div>
         </div>`).join('');
-      // v1.61：对每个挂载点做 marked + DOMPurify 安全渲染（带降级兜底），绝不直接塞未净化 HTML
-      container.querySelectorAll('.kb-md-body').forEach((el) => {
-        const id = el.getAttribute('data-kb-id');
-        const item = (currentKbData || []).find((row) => String(row.id) === String(id));
-        renderMarkdownInto(el, item ? item.answer : '');
-      });
       updateKbPager();
       updateKbSelectionUI();
     }
     window.renderKbList = renderKbList;
 
-    /** v1.61：安全 Markdown 渲染：marked.parse -> DOMPurify.sanitize -> innerHTML；任何异常降级纯文本防白屏 */
-    function renderMarkdownInto(container, mdSource) {
-      if (!container) return;
-      const source = String(mdSource == null ? '' : mdSource);
-      try {
-        if (typeof marked === 'undefined' || typeof DOMPurify === 'undefined') {
-          container.innerText = source; // 库未加载的极端兜底
-          return;
-        }
-        const rawHtml = marked.parse(source);
-        const safeHtml = DOMPurify.sanitize(rawHtml);
-        container.innerHTML = safeHtml;
-        // 为每个表格包裹限高、可横向滚动的容器（overflow-x: auto 红线）
-        container.querySelectorAll('table').forEach((table) => {
-          const wrap = document.createElement('div');
-          wrap.className = 'kb-md-table-wrap';
-          table.parentNode.insertBefore(wrap, table);
-          wrap.appendChild(table);
-        });
-      } catch (e) {
-        console.error('Markdown 渲染失败，降级为纯文本', e);
-        container.innerText = source;
-      }
-    }
-    window.renderMarkdownInto = renderMarkdownInto;
-
-    /** 规范化问题：trim + 空白折叠 + 去掉末尾 ? / ？ / 。 */
-    function normalizeKbQuestion(text) {
-      return String(text == null ? '' : text).trim().replace(/\s+/g, ' ').replace(/[?？。]+$/, '').trim();
-    }
-
-    /** 冲突检测算法：同规范化问题存在 >=2 个不同 answer（trim 后比较）即冲突 */
-    function findKbConflicts(data) {
-      const groups = new Map();
-      (Array.isArray(data) ? data : []).forEach((item) => {
-        const key = normalizeKbQuestion(item.question);
-        if (!key) return;
-        const answer = String(item.answer == null ? '' : item.answer).trim();
-        if (!groups.has(key)) groups.set(key, { question: String(item.question || '').trim(), answers: [] });
-        const group = groups.get(key);
-        if (group.answers.indexOf(answer) === -1) group.answers.push(answer);
-      });
-      const conflicts = [];
-      groups.forEach((group) => { if (group.answers.length >= 2) conflicts.push(group); });
-      return conflicts;
-    }
-
-    /** KB 卡片内红色冲突横幅（可关闭） */
-    function showKbConflictBanner(conflicts) {
-      const banner = document.getElementById('kb-banner');
-      const textEl = document.getElementById('kb-banner-text');
-      if (!banner || !textEl) return;
-      const names = conflicts.slice(0, 3).map((c) => `「${escapeHtml(c.question)}」`).join('、');
-      textEl.innerHTML = `⚠️ 检测到 <b>${conflicts.length}</b> 组知识冲突：${names}${conflicts.length > 3 ? ' 等' : ''}，请人工核对后删除/合并矛盾条目。`;
-      banner.style.display = 'block';
-    }
-    function hideKbConflictBanner() {
-      const banner = document.getElementById('kb-banner');
-      if (banner) banner.style.display = 'none';
-    }
-    window.hideKbConflictBanner = hideKbConflictBanner;
-
-    /** 用 #global-modal 弹出红色冲突警告（复用现有 modal，不破坏既有功能） */
-    function showKbConflictModal(conflicts) {
-      const modal = document.getElementById('global-modal');
-      const titleEl = document.getElementById('modal-title');
-      const messageEl = document.getElementById('modal-message');
-      titleEl.innerText = `⚠️ 检测到 ${conflicts.length} 组知识冲突`;
-      titleEl.style.color = 'var(--danger)';
-      messageEl.innerHTML = conflicts.map((c, i) => `
-        <div style="margin-bottom: 10px;">
-          <div style="font-weight: bold; color: #303133;">${i + 1}. ${escapeHtml(c.question)}</div>
-          ${c.answers.map((a) => `<div style="color: var(--danger); margin-top: 4px;">• ${escapeHtml(a) || '（空答案）'}</div>`).join('')}
-        </div>`).join('');
-      messageEl.style.display = 'block';
-      messageEl.style.maxHeight = '320px';
-      messageEl.style.overflowY = 'auto';
-      messageEl.style.textAlign = 'left';
-      document.getElementById('modal-input-container').style.display = 'none';
-      document.getElementById('modal-company-select-container').style.display = 'none';
-      const confirmBtn = document.getElementById('modal-confirm-btn');
-      confirmBtn.className = 'btn-plain';
-      confirmBtn.style.background = '#ffffff';
-      confirmBtn.style.color = '#c0392b';
-      confirmBtn.style.border = '1px solid rgba(192, 57, 43, 0.3)';
-      confirmBtn.style.boxShadow = 'none';
-      modalCallback = () => closeModal();
-      modal.style.display = 'flex';
-    }
-
-    /** ⚠️ 冲突检测：无数据先加载，无冲突 toast 提示，有冲突 modal 红警 + 内联横幅 */
-    async function detectKbConflicts() {
-      if (!activeProjectId) { showToast('请先选择一个项目'); return; }
-      const projectIdAtCheck = activeProjectId;
-      // 冲突检测需要全量数据（当前页只有 50 条），按页循环拉取
-      const allItems = await fetchAllKbItems(projectIdAtCheck);
-      if (activeProjectId !== projectIdAtCheck) return;
-      if (!Array.isArray(allItems) || allItems.length === 0) {
-        hideKbConflictBanner();
-        showToast('暂无知识条目，无法检测冲突');
-        return;
-      }
-      const conflicts = findKbConflicts(allItems);
-      if (conflicts.length === 0) {
-        hideKbConflictBanner();
-        showToast('未发现冲突');
-        return;
-      }
-      showKbConflictBanner(conflicts);
-      showKbConflictModal(conflicts);
-    }
-    window.detectKbConflicts = detectKbConflicts;
-
     function setKbImportStatus(text) {
       const el = document.getElementById('kb-import-status');
       if (el) el.innerText = text || '';
     }
-    /** 当前导入模式：raw=保留原结构（默认）；qa=提取为 Q/A。由弹窗选择，持久在本次会话变量 */
-    let kbImportMode = 'raw';
-    function getKbImportMode() {
-      return kbImportMode === 'qa' ? 'qa' : 'raw';
-    }
-    function openKbImportModal() {
-      document.getElementById('kb-import-modal').style.display = 'flex';
-    }
-    function closeKbImportModal() {
-      document.getElementById('kb-import-modal').style.display = 'none';
-    }
-    /** 弹窗里选定模式：更新变量 → 联动右侧提示 → 关闭弹窗 → 打开文件选择 */
-    function chooseKbImportMode(mode) {
-      kbImportMode = mode === 'qa' ? 'qa' : 'raw';
-      updateKbRightPanel(kbImportMode);
-      closeKbImportModal();
+    /** 点击「导入知识库」直接选择文件（仅 .md / .txt；一文件 = 一条记录） */
+    function pickKbFiles() {
+      if (guardPublicProject()) return;
       const input = document.getElementById('kb-import-files');
       if (input) input.click();
     }
-    /** 按模式动态修改右侧“txt 解析入库”标题、提示与占位文本 */
-    function updateKbRightPanel(mode) {
-      const title = document.getElementById('kb-right-title');
-      const hint = document.getElementById('kb-right-hint');
-      const ta = document.getElementById('kb-text');
-      if (mode === 'raw') {
-        if (title) title.innerText = 'Markdown 智能分块入库';
-        if (hint) hint.innerText = '粘贴 Markdown 文本，按标题智能切分（不调用大模型），解析后点击「确认入库」。';
-        if (ta) ta.placeholder = '在此粘贴 Markdown 文本...';
-      } else {
-        if (title) title.innerText = 'txt 解析入库';
-        if (hint) hint.innerText = '粘贴 FAQ 文本（每段一问一答），由大模型解析后点击「确认入库」。';
-        if (ta) ta.placeholder = '在此粘贴 FAQ 文本...';
-      }
-    }
-    window.openKbImportModal = openKbImportModal;
-    window.closeKbImportModal = closeKbImportModal;
-    window.chooseKbImportMode = chooseKbImportMode;
+    window.pickKbFiles = pickKbFiles;
 
-    /** 📥 批量导入 txt：串行 file.text() → /api/kb/parse → /api/kb/save（不用任何外部库）
+    /** 读取文件纯文本：优先 file.text()，jsdom 等缺失该方法时回退 FileReader */
+    function readKbFileText(file) {
+      if (typeof file.text === 'function') return file.text();
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(reader.error || new Error('文件读取失败'));
+        reader.readAsText(file, 'utf-8');
+      });
+    }
+
+    /** 📥 批量导入：串行读取纯文本 → /api/kb/import（原样保存，不解析、不调大模型、不切块）
      *  竞态修复：开头捕获 projectIdAtImport，入库固定用该 id；每个 await 后校验项目未变，变则中止提示。 */
     async function handleKbImport(fileList) {
       const files = Array.from(fileList || []);
@@ -2402,56 +2158,38 @@
       const projectIdAtImport = activeProjectId;
       if (btn) { btn.disabled = true; btn.classList.add('loading'); }
       let successFiles = 0;
-      let totalPairs = 0;
       let failedFiles = 0;
       let skippedFiles = 0;
       let aborted = false;
-      const errors = []; // v1.61：收集每个文件的真实错误，结束时用 alert 暴露，不再静默
+      const errors = [];
       try {
         for (let i = 0; i < files.length; i++) {
           const file = files[i];
-          setKbImportStatus(`正在解析 ${i + 1}/${files.length}：${file.name}`);
-          if (file.size > kbMaxFileMb * 1024 * 1024) {
+          const name = String(file.name || '');
+          if (!/\.(md|txt)$/i.test(name)) {
             failedFiles += 1;
-            errors.push(`${file.name}：文件 ${(file.size / 1024 / 1024).toFixed(1)}MB，超过 ${kbMaxFileMb}MB 上限`);
+            errors.push(`${name}：仅支持 .md / .txt`);
             continue;
           }
+          if (typeof file.size === 'number' && file.size > 1024 * 1024) {
+            failedFiles += 1;
+            errors.push(`${name}：文件超过 1MB，请拆分后再上传`);
+            continue;
+          }
+          setKbImportStatus(`正在导入 ${i + 1}/${files.length}：${name}`);
           try {
-            // v1.61：.md/.txt 直接读纯文本；doc/docx/xls/xlsx/pdf 先调后端 extract-text 提取纯文本
-            const ext = (file.name || '').toLowerCase().split('.').pop();
-            let text;
-            if (ext === 'txt' || ext === 'md' || ext === 'markdown') {
-              text = await file.text();
-            } else {
-              const base64 = await fileToBase64(file);
-              const extractRes = await fetchJsonStrict(`/api/kb/extract-text`, {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ file_name: file.name, file_base64: base64 })
-              });
-              text = extractRes.raw_text || '';
-            }
+            const text = await readKbFileText(file);
             if (activeProjectId !== projectIdAtImport) { aborted = true; break; }
-            if (!text || !text.trim()) { skippedFiles++; continue; } // 空文件跳过
-            // 模块三：按导入模式路由——raw=本地 parse-markdown 智能分块（纯正则，不调大模型）；qa=旧 LLM 提取问答对
-            const importMode = getKbImportMode();
-            const endpoint = importMode === 'qa' ? '/api/kb/parse' : '/api/kb/parse-markdown';
-            const parsed = await fetchJsonStrict(endpoint, {
+            if (!text || !text.trim()) { skippedFiles += 1; continue; } // 空文件跳过
+            await fetchJsonStrict('/api/kb/import', {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ raw_text: text })
+              body: JSON.stringify({ project_id: projectIdAtImport, file_name: name, text })
             });
             if (activeProjectId !== projectIdAtImport) { aborted = true; break; }
-            // 给每条 pair 打上结构标记，供后端入库与前端渲染区分
-            const pairs = (Array.isArray(parsed.data) ? parsed.data : []).map((p) => ({ ...p, structure_mode: importMode }));
-            if (pairs.length === 0) { failedFiles++; errors.push(`${file.name}：解析结果为空`); continue; }
-            const saved = await fetchJsonStrict(`/api/kb/save`, {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ project_id: projectIdAtImport, pairs }) // 固定写入发起导入时的项目
-            });
-            if (activeProjectId !== projectIdAtImport) { aborted = true; break; }
-            successFiles++; totalPairs += pairs.length;
+            successFiles += 1;
           } catch (e) {
-            failedFiles++;
-            errors.push(`${file.name}：${(e && e.message) ? e.message : String(e)}`);
+            failedFiles += 1;
+            errors.push(`${name}：${(e && e.message) ? e.message : String(e)}`);
           }
         }
       } finally {
@@ -2463,31 +2201,14 @@
         showToast('已切换项目，导入已中止');
         return; // 新项目的列表已由 selectProject 自行加载，这里不再刷新
       }
-      let msg = `导入完成：成功 ${successFiles} 文件 / 入库 ${totalPairs} 条`;
+      let msg = `导入完成：成功 ${successFiles} 个文件`;
       if (failedFiles > 0) msg += `，失败 ${failedFiles} 个`;
       if (skippedFiles > 0) msg += `，跳过空文件 ${skippedFiles} 个`;
       showToast(msg);
-      // v1.61 修复：任何文件失败都用 alert 弹出真实错误（HTTP 状态/后端 error），严禁静默
-      if (errors.length > 0) {
-        alert("导入失败：" + errors.join("；"));
-      }
+      if (errors.length > 0) alert("导入失败：" + errors.join("；"));
       loadKbList(9999);
     }
     window.handleKbImport = handleKbImport;
-
-    /** 读取文件为 Base64（不含 data: 前缀），用于二进制文档上传解析 */
-    function fileToBase64(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const result = String(reader.result || '');
-          const commaIdx = result.indexOf(',');
-          resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
-        };
-        reader.onerror = () => reject(reader.error || new Error('文件读取失败'));
-        reader.readAsDataURL(file);
-      });
-    }
 
     /** v1.60：知识库导出（浏览器直接下载后端生成的带 BOM 文件） */
     function exportKb(format) {
@@ -2556,21 +2277,21 @@
       el.innerText = text || '';
     }
 
-    /** 打开编辑弹窗：从 currentKbData 预填 Q/A（不泄露其它字段） */
+    /** 打开编辑弹窗：从 currentKbData 预填标题与正文（不泄露其它字段） */
     function editKb(id) {
       const item = (Array.isArray(currentKbData) ? currentKbData : []).find((row) => String(row.id) === String(id));
       if (!item) { showToast('未找到知识条目'); return; }
       editingKbId = id;
       setKbEditError('');
-      const questionEl = document.getElementById('kb-edit-question');
-      const answerEl = document.getElementById('kb-edit-answer');
-      if (questionEl) questionEl.value = item.question || '';
-      if (answerEl) answerEl.value = item.answer || '';
+      const titleEl = document.getElementById('kb-edit-title');
+      const contentEl = document.getElementById('kb-edit-content');
+      if (titleEl) titleEl.value = item.title || '';
+      if (contentEl) contentEl.value = item.content || '';
       const modal = document.getElementById('kb-edit-modal');
       if (modal) modal.style.display = 'flex';
-      if (questionEl) {
-        if (typeof questionEl.focus === 'function') questionEl.focus();
-        if (typeof questionEl.setSelectionRange === 'function') questionEl.setSelectionRange(questionEl.value.length, questionEl.value.length);
+      if (titleEl) {
+        if (typeof titleEl.focus === 'function') titleEl.focus();
+        if (typeof titleEl.setSelectionRange === 'function') titleEl.setSelectionRange(titleEl.value.length, titleEl.value.length);
       }
     }
     window.editKb = editKb;
@@ -2586,23 +2307,24 @@
     }
     window.closeKbEditModal = closeKbEditModal;
 
-    /** 💾 保存知识条目修改：POST /api/kb/update {id, question, answer}；成功后刷新列表（搜索词保留） */
+    /** 💾 保存知识条目修改：POST /api/kb/update {id, title, content}；成功后刷新列表（搜索词保留） */
     async function saveKbEdit() {
       if (guardPublicProject()) return;
       if (kbEditSaving) return;
       if (!editingKbId) { setKbEditError('缺少条目 ID'); return; }
-      const questionEl = document.getElementById('kb-edit-question');
-      const answerEl = document.getElementById('kb-edit-answer');
-      const question = (questionEl ? questionEl.value : '').trim();
-      const answer = (answerEl ? answerEl.value : '').trim();
-      if (!question || !answer) { setKbEditError('问题和答案都不能为空'); return; }
+      const titleEl = document.getElementById('kb-edit-title');
+      const contentEl = document.getElementById('kb-edit-content');
+      const title = (titleEl ? titleEl.value : '').trim();
+      const content = contentEl ? contentEl.value : '';
+      if (!title) { setKbEditError('标题不能为空'); return; }
+      if (!content.trim()) { setKbEditError('正文不能为空'); return; }
       kbEditSaving = true;
       const saveBtn = document.getElementById('kb-edit-save-btn');
       if (saveBtn) { saveBtn.disabled = true; saveBtn.innerText = '保存中...'; }
       try {
         const d = await safeFetchJson('/api/kb/update', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: editingKbId, question, answer })
+          body: JSON.stringify({ id: editingKbId, title, content })
         });
         if (d && d.success) {
           showToast(d.message || '更新成功');
@@ -2623,49 +2345,6 @@
       }
     }
     window.saveKbEdit = saveKbEdit;
-
-    async function parseKb() {
-      if (guardPublicProject()) return;
-      const text = document.getElementById('kb-text').value;
-      if (!text) return showToast('请先输入文本');
-      const btn = event.target;
-      btn.innerText = '解析中...'; btn.disabled = true;
-
-      try {
-        const d = await safeFetchJson(`/api/kb/parse`, {
-          method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ raw_text: text })
-        });
-        if (d.success) {
-          currentKbPairs = d.data;
-          showToast(`解析成功！共提取 ${d.data.length} 条问答对`);
-          document.getElementById('save-kb-btn').style.display = 'inline-block';
-          document.getElementById('save-kb-btn').innerText = `确认入库 (${d.data.length} 条)`;
-        } else { showToast('解析失败: ' + d.error); }
-      } catch (e) { showToast(e.message); }
-      btn.innerText = '解析文本'; btn.disabled = false;
-    }
-
-    async function saveKb() {
-      if (guardPublicProject()) return;
-      if (currentKbPairs.length === 0) return;
-      const btn = document.getElementById('save-kb-btn');
-      btn.innerText = '入库中...'; btn.disabled = true;
-
-      try {
-        const d = await safeFetchJson(`/api/kb/save`, {
-          method: 'POST', headers: {'Content-Type': 'application/json'}, 
-          body: JSON.stringify({ project_id: activeProjectId, pairs: currentKbPairs })
-        });
-        if (d.success) {
-          showToast('入库成功');
-          document.getElementById('kb-text').value = '';
-          currentKbPairs = [];
-          btn.style.display = 'none';
-          loadKbList(9999);
-        } else { showToast('入库失败: ' + d.error); }
-      } catch (e) { showToast(e.message); }
-      btn.innerText = '确认入库'; btn.disabled = false;
-    }
 
     // 4. 历史快照
     // ==================== v1.60 重构：前端分页 + 跨页勾选 + 预览 + 批量删除 ====================
@@ -4331,7 +4010,7 @@
 
 
 
-    /** 模块三 UI 初始化：知识库列表首次渲染（搜索/冲突/导入按钮均为 inline onclick） */
+    /** 模块三 UI 初始化：知识库列表首次渲染（搜索/导入按钮均为 inline onclick） */
     function initKbUI() {
       renderKbList();
     }

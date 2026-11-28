@@ -14,7 +14,6 @@
  *   AI 生成用例升级、历史快照多格式批量导出、品牌全面切换为 NewRock AI Workbench。
  *
  * 依赖：express@5 / cors / better-sqlite3 / dotenv / p-limit（纯 ESM）
- *       mammoth / xlsx / pdf-parse（知识库多格式解析）
  */
 
 import 'dotenv/config'; // 自动读取项目根 .env 到 process.env
@@ -30,19 +29,15 @@ import os from 'os';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { execSync } from 'child_process';
 import pLimit from 'p-limit';
-import mammoth from 'mammoth'; // v1.60：.doc/.docx 解析
-import XLSX from 'xlsx'; // v1.60：.xls/.xlsx 解析
-import { PDFParse } from 'pdf-parse'; // v1.60：.pdf 解析
-import { parseMarkdownChunks } from './lib/markdownChunker.js'; // v1.61：本地 Markdown 切片（不调大模型）
 
 // ============================================================
 // 一、常量与运行环境
 // ============================================================
 
-const APP_VERSION = '1.71.0';
+const APP_VERSION = '1.72.0';
 const PORT = Number(process.env.PORT) || 3100;
-/** V1.63：知识库单文件上传上限（MB），前端通过 /api/auth/config 读取 */
-const KB_MAX_FILE_MB = Math.max(1, Math.min(200, Number(process.env.KB_MAX_FILE_MB) || 20));
+/** v1.72：知识库单条正文上限（字节），超出要求拆分后再上传 */
+const KB_IMPORT_MAX_BYTES = 64 * 1024;
 /** V1.62：局域网开关。默认关闭，保持与 V1.61 完全一致的本机监听口径 */
 const LAN_ACCESS = /^(1|true|yes|on)$/i.test(String(process.env.LAN_ACCESS || '').trim());
 const HOST = String(process.env.BIND_HOST || '').trim() || (LAN_ACCESS ? '0.0.0.0' : '127.0.0.1');
@@ -351,10 +346,6 @@ function snapshotBeforeStartup() {
 
 // 快照层顺序（与 V2.0 保持一致）
 const LAYER_ORDER = ['L0', 'L1', 'L2', 'L3.5', 'L3'];
-// 发送给大模型的知识库文本上限
-const KB_TEXT_MAX = 12000;
-// 知识库 FAQ 解析分段大小
-const KB_CHUNK_SIZE = 500;
 
 // 阶段一固定 LLM 配置（阶段二将改为按 model_configs 动态路由）
 const DEFAULT_LLM_CONFIG = { base_url: 'https://api.deepseek.com/v1', model_name: 'deepseek-chat', temperature: 0.1 };
@@ -411,8 +402,7 @@ function initDb() {
     CREATE TABLE IF NOT EXISTS model_configs ( id TEXT PRIMARY KEY, provider TEXT NOT NULL, display_name TEXT NOT NULL, base_url TEXT NOT NULL, api_key TEXT NOT NULL, model_name TEXT NOT NULL, temperature REAL DEFAULT 0.1, max_context_length INTEGER NOT NULL DEFAULT 32000, is_active INTEGER DEFAULT 1 );
     CREATE TABLE IF NOT EXISTS companies ( id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL );
     CREATE TABLE IF NOT EXISTS projects ( id TEXT PRIMARY KEY, company_id TEXT, name TEXT NOT NULL, target_agent_id TEXT, context_json TEXT DEFAULT '{}' );
-    CREATE TABLE IF NOT EXISTS kb_items ( id TEXT PRIMARY KEY, project_id TEXT, question TEXT, answer TEXT );
-    CREATE TABLE IF NOT EXISTS kb_item_versions ( id TEXT PRIMARY KEY, item_id TEXT, version_hash TEXT, content TEXT, is_deleted INTEGER DEFAULT 0 );
+    CREATE TABLE IF NOT EXISTS kb_items ( id TEXT PRIMARY KEY, project_id TEXT, title TEXT DEFAULT '', content TEXT DEFAULT '', user_id TEXT );
     CREATE TABLE IF NOT EXISTS snapshots ( id TEXT PRIMARY KEY, project_id TEXT, module_versions_json TEXT, final_prompt_content TEXT, created_at TEXT );
   `);
 
@@ -493,14 +483,12 @@ function initDb() {
     addColumnIfMissing('projects', 'is_public', 'INTEGER DEFAULT 0');
     addColumnIfMissing('projects', 'public_scope', "TEXT DEFAULT 'private'");
     // 所有业务表加 user_id（旧数据统一归属 admin）
-    const V5_BUSINESS_TABLES = ['companies', 'projects', 'kb_items', 'kb_item_versions', 'snapshots', 'model_configs'];
+    const V5_BUSINESS_TABLES = ['companies', 'projects', 'kb_items', 'snapshots', 'model_configs'];
     for (const table of V5_BUSINESS_TABLES) addColumnIfMissing(table, 'user_id', 'TEXT');
     // V1.62：账号治理
     addColumnIfMissing('users', 'status', "TEXT DEFAULT 'active'");
     addColumnIfMissing('users', 'session_version', 'INTEGER DEFAULT 1');
     addColumnIfMissing('users', 'last_login_at', "TEXT DEFAULT ''");
-    // 知识库结构标记：raw=保留原结构（智能分块，标题即 question）；qa=大模型提取的问答对（默认，旧数据兼容）
-    addColumnIfMissing('kb_items', 'structure_mode', "TEXT DEFAULT 'qa'");
 
     const adminRow = database.prepare("SELECT id FROM users WHERE role = 'superadmin' ORDER BY rowid ASC LIMIT 1").get()
       || database.prepare('SELECT id FROM users ORDER BY rowid ASC LIMIT 1').get();
@@ -612,12 +600,10 @@ function initDb() {
         database.prepare('DELETE FROM snapshots WHERE ' + softFilter).run();
       }
       if (hasColumn69('kb_items', 'deleted_at')) {
-        database.prepare('DELETE FROM kb_item_versions WHERE item_id IN (SELECT id FROM kb_items WHERE ' + softFilter + ')').run();
         database.prepare('DELETE FROM kb_items WHERE ' + softFilter).run();
       }
       if (hasColumn69('projects', 'deleted_at')) {
         const projFilter = 'project_id IN (SELECT id FROM projects WHERE ' + softFilter + ')';
-        database.prepare('DELETE FROM kb_item_versions WHERE item_id IN (SELECT id FROM kb_items WHERE ' + projFilter + ')').run();
         database.prepare('DELETE FROM kb_items WHERE ' + projFilter).run();
         database.prepare('DELETE FROM snapshots WHERE ' + projFilter).run();
         database.prepare('DELETE FROM project_pins WHERE ' + projFilter).run();
@@ -625,7 +611,6 @@ function initDb() {
       }
       if (hasColumn69('companies', 'deleted_at')) {
         const compProjects = 'SELECT id FROM projects WHERE company_id IN (SELECT id FROM companies WHERE ' + softFilter + ')';
-        database.prepare('DELETE FROM kb_item_versions WHERE item_id IN (SELECT id FROM kb_items WHERE project_id IN (' + compProjects + '))').run();
         database.prepare('DELETE FROM kb_items WHERE project_id IN (' + compProjects + ')').run();
         database.prepare('DELETE FROM snapshots WHERE project_id IN (' + compProjects + ')').run();
         database.prepare('DELETE FROM project_pins WHERE project_id IN (' + compProjects + ')').run();
@@ -744,6 +729,63 @@ function initDb() {
     console.log('[v1.71] 数据库升级完成（清理遗留列与死表）');
   } catch (e) {
     console.error('[v1.71] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
+  }
+
+  // ============================================================
+  // v1.72：知识库全面简化（Q/A 对 → 纯文本，一文件一条）
+  // 破坏性迁移：先导 CSV → 加 title/content → 回填 → 删 question/answer/structure_mode → 删 kb_item_versions
+  // ============================================================
+  try {
+    const hasColumn72 = (table, column) => { try { return database.prepare('PRAGMA table_info(' + table + ')').all().some((c) => c.name === column); } catch (e) { return false; } };
+    const hasTable72 = (name) => !!database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
+    const legacyKb = hasColumn72('kb_items', 'question') || hasColumn72('kb_items', 'answer')
+      || hasColumn72('kb_items', 'structure_mode') || hasTable72('kb_item_versions');
+    if (legacyKb) {
+      try {
+        const exportDir = path.join(DATA_DIR, 'backups', 'manual', 'v1.72-export');
+        fs.mkdirSync(exportDir, { recursive: true });
+        const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+        const cell = (v) => { const t = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+        const writeCsv = (table) => {
+          if (!hasTable72(table)) return;
+          const rows = database.prepare('SELECT * FROM ' + table).all();
+          const columns = database.prepare('PRAGMA table_info(' + table + ')').all().map((c) => c.name);
+          const csv = [columns.join(',')].concat(rows.map((row) => columns.map((column) => cell(row[column])).join(','))).join('\n');
+          fs.writeFileSync(path.join(exportDir, table + '_' + stamp + '.csv'), csv, 'utf8');
+          console.log('[v1.72] 已导出留档 CSV:', table + '_' + stamp + '.csv（' + rows.length + ' 行）');
+        };
+        ['kb_items', 'kb_item_versions'].forEach(writeCsv);
+      } catch (e) {
+        console.warn('[v1.72] 导出留档 CSV 失败（继续迁移）:', e.message);
+      }
+    }
+    const addedV172 = [], droppedV172 = [];
+    database.transaction(() => {
+      for (const column of ['title', 'content']) {
+        if (hasColumn72('kb_items', column)) continue;
+        database.exec("ALTER TABLE kb_items ADD COLUMN " + column + " TEXT DEFAULT '';");
+        addedV172.push('kb_items.' + column);
+      }
+      // 回填：title = question 前 80 字（无 question 取 answer）；content = '# ' + question + 换行 + answer
+      if (hasColumn72('kb_items', 'question') || hasColumn72('kb_items', 'answer')) {
+        const q = hasColumn72('kb_items', 'question') ? "COALESCE(question, '')" : "''";
+        const a = hasColumn72('kb_items', 'answer') ? "COALESCE(answer, '')" : "''";
+        database.exec('UPDATE kb_items SET'
+          + " title = CASE WHEN trim(" + q + ") <> '' THEN substr(trim(" + q + '), 1, 80) ELSE substr(trim(' + a + '), 1, 80) END,'
+          + " content = CASE WHEN trim(" + q + ") <> '' THEN '# ' || trim(" + q + ') || char(10) || ' + a + ' ELSE ' + a + ' END');
+      }
+      for (const column of ['question', 'answer', 'structure_mode']) {
+        if (!hasColumn72('kb_items', column)) continue;
+        database.exec('ALTER TABLE kb_items DROP COLUMN ' + column + ';');
+        droppedV172.push('kb_items.' + column);
+      }
+      if (hasTable72('kb_item_versions')) { database.exec('DROP TABLE IF EXISTS kb_item_versions;'); droppedV172.push('表 kb_item_versions'); }
+    })();
+    if (addedV172.length > 0) console.log('[v1.72] 知识库补充列:', addedV172.join(', '));
+    if (droppedV172.length > 0) console.log('[v1.72] 已删除旧列/表:', droppedV172.join(', '));
+    console.log('[v1.72] 知识库已简化为纯文本');
+  } catch (e) {
+    console.error('[v1.72] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
   }
 
   return database;
@@ -1074,7 +1116,7 @@ async function requestChatCompletion(config, messages, timeoutOrOptions = LLM_RE
  * 2) 有激活模型 -> 使用其 base_url / model_name / api_key（Key 空则回落 .env）/ temperature；
  * 3) 无激活模型 -> 回落 .env（DEEPSEEK_API_KEY + base_url 默认 deepseek / model deepseek-chat）；
  * 4) DB 模型请求失败 -> 记录 fallback 日志（已脱敏），自动用 .env 配置重试一次，防全盘崩溃。
- * 函数签名保持 chatCompletion(config, messages)，现有 context/extract、kb/parse、eval/run、
+ * 函数签名保持 chatCompletion(config, messages)，现有 kb/import、ai/polish、models/test、
  * chat/reply 调用点无需改动（config 中的 temperature 仅用于 .env 回退分支）。
  */
 async function chatCompletion(config, messages, purpose = 'chat') {
@@ -1216,79 +1258,6 @@ async function testModelConnection({ base_url, model_name, api_key }, options = 
   }
 }
 
-// ---------- 3.6 知识库 FAQ 解析（原 kb-manager） ----------
-
-async function parseTxt(rawText) {
-  const paragraphs = String(rawText).split(/\n\s*\n/).filter(Boolean);
-  const chunks = [];
-  let buf = '';
-  for (const p of paragraphs) {
-    if ((buf + p).length > KB_CHUNK_SIZE && buf) { chunks.push(buf); buf = ''; }
-    buf += p + '\n';
-  }
-  if (buf.trim()) chunks.push(buf);
-
-  const results = [];
-  const promises = chunks.map(async (chunk) => {
-    const systemPrompt = `你是一个数据解析专家。请从以下文本中提取问答对（FAQ）。输出格式必须严格为 JSON 数组：[{"question":"...", "answer":"..."}]。不要编造任何事实。只输出 JSON。`;
-    try {
-      const rawReply = await chatCompletion(DEFAULT_LLM_CONFIG, [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: chunk },
-      ], 'kb_parse');
-      const pairs = safeParseJson(rawReply);
-      return Array.isArray(pairs) ? pairs : [];
-    } catch {
-      return [];
-    }
-  });
-  const resolvedResults = await Promise.all(promises);
-  resolvedResults.forEach((pairs) => results.push(...pairs));
-  return results;
-}
-
-/**
- * v1.60：多格式文档 → 纯文本（知识库导入前置解析）
- * 支持 .txt / .doc / .docx / .xls / .xlsx / .pdf
- * @param {string} fileName 原始文件名（用于识别扩展名）
- * @param {Buffer} buffer 文件二进制内容
- * @returns {Promise<string>} 提取出的纯文本
- */
-async function extractTextFromDocument(fileName, buffer) {
-  const ext = String(fileName || '').toLowerCase().split('.').pop() || '';
-  if (ext === 'txt') {
-    return buffer.toString('utf8');
-  }
-  if (ext === 'docx') {
-    const result = await mammoth.extractRawText({ buffer });
-    return result.value || '';
-  }
-  if (ext === 'doc') {
-    // 旧版 .doc 为二进制 OLE 格式，mammoth 仅支持 .docx；尝试按文本容错提取，失败给出明确错误
-    const fallback = buffer.toString('utf8').replace(/[^\S\r\n\x20-\x7e\u4e00-\u9fa5，。；：、！？“”‘’（）《》【】0-9A-Za-z]/g, ' ');
-    if (fallback.trim().length >= 20) return fallback;
-    throw new Error('旧版 .doc 二进制格式支持有限，请先用 Word 另存为 .docx 后再导入');
-  }
-  if (ext === 'xlsx' || ext === 'xls') {
-    const workbook = XLSX.read(buffer, { type: 'buffer' });
-    const sheets = workbook.SheetNames.map((name) => {
-      const sheet = workbook.Sheets[name];
-      const csv = XLSX.utils.sheet_to_csv(sheet, { blankrows: false });
-      return `# ${name}\n${csv}`;
-    });
-    return sheets.join('\n\n');
-  }
-  if (ext === 'pdf') {
-    const parser = new PDFParse({ data: new Uint8Array(buffer) });
-    try {
-      const result = await parser.getText();
-      return result.text || '';
-    } finally {
-      await parser.destroy();
-    }
-  }
-  throw new Error(`不支持的文件类型：.${ext}（支持 .txt/.doc/.docx/.xls/.xlsx/.pdf）`);
-}
 
 /**
  * v1.60：通用多格式导出（带 UTF-8 BOM，保证 Windows 记事本/Excel 打开不乱码）
@@ -1379,7 +1348,7 @@ app.use('/api', (req, res, next) => {
   return next();
 });
 // JSON body 解析（10MB，覆盖长提示词/批量导入）
-app.use(express.json({ limit: '32mb' })); // V1.63：知识库 20MB 文件 base64 后约 27MB
+app.use(express.json({ limit: '32mb' })); // 全量备份导入（JSON）仍需较大请求体
 // 兜底 JSON 解析：兼容未带 application/json 头的 POST（旧插件是手写裸流解析）
 app.use(async (req, res, next) => {
   if (!['POST', 'PUT', 'PATCH'].includes(req.method)) return next();
@@ -1677,7 +1646,7 @@ function recordLoginFailure(key) {
 route(['GET'], '/api/auth/config', async (req, res) => {
   return sendJson(res, 200, {
     success: true,
-    data: { register_enabled: SELF_REGISTER_ENABLED, lan_mode: LAN_ACCESS, version: APP_VERSION, kb_max_file_mb: KB_MAX_FILE_MB },
+    data: { register_enabled: SELF_REGISTER_ENABLED, lan_mode: LAN_ACCESS, version: APP_VERSION },
   });
 });
 
@@ -2084,59 +2053,31 @@ route(['POST'], '/api/admin/backups/run', async (req, res) => {
 // 4.2 知识库接口
 // ------------------------------------------------------------
 
-route(['POST'], '/api/kb/parse', async (req, res) => {
-  const body = req.body || {};
-  if (!body.raw_text) return sendJson(res, 400, { error: '文本不能为空' });
-  const pairs = await parseTxt(body.raw_text);
-  sendJson(res, 200, { success: true, data: pairs });
-});
-
 /**
- * v1.61：Markdown 本地切片（纯 Node.js 算法，不调用大模型）
- * 入参：{ raw_text }；出参：{ success, data: [{ question, answer }] }
- * 与旧 /api/kb/parse（LLM 提取）并存，供前端按文件类型/场景选择。
+ * v1.72：导入知识库——一个文件 = 一条记录，原样保存文本（不解析、不调大模型、不切块）
+ * 入参：{ project_id, file_name, text }；单条正文上限 64KB
  */
-route(['POST'], '/api/kb/parse-markdown', (req, res) => {
+route(['POST'], '/api/kb/import', async (req, res) => {
   const body = req.body || {};
-  if (typeof body.raw_text !== 'string' || !body.raw_text.trim()) {
-    return sendJson(res, 400, { success: false, error: '文本不能为空' });
+  const projectId = typeof body.project_id === 'string' ? body.project_id.trim() : '';
+  if (!projectId) return sendJson(res, 400, { success: false, error: '缺少 project_id' });
+  const text = typeof body.text === 'string' ? body.text : '';
+  if (!text.trim()) return sendJson(res, 400, { success: false, error: '文件内容不能为空' });
+  if (Buffer.byteLength(text, 'utf8') > KB_IMPORT_MAX_BYTES) {
+    return sendJson(res, 400, { success: false, code: 'KB_ITEM_TOO_LARGE', error: '单条内容超过 64KB 上限，请拆分后再上传' });
   }
-  try {
-    const pairs = parseMarkdownChunks(body.raw_text);
-    sendJson(res, 200, { success: true, data: pairs, count: pairs.length });
-  } catch (e) {
-    sendJson(res, 500, { success: false, error: `Markdown 切片失败：${e.message}` });
-  }
+  const user = currentSessionUser(req);
+  const project = requireProjectWritable(projectId, user);
+  const rawName = typeof body.file_name === 'string' ? body.file_name.trim() : '';
+  const title = (rawName.replace(/\.[^.]+$/, '') || '未命名文档').slice(0, 120);
+  const itemId = 'kb-' + crypto.randomUUID().split('-')[0];
+  db.prepare('INSERT INTO kb_items (id, project_id, title, content, user_id) VALUES (?, ?, ?, ?, ?)')
+    .run(itemId, projectId, title, text, project.user_id || user.id);
+  sendJson(res, 200, { success: true, id: itemId, title, message: '已导入 1 条知识' });
 });
 
 /**
- * v1.60：多格式文档纯文本提取（不依赖 LLM，仅做格式解析）
- * 入参：{ file_name, file_base64 }；出参：{ success, raw_text }
- */
-route(['POST'], '/api/kb/extract-text', async (req, res) => {
-  const body = req.body || {};
-  const fileName = typeof body.file_name === 'string' ? body.file_name : '';
-  const base64 = typeof body.file_base64 === 'string' ? body.file_base64 : '';
-  if (!base64) return sendJson(res, 400, { success: false, error: '缺少文件内容（file_base64）' });
-  let buffer;
-  try {
-    buffer = Buffer.from(base64, 'base64');
-  } catch (e) {
-    return sendJson(res, 400, { success: false, error: '文件 Base64 解码失败' });
-  }
-  if (buffer.length > KB_MAX_FILE_MB * 1024 * 1024) {
-    return sendJson(res, 413, { success: false, code: 'FILE_TOO_LARGE', error: `文件超过 ${KB_MAX_FILE_MB}MB 上限，请拆分后再导入` });
-  }
-  try {
-    const rawText = await extractTextFromDocument(fileName, buffer);
-    sendJson(res, 200, { success: true, raw_text: rawText });
-  } catch (e) {
-    sendJson(res, 400, { success: false, error: e.message });
-  }
-});
-
-/**
- * v1.60：知识库导出（.txt / .md，带 BOM）
+ * v1.60：知识库导出（.txt / .md，带 BOM）；v1.72 起按 title + content 拼接
  * GET /api/kb/export?project_id=&format=txt|md
  */
 route(['GET'], '/api/kb/export', async (req, res) => {
@@ -2145,45 +2086,20 @@ route(['GET'], '/api/kb/export', async (req, res) => {
   if (!projectId) return sendJson(res, 400, { success: false, error: '缺少 project_id' });
   requireProjectAccess(projectId, currentSessionUser(req));
   const project = db.prepare('SELECT name FROM projects WHERE id = ?').get(projectId);
-  const rows = db.prepare("SELECT id, question, answer FROM kb_items WHERE project_id = ? ORDER BY rowid ASC").all(projectId);
+  const rows = db.prepare('SELECT id, title, content FROM kb_items WHERE project_id = ? ORDER BY rowid ASC').all(projectId);
+  const head = `知识库导出 - ${project ? project.name : projectId}`;
+  const stamp = new Date().toLocaleString('zh-CN');
   let text;
   if (format === 'md') {
-    const lines = [`# 知识库导出 - ${project ? project.name : projectId}`, `> 共 ${rows.length} 条，导出时间 ${new Date().toLocaleString('zh-CN')}`, ''];
-    rows.forEach((r, i) => {
-      lines.push(`## Q${i + 1}：${r.question || ''}`, '', r.answer || '', '');
-    });
+    const lines = [`# ${head}`, `> 共 ${rows.length} 条，导出时间 ${stamp}`, ''];
+    rows.forEach((r) => lines.push(`## ${r.title || '未命名文档'}`, '', String(r.content || ''), ''));
     text = lines.join('\n');
   } else {
-    const lines = [`知识库导出 - ${project ? project.name : projectId}`, `共 ${rows.length} 条 | 导出时间 ${new Date().toLocaleString('zh-CN')}`, ''];
-    rows.forEach((r, i) => {
-      lines.push(`Q${i + 1}：${r.question || ''}`, `A：${r.answer || ''}`, '');
-    });
+    const lines = [head, `共 ${rows.length} 条 | 导出时间 ${stamp}`, ''];
+    rows.forEach((r, i) => lines.push(`【${i + 1}】${r.title || '未命名文档'}`, String(r.content || ''), ''));
     text = lines.join('\n');
   }
   buildExportResponse(res, text, format, `知识库-${project ? project.name : projectId}`);
-});
-
-route(['POST'], '/api/kb/save', async (req, res) => {
-  const { project_id, pairs } = req.body || {};
-  if (!project_id) return sendJson(res, 400, { success: false, error: '缺少 project_id' });
-  if (!Array.isArray(pairs)) return sendJson(res, 400, { success: false, error: 'pairs 必须是数组' });
-  const user = currentSessionUser(req);
-  const project = requireProjectWritable(project_id, user);
-  const ownerId = project.user_id || user.id;
-  const insertItem = db.prepare('INSERT INTO kb_items (id, project_id, question, answer, user_id, structure_mode) VALUES (?, ?, ?, ?, ?, ?)');
-  const insertVer = db.prepare('INSERT INTO kb_item_versions (id, item_id, version_hash, content, is_deleted, user_id) VALUES (?, ?, ?, ?, 0, ?)');
-  db.transaction(() => {
-    for (const pair of pairs) {
-      const itemId = 'kb-' + crypto.randomUUID().split('-')[0];
-      const versionId = 'v-' + crypto.randomUUID().split('-')[0];
-      const contentStr = JSON.stringify(pair);
-      const hash = crypto.createHash('md5').update(contentStr).digest('hex');
-      const mode = pair.structure_mode === 'raw' ? 'raw' : 'qa';
-      insertItem.run(itemId, project_id, pair.question, pair.answer, ownerId, mode);
-      insertVer.run(versionId, itemId, hash, contentStr, ownerId);
-    }
-  })();
-  sendJson(res, 200, { success: true, message: `已成功入库 ${pairs.length} 条` });
 });
 
 route(['GET'], '/api/kb/list', async (req, res) => {
@@ -2197,14 +2113,14 @@ route(['GET'], '/api/kb/list', async (req, res) => {
   const params = [String(projectId)];
   if (keyword) {
     const escaped = keyword.replace(/[\\%_]/g, (ch) => '\\' + ch);
-    where.push("(question LIKE ? ESCAPE '\\' OR answer LIKE ? ESCAPE '\\')");
+    where.push("(title LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\')");
     params.push('%' + escaped + '%', '%' + escaped + '%');
   }
   const whereSql = where.join(' AND ');
   const totalRow = db.prepare(`SELECT COUNT(*) AS c FROM kb_items WHERE ${whereSql}`).get(...params);
   const total = totalRow ? Number(totalRow.c) || 0 : 0;
   const offset = (page - 1) * pageSize;
-  const rows = db.prepare(`SELECT id, question, answer, structure_mode FROM kb_items WHERE ${whereSql} ORDER BY rowid ASC LIMIT ? OFFSET ?`).all(...params, pageSize, offset);
+  const rows = db.prepare(`SELECT id, title, content FROM kb_items WHERE ${whereSql} ORDER BY rowid ASC LIMIT ? OFFSET ?`).all(...params, pageSize, offset);
   sendJson(res, 200, { success: true, data: rows, total, page, page_size: pageSize });
 });
 
@@ -2218,28 +2134,23 @@ route(['POST'], '/api/kb/delete', async (req, res) => {
   sendJson(res, 200, { success: true, message: '已删除（不可恢复）' });
 });
 
-// 知识库在线编辑（阶段四）：更新 question / answer，并写入新版本记录
+// 知识库在线编辑（v1.72：仅标题 + 正文，不再写版本记录）
 route(['POST'], '/api/kb/update', async (req, res) => {
   const body = req.body || {};
   const id = typeof body.id === 'string' ? body.id.trim() : '';
   if (!id) return sendJson(res, 400, { success: false, error: '缺少 id' });
-  const question = typeof body.question === 'string' ? body.question.trim() : '';
-  const answer = typeof body.answer === 'string' ? body.answer.trim() : '';
-  if (!question || !answer) return sendJson(res, 400, { success: false, error: 'question 和 answer 必须是非空字符串' });
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  const content = typeof body.content === 'string' ? body.content : '';
+  if (!title) return sendJson(res, 400, { success: false, error: '标题不能为空' });
+  if (!content.trim()) return sendJson(res, 400, { success: false, error: '正文不能为空' });
+  if (Buffer.byteLength(content, 'utf8') > KB_IMPORT_MAX_BYTES) {
+    return sendJson(res, 400, { success: false, code: 'KB_ITEM_TOO_LARGE', error: '单条内容超过 64KB 上限，请拆分后保存' });
+  }
 
   const kbUser = currentSessionUser(req);
   const kbAccess = requireKbAccess(id, kbUser);
   assertProjectWritableByRow(kbAccess.project, kbUser);
-  const existing = db.prepare('SELECT id FROM kb_items WHERE id = ?').get(id);
-  if (!existing) return sendJson(res, 404, { success: false, error: '知识条目不存在' });
-
-  db.transaction(() => {
-    db.prepare('UPDATE kb_items SET question = ?, answer = ? WHERE id = ?').run(question, answer, id);
-    const contentStr = JSON.stringify({ question, answer });
-    const versionHash = crypto.createHash('md5').update(contentStr).digest('hex');
-    db.prepare('INSERT INTO kb_item_versions (id, item_id, version_hash, content, is_deleted) VALUES (?, ?, ?, ?, 0)')
-      .run('v-' + crypto.randomUUID().split('-')[0], id, versionHash, contentStr);
-  })();
+  db.prepare('UPDATE kb_items SET title = ?, content = ? WHERE id = ?').run(title.slice(0, 120), content, id);
 
   sendJson(res, 200, { success: true, message: '更新成功' });
 });
@@ -2379,22 +2290,16 @@ route(['POST'], '/api/prompt/assemble', async (req, res) => {
 function deleteSnapshotCascade(snapshotId) {
   db.prepare('DELETE FROM snapshots WHERE id = ?').run(snapshotId);
 }
-/** 删除知识条目（物理删除，连带版本记录） */
+/** 删除知识条目（物理删除，立即不可恢复；v1.72 起无版本表，单行删除） */
 function deleteKbItemCascade(itemId) {
-  db.transaction(() => {
-    db.prepare('DELETE FROM kb_item_versions WHERE item_id = ?').run(itemId);
-    db.prepare('DELETE FROM kb_items WHERE id = ?').run(itemId);
-  })();
+  db.prepare('DELETE FROM kb_items WHERE id = ?').run(itemId);
 }
-/** 删除项目（物理级联：知识库 + 版本 + 提交记录 + 置顶） */
+/** 删除项目（物理级联：知识库 + 提交记录 + 置顶） */
 function deleteProjectCascade(projectId) {
   let kbCount = 0;
   let snapshotCount = 0;
   db.transaction(() => {
-    const kbIds = db.prepare('SELECT id FROM kb_items WHERE project_id = ?').all(projectId).map((r) => r.id);
-    kbCount = kbIds.length;
-    for (const kbId of kbIds) db.prepare('DELETE FROM kb_item_versions WHERE item_id = ?').run(kbId);
-    db.prepare('DELETE FROM kb_items WHERE project_id = ?').run(projectId);
+    kbCount = db.prepare('DELETE FROM kb_items WHERE project_id = ?').run(projectId).changes;
     snapshotCount = db.prepare('DELETE FROM snapshots WHERE project_id = ?').run(projectId).changes;
     db.prepare('DELETE FROM project_pins WHERE project_id = ?').run(projectId);
     db.prepare('DELETE FROM projects WHERE id = ?').run(projectId);
@@ -2828,7 +2733,7 @@ route(['POST'], '/api/models/test', async (req, res) => {
 /** 备份涉及的全部数据表（顺序无关，导入前先 DELETE 全部再 INSERT） */
 const BACKUP_TABLES = [
   'model_configs', 'companies', 'projects',
-  'kb_items', 'kb_item_versions', 'snapshots',
+  'kb_items', 'snapshots',
 ];
 /** V1.62：全量备份额外覆盖账号体系与权限（旧备份仍按 business 解析；v1.70 起含 audit_logs 的旧备份按未知表跳过） */
 const FULL_BACKUP_TABLES = [
@@ -3085,15 +2990,14 @@ route(['POST'], '/api/projects/clone', async (req, res) => {
   const counts = db.transaction(() => {
     db.prepare('INSERT INTO projects (id, company_id, name, target_agent_id, context_json, user_id) VALUES (?, ?, ?, ?, ?, ?)')
       .run(newProjectId, targetCompanyId, newName, source.target_agent_id || '', source.context_json || '{}', cloneOwnerId);
-    const insertKb = db.prepare('INSERT INTO kb_items (id, project_id, question, answer, user_id, structure_mode) VALUES (?, ?, ?, ?, ?, ?)');
+    const insertKb = db.prepare('INSERT INTO kb_items (id, project_id, title, content, user_id) VALUES (?, ?, ?, ?, ?)');
     for (const row of kbRows) {
       insertKb.run(
         'kb-' + crypto.randomUUID().split('-')[0],
         newProjectId,
-        row.question ?? '',
-        row.answer ?? '',
+        row.title ?? '',
+        row.content ?? '',
         cloneOwnerId,
-        row.structure_mode === 'raw' ? 'raw' : 'qa',
       );
     }
     const insertSnapshot = db.prepare('INSERT INTO snapshots (id, project_id, module_versions_json, final_prompt_content, created_at, user_id, remark) VALUES (?, ?, ?, ?, ?, ?, ?)');
@@ -3165,7 +3069,7 @@ app.use((err, req, res, next) => {
     return sendJson(res, 400, { success: false, error: '请求体不是合法 JSON' });
   }
   if (err && (err.type === 'entity.too.large' || err.status === 413)) {
-    return sendJson(res, 413, { success: false, code: 'PAYLOAD_TOO_LARGE', error: `请求体过大（文件上限 ${KB_MAX_FILE_MB}MB）` });
+    return sendJson(res, 413, { success: false, code: 'PAYLOAD_TOO_LARGE', error: '请求体过大' });
   }
   console.error('[server] 未捕获异常:', err && err.message ? err.message : err);
   sendJson(res, err && Number.isInteger(err.status) ? err.status : 500, { success: false, error: (err && err.message) || 'Internal Server Error' });
