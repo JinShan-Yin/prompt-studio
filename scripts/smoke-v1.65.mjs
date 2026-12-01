@@ -123,25 +123,6 @@ async function login(client, username, password, remember) {
   return { status: res.status, body: res.body, cookie: res.cookie, setCookie: res.setCookie };
 }
 
-/** 本地 mock LLM：固定返回 <speak> 与 usage，供用量统计/对话链路测试 */
-function startMockLlm() {
-  return new Promise(function (resolve) {
-    const srv = http.createServer(function (req, res) {
-      let data = '';
-      req.on('data', function (c) { data += c; });
-      req.on('end', function () {
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          id: 'mock-' + Date.now(),
-          choices: [{ index: 0, message: { role: 'assistant', content: '<speak>您好，这是测试回复。</speak>' }, finish_reason: 'stop' }],
-          usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
-        }));
-      });
-    });
-    srv.listen(0, HOST, function () { resolve({ server: srv, port: srv.address().port }); });
-  });
-}
-
 const servers = [];
 async function main() {
   try { fs.mkdirSync(TMP_ROOT, { recursive: true }); } catch (e) { /* ignore */ }
@@ -230,7 +211,7 @@ async function main() {
     ok('V1.69 已删除接口 ' + removedApi.method + ' ' + removedApi.path + ' 返回 404', res.status === 404 && !!res.body && typeof res.body === 'object' && !!res.body.error, JSON.stringify({ status: res.status, body: res.body }));
   }
 
-  // ---------- 3.7) V1.70：审计/评测/对话/模板/语境等 16 条遗留接口必须 404 ----------
+  // ---------- 3.7) V1.70：审计/评测/对话/模板/语境等 15 条遗留接口必须 404 ----------
   const removedV170Apis = [
     { method: 'GET', path: '/api/admin/audit-logs?page=1' },
     { method: 'POST', path: '/api/admin/users/assign-team', body: { user_id: 'user-x', team_id: 'team-x' } },
@@ -238,7 +219,6 @@ async function main() {
     { method: 'POST', path: '/api/context/save', body: { project_id: 'p1' } },
     { method: 'POST', path: '/api/context/extract', body: { project_id: 'p1' } },
     { method: 'GET', path: '/api/projects/export_zip?project_id=p1' },
-    { method: 'POST', path: '/api/companies/delete', body: { id: 'co-1' } },
     { method: 'POST', path: '/api/eval/run', body: {} },
     { method: 'POST', path: '/api/eval/generate_questions', body: {} },
     { method: 'GET', path: '/api/eval/export?project_id=p1' },
@@ -360,6 +340,21 @@ async function main() {
   ok('V1.69 物理删除后提交记录列表不可见', !(await c.request('/api/snapshots/list?project_id=' + p1Id, { cookie: adminCookie })).body.data.some(function (x) { return x.id === snapPh.body.snapshot_id; }));
   ok('V1.69 物理删除后提交记录详情 404', (await c.request('/api/snapshots/detail?id=' + snapPh.body.snapshot_id, { cookie: adminCookie })).status === 404);
 
+  // 6.4 v1.76：客户/行业物理删除 + 级联（其下项目/知识库/提交记录）
+  const cascadeCo = await c.request('/api/companies/create', { method: 'POST', cookie: adminCookie, body: { name: 'V176级联公司' } });
+  const cascadePj1 = await c.request('/api/projects/create', { method: 'POST', cookie: adminCookie, body: { name: 'V176级联项目1', company_id: cascadeCo.body.id } });
+  const cascadePj2 = await c.request('/api/projects/create', { method: 'POST', cookie: adminCookie, body: { name: 'V176级联项目2', company_id: cascadeCo.body.id } });
+  await kbImport(c, adminCookie, cascadePj1.body.id, '级联1.md', '级联正文1');
+  await c.request('/api/snapshots/create', { method: 'POST', cookie: adminCookie, body: { project_id: cascadePj2.body.id, layers: layersV1, remark: 'cascade' } });
+  const cascadeForbidden = await c.request('/api/companies/delete', { method: 'POST', cookie: u1Cookie, body: { id: cascadeCo.body.id } });
+  ok('V1.76 普通用户删除他人客户/行业返回 403', cascadeForbidden.status === 403, String(cascadeForbidden.status));
+  const cascadeDel = await c.request('/api/companies/delete', { method: 'POST', cookie: adminCookie, body: { id: cascadeCo.body.id } });
+  ok('V1.76 删除客户/行业成功且提示不可恢复', cascadeDel.status === 200 && cascadeDel.body.success === true && String(cascadeDel.body.message || '').indexOf('不可恢复') >= 0, JSON.stringify(cascadeDel.body));
+  ok('V1.76 删除客户/行业返回级联数（projects=2/kb=1/snapshots=1）', cascadeDel.body.projects === 2 && cascadeDel.body.kb === 1 && cascadeDel.body.snapshots === 1 && Array.isArray(cascadeDel.body.project_ids) && cascadeDel.body.project_ids.length === 2, JSON.stringify(cascadeDel.body));
+  ok('V1.76 级联删除后公司/项目均不可见', !(await c.request('/api/companies', { cookie: adminCookie })).body.data.some(function (x) { return x.id === cascadeCo.body.id; })
+    && !(await c.request('/api/projects', { cookie: adminCookie })).body.data.some(function (x) { return x.id === cascadePj1.body.id || x.id === cascadePj2.body.id; }));
+  ok('V1.76 重复删除客户/行业返回 404', (await c.request('/api/companies/delete', { method: 'POST', cookie: adminCookie, body: { id: cascadeCo.body.id } })).status === 404);
+
   // ---------- 7) 知识库分页 / 搜索 / 文件上限 ----------
   for (let i = 1; i <= 60; i++) await kbImport(c, adminCookie, p2Id, '批量Q' + i + '.md', '批量正文' + i);
   const page1 = await c.request('/api/kb/list?project_id=' + p2Id + '&page=1&page_size=25', { cookie: adminCookie });
@@ -383,35 +378,30 @@ async function main() {
   }
   ok('V1.72 已删 4 条解析/入库接口全部 404', removedKbRoutes.every(function (line) { return line.indexOf('-> 404') > 0; }), removedKbRoutes.join(' | '));
 
-  // ---------- 8) V1.70：模型配置中心仅 DeepSeek + 连通性测试 ----------
-  const mock = await startMockLlm();
-  try {
-    const mockBase = 'http://' + HOST + ':' + mock.port + '/v1';
-
-
-    const saveModel = await c.request('/api/models/save', { method: 'POST', cookie: adminCookie, body: { base_url: mockBase, model_name: 'mock-model', api_key: 'sk-mock-12345678901234567890', temperature: 0, is_active: true } });
-    ok('V1.73 模型保存忽略 provider 参数', saveModel.status === 200 && saveModel.body.is_active === 1, JSON.stringify(saveModel.body));
-    const modelList = await c.request('/api/models', { cookie: adminCookie });
-    const savedModel = (modelList.body.data || []).find(function (m) { return m.id === saveModel.body.id; });
-    ok('V1.73 模型列表不含 provider/display_name', !!savedModel && savedModel.provider === undefined && savedModel.base_url === mockBase, JSON.stringify(savedModel));
-    const testModel = await c.request('/api/models/test', { method: 'POST', cookie: adminCookie, body: { base_url: mockBase } });
-    ok('V1.70 连通性测试可省略 model_name（缺省 deepseek-chat）', testModel.status === 200 && testModel.body.success === true, JSON.stringify(testModel.body));
-    const testBad = await c.request('/api/models/test', { method: 'POST', cookie: adminCookie, body: { base_url: 'http://127.0.0.1:1/v1', model_name: 'x', api_key: 'sk-x-12345678901234567890' } });
-    ok('V1.70 连通性测试失败也返回 200 JSON', testBad.status === 200 && testBad.body.success === false, JSON.stringify(testBad.body));
-    const removedV175 = [
-      ['/api/ai/polish', { layer: 'SYSTEM', content: '请介绍业务' }],
-      ['/api/auth/change-password', { old_password: 'x', new_password: '123456' }],
-      ['/api/prompt/assemble', { layers: [] }],
-    ];
-    const removedV175Results = [];
-    for (const [removedPath, removedBody] of removedV175) {
-      const removedRes = await c.request(removedPath, { method: 'POST', cookie: adminCookie, body: removedBody });
-      removedV175Results.push(removedPath + ' -> ' + removedRes.status);
-    }
-    ok('V1.75 三个零消费接口已删除（404）', removedV175Results.every(function (line) { return line.indexOf('-> 404') > 0; }), removedV175Results.join(' | '));
-  } finally {
-    mock.server.close();
+  // ---------- 8) V1.75/V1.76：AI 与模型配置中心接口全部下线 ----------
+  const removedV175 = [
+    ['/api/ai/polish', { layer: 'SYSTEM', content: '请介绍业务' }],
+    ['/api/auth/change-password', { old_password: 'x', new_password: '123456' }],
+    ['/api/prompt/assemble', { layers: [] }],
+  ];
+  const removedV175Results = [];
+  for (const [removedPath, removedBody] of removedV175) {
+    const removedRes = await c.request(removedPath, { method: 'POST', cookie: adminCookie, body: removedBody });
+    removedV175Results.push(removedPath + ' -> ' + removedRes.status);
   }
+  ok('V1.75 三个零消费接口已删除（404）', removedV175Results.every(function (line) { return line.indexOf('-> 404') > 0; }), removedV175Results.join(' | '));
+  const removedV176 = [
+    ['GET', '/api/models'],
+    ['POST', '/api/models/save', { base_url: 'http://127.0.0.1:1/v1', model_name: 'x' }],
+    ['POST', '/api/models/delete', { id: 'model-x' }],
+    ['POST', '/api/models/test', { base_url: 'http://127.0.0.1:1/v1' }],
+  ];
+  const removedV176Results = [];
+  for (const [removedMethod, removedPath, removedBody] of removedV176) {
+    const removedRes = await c.request(removedPath, { method: removedMethod, cookie: adminCookie, body: removedBody });
+    removedV176Results.push(removedMethod + ' ' + removedPath + ' -> ' + removedRes.status);
+  }
+  ok('V1.76 模型配置中心 4 条接口已删除（404）', removedV176Results.every(function (line) { return line.indexOf('-> 404') > 0; }), removedV176Results.join(' | '));
 
 
   // ---------- 9) V1.73：账号治理 / 备份 / 语境 / 公共只读全部下架 ----------
@@ -421,11 +411,6 @@ async function main() {
       return p.can_write === undefined && p.is_public === undefined && p.public_scope === undefined
         && p.target_agent_id === undefined && p.context_json === undefined;
     }), JSON.stringify(projectsShape.body.data && projectsShape.body.data[0]));
-
-  const modelsShape = await c.request('/api/models', { cookie: adminCookie });
-  ok('V1.73 模型行不再返回 provider/display_name', modelsShape.status === 200
-    && modelsShape.body.data.every(function (m) { return m.provider === undefined && m.display_name === undefined; }),
-    JSON.stringify(modelsShape.body.data && modelsShape.body.data[0]));
 
   const companiesShape = await c.request('/api/companies', { cookie: adminCookie });
   ok('V1.73 公司行不再返回 category', companiesShape.status === 200

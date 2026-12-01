@@ -30,7 +30,7 @@ import { execSync } from 'child_process';
 // 一、常量与运行环境
 // ============================================================
 
-const APP_VERSION = '1.75.0';
+const APP_VERSION = '1.76.0';
 const PORT = Number(process.env.PORT) || 3100;
 /** v1.72：知识库单条正文上限（字节），超出要求拆分后再上传 */
 const KB_IMPORT_MAX_BYTES = 64 * 1024;
@@ -68,62 +68,12 @@ const DB_PATH = resolveDbPath();
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const INDEX_HTML = path.join(PUBLIC_DIR, 'index.html');
 
-const KEY_NAME = 'DEEPSEEK_API_KEY';
 
 // ============================================================
 // V5.0 账号 / 认证 / 加密常量与基础工具
 // ============================================================
-const VAULT_KEY_PATH = path.join(DATA_DIR, '.vault-key');
 const ADMIN_DEFAULT_PASSWORD = 'newrock123';
 
-let vaultKeyCache = null;
-function getVaultKey() {
-  if (vaultKeyCache) return vaultKeyCache;
-  try {
-    if (fs.existsSync(VAULT_KEY_PATH)) {
-      const hex = fs.readFileSync(VAULT_KEY_PATH, 'utf8').trim();
-      if (/^[0-9a-f]{64}$/i.test(hex)) vaultKeyCache = Buffer.from(hex, 'hex');
-    }
-    if (!vaultKeyCache) throw new Error('missing');
-  } catch {
-    vaultKeyCache = crypto.randomBytes(32);
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(VAULT_KEY_PATH, vaultKeyCache.toString('hex'), { mode: 0o600 });
-  }
-  return vaultKeyCache;
-}
-/** AES-256-GCM 加密；存储前缀 enc:v1:iv:tag:data */
-function encryptSecret(plain) {
-  const key = getVaultKey();
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-  const enc = Buffer.concat([cipher.update(String(plain ?? ''), 'utf8'), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return 'enc:v1:' + iv.toString('base64') + ':' + tag.toString('base64') + ':' + enc.toString('base64');
-}
-/** 解密；兼容历史明文（无 enc:v1: 前缀直接返回原文） */
-function decryptSecret(stored) {
-  const s = String(stored ?? '');
-  if (!s.startsWith('enc:v1:')) return s;
-  try {
-    const parts = s.split(':');
-    const iv = Buffer.from(parts[2], 'base64');
-    const tag = Buffer.from(parts[3], 'base64');
-    const data = Buffer.from(parts[4], 'base64');
-    const decipher = crypto.createDecipheriv('aes-256-gcm', getVaultKey(), iv);
-    decipher.setAuthTag(tag);
-    return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
-  } catch (e) {
-    console.error('[vault] 解密失败（Key 可能已损坏或被替换）:', e.message);
-    return '';
-  }
-}
-/** 解密后仅保留前 3 + 后 4（绝不向前端返回完整 Key） */
-function maskKeyForDisplay(storedKey) {
-  const key = String(decryptSecret(storedKey) ?? '').trim();
-  if (!key) return '****';
-  return key.length > 8 ? `${key.slice(0, 3)}****${key.slice(-4)}` : '****';
-}
 function httpError(status, message, code) {
   const e = new Error(message);
   e.status = status;
@@ -190,40 +140,6 @@ async function createDatabaseBackup() {
   return dest;
 }
 
-// 默认 LLM 配置（模型配置中心的缺省值）
-const DEFAULT_LLM_CONFIG = { base_url: 'https://api.deepseek.com/v1', model_name: 'deepseek-chat', temperature: 0.1 };
-
-
-// ============================================================
-// 安全：模型 Base URL 校验与 API Key 注入策略（防 SSRF / .env Key 外泄）
-// 1) 非本机地址必须 https；禁止内网/链路本地地址（SSRF）；
-// 2) .env 的真实 Key 只允许注入「官方 DeepSeek 端点」；
-//    自定义/第三方端点必须显式填写该模型的 API Key，绝不自动回退 .env Key，
-//    否则「任意 base_url + 自动回退 env Key」会把真实 Key 发给攻击者域名。
-// ============================================================
-const ENV_KEY_ALLOWED_HOSTS = new Set(['api.deepseek.com']);
-function parseModelBaseUrl(raw) {
-  try { return new URL(String(raw || '')); } catch { return null; }
-}
-function validateModelBaseUrl(raw) {
-  const u = parseModelBaseUrl(raw);
-  if (!u) return { ok: false, error: 'Base URL 不是合法 URL' };
-  if (!/^https?:$/.test(u.protocol)) return { ok: false, error: 'Base URL 必须为 http(s)' };
-  const host = u.hostname.toLowerCase();
-  const isLoopback = host === 'localhost' || host === '127.0.0.1' || host === '::1';
-  if (u.protocol === 'http:' && !isLoopback) return { ok: false, error: '非本机 Base URL 必须使用 https' };
-  const privateV4 = /^(0\.0\.0\.0|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|169\.254(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})$/;
-  if (!isLoopback && privateV4.test(host)) return { ok: false, error: 'Base URL 不允许指向内网/链路本地地址' };
-  return { ok: true, host, isLoopback, isEnvKeyAllowed: ENV_KEY_ALLOWED_HOSTS.has(host) };
-}
-function resolveModelApiKey(baseUrl, explicitKey) {
-  const provided = typeof explicitKey === 'string' ? explicitKey.trim() : '';
-  if (provided) return provided;
-  const validation = validateModelBaseUrl(baseUrl);
-  if (validation.ok && validation.isEnvKeyAllowed) return process.env[KEY_NAME] || '';
-  return '';
-}
-
 // ============================================================
 // 二、数据库初始化（内联原 plugins/db.js，保持表结构与幂等迁移）
 // ============================================================
@@ -237,7 +153,6 @@ function initDb() {
 
   // 建表语句（v1.73：单层账号，无团队/语境/公共参考/模型厂商列）
   database.exec(`
-    CREATE TABLE IF NOT EXISTS model_configs ( id TEXT PRIMARY KEY, base_url TEXT NOT NULL, api_key TEXT NOT NULL, model_name TEXT NOT NULL, temperature REAL DEFAULT 0.1, is_active INTEGER DEFAULT 1 );
     CREATE TABLE IF NOT EXISTS companies ( id TEXT PRIMARY KEY, name TEXT NOT NULL );
     CREATE TABLE IF NOT EXISTS projects ( id TEXT PRIMARY KEY, company_id TEXT, name TEXT NOT NULL );
     CREATE TABLE IF NOT EXISTS kb_items ( id TEXT PRIMARY KEY, project_id TEXT, title TEXT DEFAULT '', content TEXT DEFAULT '', user_id TEXT );
@@ -252,27 +167,6 @@ function initDb() {
     }
   } catch (e) {
     console.error('[db] 数据库升级检查失败（snapshots.remark）:', e.message);
-  }
-
-  // 兼容旧库：V3.0 model_configs 必须有的列（v1.73：provider/display_name/max_context_length 已删除）
-  try {
-    const modelColumns = database.prepare('PRAGMA table_info(model_configs)').all().map((c) => c.name);
-    const requiredModelColumns = [
-      ['id', 'TEXT'],
-      ['base_url', 'TEXT'],
-      ['api_key', 'TEXT'],
-      ['model_name', 'TEXT'],
-      ['temperature', 'REAL DEFAULT 0.1'],
-      ['is_active', 'INTEGER DEFAULT 1'],
-    ];
-    for (const [column, definition] of requiredModelColumns) {
-      if (!modelColumns.includes(column)) {
-        database.exec(`ALTER TABLE model_configs ADD COLUMN ${column} ${definition};`);
-        console.log(`[db] model_configs 补充列: ${column}`);
-      }
-    }
-  } catch (e) {
-    console.error('[db] 数据库升级检查失败（model_configs）:', e.message);
   }
 
   // ============================================================
@@ -303,7 +197,7 @@ function initDb() {
       }
     };
     // 所有业务表加 user_id（旧数据统一归属 admin）
-    const V5_BUSINESS_TABLES = ['companies', 'projects', 'kb_items', 'snapshots', 'model_configs'];
+    const V5_BUSINESS_TABLES = ['companies', 'projects', 'kb_items', 'snapshots'];
     for (const table of V5_BUSINESS_TABLES) addColumnIfMissing(table, 'user_id', 'TEXT');
     // V1.62：账号治理（v1.73：status 列已删除）
     addColumnIfMissing('users', 'session_version', 'INTEGER DEFAULT 1');
@@ -318,21 +212,6 @@ function initDb() {
           database.prepare(`UPDATE ${table} SET user_id = ? WHERE user_id IS NULL OR user_id = ''`).run(adminId);
         } catch (e) { /* 表可能为空/不存在，跳过 */ }
       }
-    }
-    // 历史明文 API Key 平滑加密迁移（幂等）
-    try {
-      const modelRows = database.prepare('SELECT id, api_key FROM model_configs').all();
-      const updateKey = database.prepare('UPDATE model_configs SET api_key = ? WHERE id = ?');
-      let encrypted = 0;
-      for (const row of modelRows) {
-        if (typeof row.api_key === 'string' && row.api_key.trim() && !row.api_key.startsWith('enc:v1:')) {
-          updateKey.run(encryptSecret(row.api_key), row.id);
-          encrypted++;
-        }
-      }
-      if (encrypted > 0) console.log(`[v5] 已加密迁移 ${encrypted} 条历史模型 Key`);
-    } catch (e) {
-      console.error('[v5] 模型 Key 加密迁移失败:', e.message);
     }
     console.log('[v5] 数据库升级完成（账号/认证 + user_id 迁移）');
   } catch (e) {
@@ -709,6 +588,59 @@ function initDb() {
     console.error('[v1.74] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
   }
 
+  // ============================================================
+  // v1.76：删除模型配置中心 —— DROP TABLE model_configs
+  // 破坏性迁移：先复制 .db 与 CSV 留档，再事务内 DROP TABLE；幂等、失败不阻断
+  // data/.vault-key 不删除、不改写（旧备份中的 enc:v1: Key 仍需它解密）
+  // ============================================================
+  try {
+    const hasTable76 = (name) => !!database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
+    if (hasTable76('model_configs')) {
+      const backupDir = path.join(DATA_DIR, 'backups', 'manual');
+      const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+      // 1) 迁移前数据库副本
+      try {
+        fs.mkdirSync(backupDir, { recursive: true });
+        database.pragma('wal_checkpoint(TRUNCATE)');
+        const dest = path.join(backupDir, 'pre-v1.76-' + stamp + '.db');
+        fs.copyFileSync(DB_PATH, dest);
+        const walSide = DB_PATH + '-wal';
+        if (fs.existsSync(walSide)) {
+          try { if (fs.statSync(walSide).size > 0) fs.copyFileSync(walSide, dest + '-wal'); } catch (e) { /* ignore */ }
+        }
+        console.log('[v1.76] 迁移前数据库副本:', dest);
+      } catch (e) {
+        console.warn('[v1.76] 迁移前副本失败（继续迁移）:', e.message);
+      }
+      // 2) CSV 留档（api_key 只写掩码，不落明文）
+      try {
+        const exportDir = path.join(backupDir, 'pre-v1.76-' + stamp + '-export');
+        fs.mkdirSync(exportDir, { recursive: true });
+        const cell = (v) => { const t = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+        const rows = database.prepare('SELECT * FROM model_configs').all();
+        const columns = database.prepare('PRAGMA table_info(model_configs)').all().map((c) => c.name);
+        const masked = rows.map((row) => {
+          const copy = Object.assign({}, row);
+          if (typeof copy.api_key === 'string' && copy.api_key.trim()) copy.api_key = '***masked***';
+          return copy;
+        });
+        const csv = [columns.join(',')].concat(masked.map((row) => columns.map((column) => cell(row[column])).join(','))).join('\n');
+        fs.writeFileSync(path.join(exportDir, 'model_configs_' + stamp + '.csv'), csv, 'utf8');
+        console.log('[v1.76] 已导出留档 CSV: model_configs_' + stamp + '.csv（' + rows.length + ' 行）');
+      } catch (e) {
+        console.warn('[v1.76] 导出留档 CSV 失败（继续迁移）:', e.message);
+      }
+      // 3) 事务内删表（.vault-key 不动）
+      database.transaction(() => {
+        database.exec('DROP TABLE IF EXISTS model_configs;');
+      })();
+      console.log('[v1.76] 已删除表: model_configs（data/.vault-key 保留）');
+      console.log('[v1.76] 数据库升级完成（移除模型配置中心）');
+    }
+  } catch (e) {
+    console.error('[v1.76] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
+  }
+
   return database;
 }
 
@@ -741,94 +673,6 @@ function safeParseLayers(raw) {
     return Array.isArray(parsed) ? parsed : [];
   } catch { return []; }
 }
-
-// ---------- 3.5 LLM 连通性测试（模型配置中心专用） ----------
-
-// 单次 LLM HTTP 请求超时（阶段二要求 60s）
-const LLM_REQUEST_TIMEOUT_MS = 60000;
-
-/** 去除错误信息中的敏感内容（API Key / Bearer Token），确保日志与响应不泄露 Key */
-function redactSecrets(text, extraSecrets = []) {
-  let output = String(text ?? '');
-  const secrets = [process.env[KEY_NAME], ...extraSecrets]
-    .filter((secret) => typeof secret === 'string' && secret.trim().length >= 8);
-  for (const secret of secrets) {
-    output = output.split(secret).join('***');
-  }
-  return output.replace(/Bearer\s+[A-Za-z0-9._\-]+/gi, 'Bearer ***');
-}
-
-/** 查询当前激活模型（单活：is_active=1 取 rowid 最新一条；异常不抛，回落 .env） */
-function getActiveModelConfig() {
-  try {
-    return db.prepare('SELECT * FROM model_configs WHERE is_active = 1 ORDER BY rowid DESC LIMIT 1').get() || null;
-  } catch (e) {
-    console.warn('[LLM] 查询 model_configs 失败，回落 .env 配置:', e.message);
-    return null;
-  }
-}
-
-
-/** 发起一次 Chat Completions 请求（含超时；错误由上层统一脱敏） */
-async function requestChatCompletion(config, messages, timeoutMs = LLM_REQUEST_TIMEOUT_MS) {
-  const effectiveTimeoutMs = Number.isFinite(Number(timeoutMs)) ? Number(timeoutMs) : LLM_REQUEST_TIMEOUT_MS;
-  const baseUrl = String(config.base_url || DEFAULT_LLM_CONFIG.base_url).replace(/\/$/, '');
-  const apiKey = config.api_key;
-  if (!apiKey) throw new Error('未提供 API Key，且环境变量中未找到 DEEPSEEK_API_KEY');
-  const response = await fetch(`${baseUrl}/chat/completions`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({
-      model: config.model_name || DEFAULT_LLM_CONFIG.model_name,
-      messages,
-      temperature: Number.isFinite(Number(config.temperature)) ? Number(config.temperature) : DEFAULT_LLM_CONFIG.temperature,
-    }),
-    signal: AbortSignal.timeout(effectiveTimeoutMs),
-  });
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`LLM 调用失败 (${response.status}): ${String(errorText).slice(0, 500)}`);
-  }
-  const data = await response.json();
-  const content = data && data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : null;
-  if (typeof content !== 'string') throw new Error('LLM 返回内容为空或格式异常');
-  return content;
-}
-
-/** 用给定配置做一次最小连通性测试（/api/models/test 专用；20s 超时；错误信息已脱敏）
- *  安全：Base URL 必须通过 SSRF 校验；.env 真实 Key 只允许发送给官方 DeepSeek 端点。
- *  V5.0：allowEnvFallback 仅超管可为 true（普通用户不得借用系统 .env Key）。 */
-async function testModelConnection({ base_url, model_name, api_key }, options = {}) {
-  const startedAt = Date.now();
-  const effectiveModelName = model_name || DEFAULT_LLM_CONFIG.model_name;
-  const targetBaseUrl = base_url || DEFAULT_LLM_CONFIG.base_url;
-  const security = validateModelBaseUrl(targetBaseUrl);
-  if (!security.ok) return { success: false, message: security.error };
-  const explicitKey = typeof api_key === 'string' ? api_key.trim() : '';
-  const effectiveApiKey = explicitKey || (options.allowEnvFallback ? resolveModelApiKey(targetBaseUrl, '') : '');
-  if (!effectiveApiKey) {
-    return { success: false, message: '该 Base URL 必须显式填写 API Key（普通用户禁止回退系统 .env Key，防 Key 外泄）' };
-  }
-  try {
-    await requestChatCompletion(
-      {
-        base_url: targetBaseUrl,
-        model_name: effectiveModelName,
-        api_key: effectiveApiKey,
-        temperature: 0,
-      },
-      [
-        { role: 'system', content: '你是一个连接测试助手，只回复"OK"。' },
-        { role: 'user', content: 'ping' },
-      ],
-      20000,
-    );
-    return { success: true, message: `连接成功（${effectiveModelName}，耗时 ${Date.now() - startedAt}ms）` };
-  } catch (error) {
-    return { success: false, message: redactSecrets(error && error.message ? error.message : error) };
-  }
-}
-
 
 /**
  * v1.60：通用多格式导出（带 UTF-8 BOM，保证 Windows 记事本/Excel 打开不乱码）
@@ -1515,6 +1359,38 @@ route(['POST'], '/api/companies/update', async (req, res) => {
   sendJson(res, 200, { success: true, message: '修改成功' });
 });
 
+/** v1.76：删除客户/行业（物理级联：其下项目 → 知识库/提交记录/置顶；公司置顶一并清理） */
+function deleteCompanyCascade(companyId) {
+  const projectIds = db.prepare('SELECT id FROM projects WHERE company_id = ?').all(companyId).map((row) => row.id);
+  let kb = 0;
+  let snapshots = 0;
+  db.transaction(() => {
+    for (const projectId of projectIds) {
+      const result = deleteProjectCascade(projectId);
+      kb += result.kb;
+      snapshots += result.snapshots;
+    }
+    db.prepare('DELETE FROM company_pins WHERE company_id = ?').run(companyId);
+    db.prepare('DELETE FROM companies WHERE id = ?').run(companyId);
+  })();
+  return { projects: projectIds.length, kb, snapshots, projectIds };
+}
+
+route(['POST'], '/api/companies/delete', async (req, res) => {
+  const body = req.body || {};
+  const user = currentSessionUser(req);
+  requireCompanyAccess(body.id, user);
+  const result = deleteCompanyCascade(body.id);
+  sendJson(res, 200, {
+    success: true,
+    message: '已删除（不可恢复）',
+    projects: result.projects,
+    kb: result.kb,
+    snapshots: result.snapshots,
+    project_ids: result.projectIds,
+  });
+});
+
 
 route(['GET'], '/api/projects', async (req, res) => {
   const user = currentSessionUser(req);
@@ -1630,156 +1506,6 @@ route(['GET'], '/api/gate/export', async (req, res) => {
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('Expires', '0');
   res.end(BOM + content);
-});
-
-
-// ------------------------------------------------------------
-// 4.8 多模型路由中枢（阶段二；v1.73 起 .env Key 只读、由文件维护）
-// ------------------------------------------------------------
-
-/** DB 行 -> 对外模型对象（解密后仅展示 mask，绝不返回完整 api_key） */
-function toPublicModel(row) {
-  const plainKey = decryptSecret(row.api_key);
-  const hasKey = typeof plainKey === 'string' && plainKey.trim().length > 0;
-  return {
-    id: row.id,
-    base_url: row.base_url,
-    model_name: row.model_name,
-    is_active: row.is_active, // 保持 DB 原始 1/0，前端用 Number(is_active) === 1 判断
-    temperature: row.temperature,
-    has_key: hasKey,
-    masked_key: hasKey ? maskKeyForDisplay(row.api_key) : '',
-  };
-}
-
-route(['GET'], '/api/models', async (req, res) => {
-  const currentUser = getSessionUser(req);
-  if (!currentUser) return sendJson(res, 401, { success: false, code: 'UNAUTHORIZED', error: '未登录' });
-  const rows = currentUser.role === 'superadmin'
-    ? db.prepare('SELECT * FROM model_configs ORDER BY rowid ASC').all()
-    : db.prepare('SELECT * FROM model_configs WHERE user_id = ? ORDER BY rowid ASC').all(currentUser.id);
-  // 超管能看到全员模型：额外标注归属，便于区分
-  let ownerNames = null;
-  if (currentUser.role === 'superadmin') {
-    ownerNames = new Map();
-    try {
-      for (const user of db.prepare('SELECT id, username FROM users').all()) ownerNames.set(user.id, user.username || '');
-    } catch (e) { /* ignore */ }
-  }
-  const data = rows.map((row) => {
-    const model = toPublicModel(row);
-    if (ownerNames) model.owner_username = ownerNames.get(row.user_id) || row.user_id || '';
-    return model;
-  });
-  sendJson(res, 200, { success: true, data });
-});
-
-route(['POST'], '/api/models/save', async (req, res) => {
-  const currentUser = getSessionUser(req);
-  if (!currentUser) return sendJson(res, 401, { success: false, code: 'UNAUTHORIZED', error: '未登录' });
-  const body = req.body || {};
-  // v1.73：provider / display_name / max_context_length 已从库里删除，模型一律 DeepSeek
-  // base_url 可省略（缺省官方端点）；显式传入仍走 SSRF 校验（QA/mock / 私有网关需要）
-  const rawBaseUrl = typeof body.base_url === 'string' && body.base_url.trim() ? body.base_url.trim() : DEFAULT_LLM_CONFIG.base_url;
-  const baseUrl = rawBaseUrl.replace(/\/+$/, '');
-  const modelName = typeof body.model_name === 'string' && body.model_name.trim() ? body.model_name.trim() : DEFAULT_LLM_CONFIG.model_name;
-  const urlSecurity = validateModelBaseUrl(baseUrl);
-  if (!urlSecurity.ok) {
-    return sendJson(res, 400, { success: false, error: 'base_url 不安全：' + urlSecurity.error });
-  }
-
-  const temperatureNumber = Number(body.temperature);
-  const temperature = Number.isFinite(temperatureNumber) ? temperatureNumber : DEFAULT_LLM_CONFIG.temperature;
-  const incomingId = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : '';
-  const apiKeyInput = typeof body.api_key === 'string' ? body.api_key.trim() : '';
-  const isActiveSpecified = body.is_active !== undefined;
-  const wantActive = body.is_active === true || body.is_active === 1 || body.is_active === '1' || body.is_active === 'true';
-
-  const existing = incomingId ? db.prepare('SELECT * FROM model_configs WHERE id = ?').get(incomingId) : null;
-  if (existing && existing.user_id && existing.user_id !== currentUser.id && currentUser.role !== 'superadmin') {
-    return sendJson(res, 403, { success: false, error: '无权修改他人的模型配置' });
-  }
-  const id = incomingId || 'model-' + crypto.randomUUID().split('-')[0];
-  // Key 防覆盖：前端回显的 masked Key（含 *）或留空都表示“未修改”，严禁写入星号/空值覆盖原加密 Key
-  const keepExistingKey = !apiKeyInput || apiKeyInput.includes('*');
-  const existingPlainKey = existing ? decryptSecret(existing.api_key) : '';
-  const apiKeyPlain = keepExistingKey ? existingPlainKey : apiKeyInput;
-  const apiKeyStored = keepExistingKey ? (existing ? existing.api_key : '') : encryptSecret(apiKeyInput);
-  if (!apiKeyPlain && !urlSecurity.isEnvKeyAllowed) {
-    return sendJson(res, 400, { success: false, error: '非官方 Base URL 必须填写 API Key（不允许使用 .env 回退，防 Key 外泄）' });
-  }
-
-  // V1.62：首次配置且当前没有激活模型时自动激活
-  const hasActiveModel = !!db.prepare('SELECT 1 FROM model_configs WHERE user_id = ? AND is_active = 1 LIMIT 1').get(currentUser.id);
-  const autoActivate = !existing && !wantActive && !hasActiveModel;
-  const effectiveActive = wantActive || autoActivate;
-
-  // 单活模型：仅重置当前用户自己的模型（账号之间互不影响）
-  if (effectiveActive) db.prepare('UPDATE model_configs SET is_active = 0 WHERE user_id = ?').run(currentUser.id);
-
-  if (existing) {
-    const isActive = isActiveSpecified ? (wantActive ? 1 : 0) : existing.is_active;
-    db.prepare('UPDATE model_configs SET base_url = ?, api_key = ?, model_name = ?, temperature = ?, is_active = ? WHERE id = ?')
-      .run(baseUrl, apiKeyStored, modelName, temperature, isActive, id);
-    return sendJson(res, 200, { success: true, message: '模型配置已更新', id, is_active: isActive });
-  }
-
-  db.prepare('INSERT INTO model_configs (id, base_url, api_key, model_name, temperature, is_active, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(id, baseUrl, apiKeyStored, modelName, temperature, effectiveActive ? 1 : 0, currentUser.id);
-  sendJson(res, 200, {
-    success: true,
-    message: autoActivate ? '模型配置已保存并自动设为当前模型' : '模型配置已保存',
-    id,
-    is_active: effectiveActive ? 1 : 0,
-    auto_activated: autoActivate,
-  });
-});
-
-/** V1.62：删除模型配置（个人 Key 自助管理的必要能力；删除激活模型时自动启用剩余最后一个） */
-route(['POST'], '/api/models/delete', async (req, res) => {
-  const currentUser = getSessionUser(req);
-  if (!currentUser) return sendJson(res, 401, { success: false, code: 'UNAUTHORIZED', error: '未登录' });
-  const id = typeof (req.body || {}).id === 'string' ? req.body.id.trim() : '';
-  if (!id) return sendJson(res, 400, { success: false, error: '缺少模型 id' });
-  const row = db.prepare('SELECT * FROM model_configs WHERE id = ?').get(id);
-  if (!row) return sendJson(res, 404, { success: false, error: '模型配置不存在' });
-  if (row.user_id && row.user_id !== currentUser.id && currentUser.role !== 'superadmin') {
-    return sendJson(res, 403, { success: false, error: '无权删除他人的模型配置' });
-  }
-  db.prepare('DELETE FROM model_configs WHERE id = ?').run(id);
-  const ownerId = row.user_id || currentUser.id;
-  try {
-    const stillActive = db.prepare('SELECT 1 FROM model_configs WHERE user_id = ? AND is_active = 1 LIMIT 1').get(ownerId);
-    if (!stillActive) {
-      const fallback = db.prepare('SELECT id FROM model_configs WHERE user_id = ? ORDER BY rowid DESC LIMIT 1').get(ownerId);
-      if (fallback) db.prepare('UPDATE model_configs SET is_active = 1 WHERE id = ?').run(fallback.id);
-    }
-  } catch (e) { /* 自动切换失败不影响删除 */ }
-  sendJson(res, 200, { success: true, message: '模型配置已删除' });
-});
-
-route(['POST'], '/api/models/test', async (req, res) => {
-  const currentUser = getSessionUser(req);
-  if (!currentUser) return sendJson(res, 401, { success: false, code: 'UNAUTHORIZED', error: '未登录' });
-  const body = req.body || {};
-  // v1.70：provider 参数忽略；base_url / model_name 可省略（缺省官方地址 / deepseek-chat）
-  const rawBaseUrl = typeof body.base_url === 'string' && body.base_url.trim() ? body.base_url.trim() : DEFAULT_LLM_CONFIG.base_url;
-  const baseUrl = rawBaseUrl.replace(/\/+$/, '');
-  const modelName = typeof body.model_name === 'string' && body.model_name.trim() ? body.model_name.trim() : DEFAULT_LLM_CONFIG.model_name;
-  let providedKey = typeof body.api_key === 'string' ? body.api_key.trim() : '';
-  if (!providedKey) {
-    // 未显式填 Key 时，尝试复用当前用户已保存的同 base_url 模型 Key（不回显）
-    const ownRow = db.prepare('SELECT * FROM model_configs WHERE user_id = ? AND base_url = ? ORDER BY rowid DESC LIMIT 1')
-      .get(currentUser.id, baseUrl);
-    if (ownRow) providedKey = decryptSecret(ownRow.api_key);
-  }
-  const result = await testModelConnection(
-    { base_url: baseUrl, model_name: modelName, api_key: providedKey },
-    { allowEnvFallback: currentUser.role === 'superadmin' },
-  );
-  if (result.success) console.log('[models] 连接测试成功: provider=deepseek model=' + modelName + ' user=' + currentUser.username);
-  else console.warn('[models] 连接测试失败: provider=deepseek model=' + modelName + ' reason=' + result.message);
-  sendJson(res, 200, result);
 });
 
 // ============================================================
@@ -2019,13 +1745,6 @@ function getLanUrls() {
   console.log(`[server] 绑定模式: ${LAN_ACCESS ? '局域网（0.0.0.0，放行私有网段）' : '仅本机（127.0.0.1）'}`);
   console.log(`[server] 已注册 API 路由: ${registeredRoutes.length} 条`);
   registeredRoutes.forEach((item) => console.log(`         - ${item}`));
-  console.log(`[server] LLM Key 是否已配置: ${process.env[KEY_NAME] ? '是 (已加载)' : '否（普通用户需在模型配置中心配置）'}`);
-  try {
-    const activeModel = getActiveModelConfig();
-    console.log(`[server] 活跃模型: ${activeModel ? `${activeModel.model_name || activeModel.id} @ ${activeModel.base_url}` : '无（超管将使用 .env 配置）'}`);
-  } catch (e) {
-    console.log('[server] 活跃模型查询失败:', e.message);
-  }
   console.log('');
 
   httpServer = await startServer();

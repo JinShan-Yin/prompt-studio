@@ -358,35 +358,13 @@
     .app-container { min-width: 0; }
     .main-content, .content-area { min-width: 0; }
 
-    /* ==================== V3.0 阶段二：模型配置中心弹窗 ==================== */
-    .model-modal-mask { z-index: 10080; }
-    .model-box { width: 760px; max-width: calc(100vw - 32px); max-height: 88vh; display: flex; flex-direction: column; }
-    .model-box .modal-header { display: flex; align-items: center; justify-content: space-between; }
     .model-close-btn { border: none; background: transparent; color: var(--text-secondary); font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 8px; border-radius: 6px; transition: var(--transition); }
     .model-close-btn:hover { background: var(--bg-soft); color: var(--text-main); }
-    .model-body { padding: 20px; overflow-y: auto; display: grid; grid-template-columns: 280px 1fr; gap: 20px; align-items: start; }
-    @media (max-width: 780px) { .model-body { grid-template-columns: 1fr; gap: 14px; } }
-    .model-section-title { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .model-list { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; padding-right: 2px; }
-    .model-empty { color: var(--text-muted); font-size: 12px; padding: 14px 8px; text-align: center; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); line-height: 1.6; }
-    .model-item { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); cursor: pointer; transition: var(--transition); background: #fff; }
-    .model-item:hover { border-color: var(--primary); background: var(--primary-light); }
-    .model-item.active { border-color: var(--primary); background: var(--primary-light); box-shadow: inset 3px 0 0 var(--primary); }
-    .model-item-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text-main); }
-    .model-item-meta { font-size: 12px; color: var(--text-secondary); margin-top: 4px; word-break: break-all; line-height: 1.5; }
-    .model-item-badge { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--success-light); color: var(--success); border: 1px solid #d1fae5; white-space: nowrap; }
-    .model-item-badge.inactive { background: var(--bg-soft); color: var(--text-secondary); border-color: var(--border); }
-    .model-form { display: flex; flex-direction: column; gap: 12px; }
-    .model-form .form-group { margin-bottom: 0; }
     .model-form-row { display: flex; gap: 12px; }
     .model-form-row > .form-group { flex: 1; }
-    .model-check-line { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-main); }
-    .model-check-line input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
     .model-test-result { font-size: 12px; line-height: 1.6; min-height: 18px; }
     .model-test-result.ok { color: var(--success); }
     .model-test-result.err { color: var(--danger); }
-    .model-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-    .model-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
     /* ==================== V3.0 阶段四：功能样式 ==================== */
     /* 2) 左侧树搜索（深色侧边栏适配） */
@@ -483,7 +461,7 @@
     }
     pre code { color: #334155 !important; background: transparent !important; }
     /* 弹窗 / 下拉菜单 / Toast 柔和阴影 */
-    .modal-box, .model-box, .kb-edit-box, .diff-panel,
+    .modal-box, .kb-edit-box, .diff-panel,
     .custom-dropdown, #global-dropdown, .toast {
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08) !important;
     }
@@ -496,7 +474,7 @@
     .menu-child > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .tree-container { overflow-x: hidden; }
     /* 全局弹窗：内容过多时内部滚动，底部按钮不被顶出屏幕 */
-    .modal-box, .model-box, .kb-edit-box, .diff-panel {
+    .modal-box, .kb-edit-box, .diff-panel {
       max-height: 85vh !important;
       overflow-y: auto !important;
     }
@@ -555,7 +533,7 @@
     }
     /* 绝对防遮挡的 z-index 层级 */
     #global-dropdown, .custom-dropdown { z-index: 9990 !important; }
-    .modal-mask, #global-modal, #model-config-modal, #kb-edit-modal, .diff-mask { z-index: 9999 !important; }
+    .modal-mask, #global-modal, #kb-edit-modal, .diff-mask { z-index: 9999 !important; }
     .toast { z-index: 10000 !important; }
     /* 带图标的按钮/菜单强制 Flex 居中 */
     .btn, .btn-link, .btn-new, .icon-btn,
@@ -695,7 +673,7 @@
       box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.1) !important;
     }
     #snapshot-tbody td[colspan] { text-align: center !important; color: #9ca3af; padding: 26px 12px !important; font-size: 13px !important; }
-    .kb-empty, .model-empty, #empty-state { text-align: center !important; color: #9ca3af !important; }
+    .kb-empty, #empty-state { text-align: center !important; color: #9ca3af !important; }
     .card-header { gap: 12px; }
 
     /* ---------- QA 回归修复：商业级质感（卡片圆角/柔和阴影 + Header 玻璃拟态） ---------- */
@@ -885,7 +863,6 @@
               <button type="button" class="sys-menu-item" id="sys-menu-backup" role="menuitem" onclick="runBackupNow();closeSysMenu();" title="生成 .db 备份到 data/backups/auto">立即备份</button>
               <div class="sys-menu-divider" id="sys-menu-divider-1"></div>
               <button type="button" class="sys-menu-item" id="sys-menu-shortcuts" role="menuitem" onclick="openShortcutsModal();closeSysMenu();">快捷键面板</button>
-              <button type="button" class="sys-menu-item" id="sys-menu-models" role="menuitem" onclick="openModelConfigModal();closeSysMenu();">模型配置中心</button>
               <div class="sys-menu-divider" id="sys-menu-divider-2"></div>
               <button type="button" class="sys-menu-item" id="sys-menu-logout" role="menuitem" onclick="logoutSession()">退出登录</button>
             </div>
@@ -1060,58 +1037,6 @@
     </div>
   </div>
 
-  <!-- V3.0 阶段二：模型配置中心（独立弹窗，沿用 modal 视觉规范） -->
-  <div id="model-config-modal" class="modal-mask model-modal-mask">
-    <div class="modal-box model-box">
-      <div class="modal-header">
-        <span>⚙️ 模型配置中心</span>
-        <button type="button" class="model-close-btn" onclick="closeModelConfigModal()" title="关闭" aria-label="关闭">×</button>
-      </div>
-      <div class="modal-body model-body">
-        <div>
-          <div class="model-section-title">
-            <span>已配置模型</span>
-            <button type="button" class="btn-link" onclick="loadModels()">刷新</button>
-          </div>
-          <div class="model-list" id="model-list">
-            <div class="model-empty">加载中...</div>
-          </div>
-        </div>
-        <div class="model-form">
-          <div class="form-group">
-            <label class="form-label">厂商</label>
-            <div class="form-input" id="model-provider-fixed" style="background:#f8fafc; color:#334155; display:flex; align-items:center;">DeepSeek</div>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="model-temperature">温度</label>
-            <input id="model-temperature" class="form-input" type="number" min="0" max="2" step="0.1" value="0.7" />
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="model-name">模型名</label>
-            <input id="model-name" class="form-input" type="text" placeholder="deepseek-chat" />
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="model-api-key">API Key</label>
-            <input id="model-api-key" class="form-input" type="password" autocomplete="new-password" placeholder="留空 = 保持原值 / 使用 .env 回退（不会显示完整 Key）" />
-          </div>
-          <div class="model-check-line">
-            <input type="checkbox" id="model-is-active" />
-            <label for="model-is-active">设为激活模型</label>
-          </div>
-          <div class="model-test-result" id="model-test-result"></div>
-          <div class="model-actions">
-            <button class="btn btn-secondary" id="model-test-btn" type="button" onclick="testModelConnection()">🔌 测试连通性</button>
-            <button class="btn-plain" id="model-save-btn" type="button" onclick="saveModelConfig()">💾 保存配置</button>
-
-          </div>
-        </div>
-      </div>
-      <div class="modal-footer model-footer">
-        <span style="font-size: 12px; color: var(--text-muted);">API Key 仅以 masked 展示；保存后立即生效</span>
-        <button class="btn btn-link" style="color: #606266;" type="button" onclick="closeModelConfigModal()">关闭</button>
-      </div>
-    </div>
-  </div>
 
 
   <!-- V1.62：跨公司克隆弹窗 -->
@@ -2987,7 +2912,11 @@
       document.getElementById('modal-title').innerText = '删除确认';
       document.getElementById('modal-title').style.color = '#303133';
       const deleteMsgEl = document.getElementById('modal-message');
-      deleteMsgEl.innerText = `确定要删除【${name}】吗？删除后不可恢复。`;
+      const isCompanyDelete = apiPath === 'companies';
+      const childCount = isCompanyDelete ? (((companies.find((c) => c.id === id) || {}).children) || []).length : 0;
+      deleteMsgEl.innerText = isCompanyDelete
+        ? `确定要删除【${name}】吗？其下 ${childCount} 个项目及知识库/提交记录将一并删除，且不可恢复。`
+        : `确定要删除【${name}】吗？删除后不可恢复。`;
       deleteMsgEl.style.display = 'block';
       deleteMsgEl.style.maxHeight = '';
       deleteMsgEl.style.overflowY = '';
@@ -3007,7 +2936,8 @@
           const d = await safeFetchJson(`/api/${apiPath}/delete`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id}) });
           if (d.success) { 
             showToast(d.message || '已删除'); closeModal();
-            if (activeProjectId === id) {
+            const removedProjectIds = Array.isArray(d.project_ids) ? d.project_ids : [];
+            if (activeProjectId === id || removedProjectIds.indexOf(activeProjectId) >= 0) {
               activeProjectId = ''; 
               document.getElementById('current-name').innerText = '请选择左侧项目';
               document.getElementById('main-content').style.display = 'none';
@@ -3125,320 +3055,8 @@
     document.getElementById('modal-confirm-btn').onclick = () => { if (modalCallback) modalCallback(); };
     document.getElementById('modal-input').onkeydown = (e) => { if (e.key === 'Enter') { if (modalCallback) modalCallback(); } };
 
-    // ==================== V3.0 阶段二：模型配置中心（仅 DeepSeek / masked / 测试连通性） ====================
-    let modelConfigList = [];
-    let editingModelId = null;
-    let modelBusy = false;
-
-    function setModelTestResult(text, ok) {
-      const el = document.getElementById('model-test-result');
-      if (!el) return;
-      el.className = 'model-test-result' + (text ? (ok ? ' ok' : ' err') : '');
-      el.innerText = text || '';
-    }
-
-    function setModelButtonsBusy(busy, which) {
-      const testBtn = document.getElementById('model-test-btn');
-      const saveBtn = document.getElementById('model-save-btn');
-      if (testBtn) {
-        testBtn.disabled = !!busy;
-        testBtn.innerText = busy && which === 'test' ? '测试中...' : '🔌 测试连通性';
-      }
-      if (saveBtn) {
-        saveBtn.disabled = !!busy;
-        saveBtn.innerText = busy && which === 'save' ? '保存中...' : '💾 保存配置';
-      }
-    }
-
-    /** 重置模型表单为新配置默认态（不泄露任何 Key） */
-    function resetModelForm() {
-      editingModelId = null;
-      const nameEl = document.getElementById('model-name');
-      const keyEl = document.getElementById('model-api-key');
-      const tempEl = document.getElementById('model-temperature');
-      const activeEl = document.getElementById('model-is-active');
-      if (nameEl) nameEl.value = 'deepseek-chat';
-      if (keyEl) {
-        keyEl.value = '';
-        keyEl.type = 'password';
-        keyEl.placeholder = '留空 = 保持原值 / 使用 .env 回退（不会显示完整 Key）';
-      }
-      if (tempEl) tempEl.value = '0.7';
-      if (activeEl) activeEl.checked = modelConfigList.length === 0; // 首个模型默认激活
-      setModelTestResult('', true);
-    }
-
-    function openModelConfigModal() {
-      closeMenu();
-      const modal = document.getElementById('model-config-modal');
-      if (!modal) return;
-      resetModelForm();
-      modal.style.display = 'flex';
-      loadModels();
-      const nameEl = document.getElementById('model-name');
-      if (nameEl && typeof nameEl.focus === 'function') nameEl.focus();
-    }
-    window.openModelConfigModal = openModelConfigModal;
-
-    function closeModelConfigModal() {
-      const modal = document.getElementById('model-config-modal');
-      if (modal) modal.style.display = 'none';
-      // 安全：关闭时立即清空 Key 输入框，Key 不留在 DOM 中
-      const keyEl = document.getElementById('model-api-key');
-      if (keyEl) keyEl.value = '';
-      modelBusy = false;
-      setModelButtonsBusy(false, '');
-    }
-    window.closeModelConfigModal = closeModelConfigModal;
-
-    /** 拉取模型列表（GET /api/models），接口未就绪时给出友好提示 */
-    async function loadModels() {
-      const listEl = document.getElementById('model-list');
-      if (listEl) listEl.innerHTML = '<div class="model-empty">加载中...</div>';
-      try {
-        const d = await safeFetchJson('/api/models');
-        if (!d || !d.success || !Array.isArray(d.data)) {
-          modelConfigList = [];
-          if (listEl) listEl.innerHTML = `<div class="model-empty">${escapeHtml((d && (d.error || d.message)) || '模型列表暂不可用')}</div>`;
-          return;
-        }
-        modelConfigList = d.data;
-        renderModelList();
-      } catch (e) {
-        modelConfigList = [];
-        if (listEl) listEl.innerHTML = `<div class="model-empty">${escapeHtml((e && e.message) || '模型列表加载失败')}<br>（后端 /api/models 接口就绪后自动可用）</div>`;
-      }
-    }
-    window.loadModels = loadModels;
-
-    /** 渲染已配置模型列表（DOM 构建 + textContent，防注入；active 高亮 + masked_key） */
-    function renderModelList() {
-      const listEl = document.getElementById('model-list');
-      if (!listEl) return;
-      listEl.innerHTML = '';
-      if (!Array.isArray(modelConfigList) || modelConfigList.length === 0) {
-        const empty = document.createElement('div');
-        empty.className = 'model-empty';
-        empty.innerText = '暂无已配置模型。请在右侧填写模型名并保存，或使用 .env 中的默认 Key。';
-        listEl.appendChild(empty);
-        return;
-      }
-      modelConfigList.forEach((model) => {
-        const item = document.createElement('div');
-        item.className = 'model-item' + (model.is_active ? ' active' : '');
-        item.dataset.modelId = String(model.id == null ? '' : model.id);
-        const titleRow = document.createElement('div');
-        titleRow.className = 'model-item-title';
-        const nameSpan = document.createElement('span');
-        nameSpan.textContent = model.model_name || '(未命名模型)';
-        const badge = document.createElement('span');
-        badge.className = 'model-item-badge' + (model.is_active ? '' : ' inactive');
-        badge.textContent = model.is_active ? '激活中' : '未激活';
-        titleRow.appendChild(nameSpan);
-        titleRow.appendChild(badge);
-        const meta = document.createElement('div');
-        meta.className = 'model-item-meta';
-        const keyText = model.masked_key || (model.has_key ? '已配置' : '未配置');
-        meta.textContent = `${model.model_name || 'deepseek-chat'} · Key: ${keyText}`
-          + (model.owner_username ? ` · 归属: ${model.owner_username}` : '');
-        item.appendChild(titleRow);
-        item.appendChild(meta);
-        // V1.62：模型管理操作（设为当前 / 删除），点击不触发「载入编辑」
-        const actions = document.createElement('div');
-        actions.style.cssText = 'display:flex; gap:10px; margin-top:6px;';
-        if (!model.is_active) {
-          const activeBtn = document.createElement('button');
-          activeBtn.type = 'button';
-          activeBtn.className = 'btn-link';
-          activeBtn.textContent = '设为当前';
-          activeBtn.onclick = (ev) => { ev.stopPropagation(); setModelActive(model.id); };
-          actions.appendChild(activeBtn);
-        }
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'btn-link';
-        delBtn.style.color = '#d9534f';
-        delBtn.textContent = '删除';
-        delBtn.onclick = (ev) => { ev.stopPropagation(); deleteModelConfig(model.id); };
-        actions.appendChild(delBtn);
-        item.appendChild(actions);
-        item.addEventListener('click', () => selectModelForEdit(item.dataset.modelId));
-        listEl.appendChild(item);
-      });
-    }
-
-    /** 点击列表项 → 载入表单编辑（Key 永远留空不回显，仅 placeholder 显示 masked） */
-    function selectModelForEdit(modelId) {
-      const model = modelConfigList.find((m) => String(m.id) === String(modelId));
-      if (!model) return;
-      editingModelId = model.id;
-      const nameEl = document.getElementById('model-name');
-      const tempEl = document.getElementById('model-temperature');
-      const keyEl = document.getElementById('model-api-key');
-      const activeEl = document.getElementById('model-is-active');
-      if (nameEl) nameEl.value = model.model_name || '';
-      if (tempEl) tempEl.value = model.temperature == null ? '0.7' : String(model.temperature);
-      if (keyEl) {
-        keyEl.value = '';
-        keyEl.type = 'password';
-        const currentKeyText = model.masked_key || (model.has_key ? '已配置' : '未配置');
-        keyEl.placeholder = '留空 = 保持原值（当前：' + currentKeyText + '）';
-      }
-      if (activeEl) activeEl.checked = !!model.is_active;
-      setModelTestResult('', true);
-      showToast('已载入模型：' + (model.model_name || 'deepseek-chat'));
-    }
-    window.selectModelForEdit = selectModelForEdit;
-
-
-    function collectModelFormData() {
-      const nameEl = document.getElementById('model-name');
-      const keyEl = document.getElementById('model-api-key');
-      const tempEl = document.getElementById('model-temperature');
-      const activeEl = document.getElementById('model-is-active');
-      const payload = {
-        model_name: (nameEl ? nameEl.value : '').trim(),
-      };
-      if (keyEl && keyEl.value.trim()) payload.api_key = keyEl.value.trim(); // 空则不带，后端回落 .env
-      if (tempEl && tempEl.value !== '') payload.temperature = Number(tempEl.value);
-      if (activeEl) payload.is_active = !!activeEl.checked;
-      if (editingModelId != null) payload.id = editingModelId;
-      return payload;
-    }
-    window.collectModelFormData = collectModelFormData;
-
-    function validateModelForm(payload) {
-      if (!payload.model_name) return '请填写模型名';
-      if (payload.temperature != null && (isNaN(payload.temperature) || payload.temperature < 0 || payload.temperature > 2)) return '温度需在 0 ~ 2 之间';
-      return '';
-    }
-
-    /** 🔌 测试连通性：POST /api/models/test（Key 留空则由后端回落 .env） */
-    async function testModelConnection() {
-      if (modelBusy) return;
-      const payload = collectModelFormData();
-      const err = validateModelForm(payload);
-      if (err) { setModelTestResult(err, false); showToast(err); return; }
-      const body = { model_name: payload.model_name };
-      if (payload.api_key) body.api_key = payload.api_key;
-      modelBusy = true;
-      setModelButtonsBusy(true, 'test');
-      setModelTestResult('正在测试连通性…', true);
-      try {
-        const d = await safeFetchJson('/api/models/test', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-        });
-        if (d && d.success) {
-          const msg = d.message || '连通性测试通过';
-          setModelTestResult(msg, true);
-          showToast(msg);
-        } else {
-          const msg = (d && (d.message || d.error)) || '连通性测试失败';
-          setModelTestResult(msg, false);
-          showToast(msg);
-        }
-      } catch (e) {
-        const msg = (e && e.message) || '连通性测试失败';
-        setModelTestResult(msg, false);
-        showToast(msg);
-      } finally {
-        modelBusy = false;
-        setModelButtonsBusy(false, '');
-      }
-    }
-    window.testModelConnection = testModelConnection;
-
-    /** 💾 保存配置：POST /api/models/save（api_key 留空则不带，保持原值/.env） */
-    async function saveModelConfig() {
-      if (modelBusy) return;
-      const payload = collectModelFormData();
-      const err = validateModelForm(payload);
-      if (err) { setModelTestResult(err, false); showToast(err); return; }
-      modelBusy = true;
-      setModelButtonsBusy(true, 'save');
-      try {
-        const d = await safeFetchJson('/api/models/save', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
-        });
-        if (d && d.success) {
-          showToast(d.message || '模型配置已保存');
-          const keyEl = document.getElementById('model-api-key');
-          if (keyEl) keyEl.value = '';
-          await loadModels();
-        } else {
-          showToast((d && (d.message || d.error)) || '保存失败');
-        }
-      } catch (e) {
-        showToast((e && e.message) || '保存失败');
-      } finally {
-        modelBusy = false;
-        setModelButtonsBusy(false, '');
-      }
-    }
-    window.saveModelConfig = saveModelConfig;
-
-    /** V1.62：把某个已保存模型设为当前（不填 Key，后端保留原值） */
-    async function setModelActive(id) {
-      const model = modelConfigList.find((m) => String(m.id) === String(id));
-      if (!model) return;
-      try {
-        const d = await safeFetchJson('/api/models/save', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            id: model.id,
-            model_name: model.model_name,
-            temperature: model.temperature,
-            is_active: true,
-          }),
-        });
-        if (d && d.success) {
-          showToast('已设为当前模型');
-          await loadModels();
-        } else {
-          showToast((d && (d.error || d.message)) || '切换失败');
-        }
-      } catch (e) {
-        showToast((e && e.message) || '切换失败');
-      }
-    }
-    window.setModelActive = setModelActive;
-
-    /** V1.62：删除模型配置（二次确认） */
-    function deleteModelConfig(id) {
-      const model = modelConfigList.find((m) => String(m.id) === String(id));
-      const label = (model && model.model_name) || id;
-      openConfirmModal('删除模型配置', `确认删除「${label}」？删除后该 Key 不再可用，且不可恢复。`, async () => {
-        try {
-          const d = await safeFetchJson('/api/models/delete', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }),
-          });
-          closeModal();
-          if (d && d.success) {
-            showToast(d.message || '已删除');
-            await loadModels();
-          } else {
-            showToast((d && (d.error || d.message)) || '删除失败');
-          }
-        } catch (e) {
-          closeModal();
-          showToast((e && e.message) || '删除失败');
-        }
-      });
-    }
-    window.deleteModelConfig = deleteModelConfig;
-
-    /** 模型配置中心 UI 初始化：遮罩点击关闭 / Esc 关闭 */
-    function initModelConfigUI() {
-      const modal = document.getElementById('model-config-modal');
-      if (modal) {
-        modal.addEventListener('click', (e) => { if (e.target === modal) closeModelConfigModal(); });
-      }
-      // Esc 关闭统一由 initGlobalEscHandler 处理（按层级只关最上层）
-    }
-
     // ==================== V3.0 阶段四：Esc 关闭最上层弹层 ====================
-    /** 优先级：Diff 全屏 > KB 编辑 > 模型配置中心 > 全局确认弹窗 > 下拉菜单；每次 Esc 只关一层 */
+    /** 优先级：Diff 全屏 > KB 编辑 > 全局确认弹窗 > 下拉菜单；每次 Esc 只关一层 */
     function initGlobalEscHandler() {
       const onEscKeydown = (e) => {
         if (e.key !== 'Escape') return;
@@ -3450,7 +3068,6 @@
           () => { if (isVisible(document.getElementById('kb-edit-modal'))) { closeKbEditModal(); return true; } return false; },
           () => { if (isVisible(document.getElementById('clone-project-modal'))) { closeCloneModal(); return true; } return false; },
           () => { if (isVisible(document.getElementById('system-admin-modal'))) { closeAccountModal(); return true; } return false; },
-          () => { if (isVisible(document.getElementById('model-config-modal'))) { closeModelConfigModal(); return true; } return false; },
           () => { if (isVisible(document.getElementById('global-modal'))) { closeModal(); return true; } return false; },
           () => { if (isVisible(document.getElementById('global-dropdown'))) { closeMenu(); return true; } return false; },
         ];
@@ -3984,7 +3601,6 @@
     initEditorMirrors();
     initKbUI();
     initShortcuts(); // 模块六：Ctrl/Cmd + S 快捷键
-    initModelConfigUI(); // V3.0 阶段二：模型配置中心
     initGlobalEscHandler(); // V3.0 阶段四：Esc 关闭最上层弹层
     initTabsAndHeader(); // V5.0 阶段二：Tab 初始态 + 顶部用户信息 + 草稿监听
 
