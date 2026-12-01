@@ -1,6 +1,6 @@
-# 核心 API 参考（v1.76.0）
+# 核心 API 参考（v1.77.0）
 
-> 完整路由以 `server.js` 启动日志为准（共 **31 条**）。V1.68 删 8、V1.69 删 6、V1.70 删 16（其中 `companies/delete` 于 V1.76 恢复）、V1.72 删 4 增 1、V1.73 删 14、V1.74 无路由变化、V1.75 删 3、V1.76 删 4 增 1（见文末「已删除接口」）。所有 `/api` 请求默认要求登录会话（白名单除外），并校验 `Host` / `Origin`；不再提供跨域 CORS 头，仅同源访问。
+> 完整路由以 `server.js` 启动日志为准（共 **31 条**，v1.77 无路由变化）。V1.68 删 8、V1.69 删 6、V1.70 删 16（其中 `companies/delete` 于 V1.76 恢复）、V1.72 删 4 增 1、V1.73 删 14、V1.74 无路由变化、V1.75 删 3、V1.76 删 4 增 1（见文末「已删除接口」）。所有 `/api` 请求默认要求登录会话（白名单除外），并校验 `Host` / `Origin`；不再提供跨域 CORS 头，仅同源访问。
 
 ## 鉴权 / 探活 / 配置
 
@@ -93,6 +93,13 @@
 - **代码清理**：`getVaultKey`/`encryptSecret`/`decryptSecret`/`maskKeyForDisplay`、`DEFAULT_LLM_CONFIG`、SSRF 校验块（`validateModelBaseUrl`/`resolveModelApiKey`）、`redactSecrets`/`requestChatCompletion`/`testModelConnection`/`getActiveModelConfig`、`toPublicModel`、前端模型弹窗与 `window.*` 导出。
 - **恢复接口**：`POST /api/companies/delete`（v1.70 误删后前端菜单一直在调用，长期报「接口不存在」）；权限沿用 `requireCompanyAccess`（越权 403 / 不存在 404），物理级联。
 - **保留**：`data/.vault-key` 与 `.env` 不动；前者仅用于解密历史备份。
+
+## v1.77 精简说明（无路由变化）
+
+- **路由/接口**：31 条不变；`GET /api/snapshots/detail` 的 `layers` 字段保持原样（单层 `SYSTEM`，内容取自 `final_prompt_content`）。
+- **数据层**：启动迁移 `[v1.77]` 删除 3 个冗余列 —— `snapshots.module_versions_json`（与 `final_prompt_content` 重复）、`snapshots.user_id` 与 `kb_items.user_id`（与项目所有者重复）。迁移前校验一致性（多层快照 / 归属不一致 / 孤儿记录），异常则跳过并告警；表 7 → **6**。
+- **迁移链**：删除 v1.68–v1.71 四段空转迁移；原地升级最低支持 **v1.72**，更早备份只能整库覆盖恢复。
+- **代码**：合并迁移备份/CSV 导出样板，删除 `requireProjectWritable`、`getSessionUser`、两个单行级联包装与 `assemblePrompt`；前端回滚逻辑收敛到既有编辑器助手。
 
 ## 历史删除（摘要）
 

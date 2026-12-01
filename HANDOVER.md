@@ -1,10 +1,10 @@
-# NewRock AI Workbench · 移交记录（v1.76.0 / 给新窗口）
+# NewRock AI Workbench · 移交记录（v1.77.0 / 给新窗口）
 
-> 更新：2026-12-02 ｜ 代码 = 生产 = **v1.76.0**（减法批次 9）｜ 依据：`Readme.md`、`UPDATE_v1.76.md`、`QA_REPORT_v1.76.md` 与当前代码。
+> 更新：2026-12-02 ｜ 代码 = **v1.77.0**（精简批次 10），生产重启后生效 ｜ 依据：`Readme.md`、`UPDATE_v1.77.md`、`QA_REPORT_v1.77.md` 与当前代码。
 
 ## 0. 一句话现状
 
-单机 Node.js + Express 5 + SQLite 的提示词/知识库/提交记录工作台；**单层账号、无团队、无公共只读、无公共 Key、无自动备份、无 AI 生成、无模型配置中心**（润色 v1.75 删、模型中心 v1.76 删）。表 **7** 张、路由 **31** 条、依赖 5 个、`server.js` 约 1.79k 行、服务端出站请求 **0**。
+单机 Node.js + Express 5 + SQLite 的提示词/知识库/提交记录工作台；**单层账号、无团队、无公共只读、无公共 Key、无自动备份、无 AI 生成、无模型配置中心**（润色 v1.75 删、模型中心 v1.76 删）。表 **6** 张、路由 **31** 条、依赖 5 个、`server.js` **1592 行**、服务端出站请求 **0**。
 
 ## 1. 接手前必须知道的 6 件事
 
@@ -19,15 +19,15 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | `1.76.0`（`/api/health`、启动 banner、`package.json` 三处一致） |
+| 版本 | `1.77.0`（`/api/health`、启动 banner、`package.json` 三处一致） |
 | 端口 | 默认 `127.0.0.1:3100`；`LAN_ACCESS=true` → `0.0.0.0:3100` |
 | 数据库 | `data/newrock.db`（WAL） |
 | 主密钥 / 会话密钥 | `data/.vault-key`（历史保留，不再读写）/ `data/.session-secret` |
-| 表 | `companies` `projects` `kb_items` `snapshots` `users` `project_pins` `company_pins` = **7** |
+| 表 | `companies` `projects` `kb_items` `snapshots` `users` `project_pins` `company_pins` = **7**（v1.77 仅删列：`snapshots.module_versions_json`、`kb_items/snapshots.user_id`） |
 | 路由 | **31** 条（启动日志逐条打印） |
 | 依赖 | bcryptjs / better-sqlite3 / dotenv / express / express-session = **5** |
-| 生产实例 | 由 `autostart/start-newrock-silent.vbs` 持久运行；health `1.76.0 / db_ok` |
-| Git | v1.75 = `79767e5`（已 push）；v1.76 feat/docs 提交后需再次 push |
+| 生产实例 | 由 `autostart/start-newrock-silent.vbs` 持久运行；health `1.77.0 / db_ok`（重启后） |
+| Git | v1.76 = `c53adb8`（本地，未 push）；v1.77 提交后需 push |
 
 ## 3. 版本演进（摘要）
 
@@ -48,12 +48,12 @@
 |---|---|
 | 常量 / 环境 / 会话密钥 | `server.js` 1–112 |
 | 备份（仅 `createDatabaseBackup`） | `server.js` 113–146 |
-| `initDb()`：建表 + v1.68→v1.76 迁移 | `server.js` 147–646 |
+| `initDb()`：建表 + v1.72→v1.77 迁移 | `server.js` 188–461 |
 | Express 中间件 + `sendJson`/`route()`（无 cors、JSON 10MB、Origin/Host 白名单） | `server.js` 697–930 |
 | 认证（登录/登出/me）+ 权限辅助 | `server.js` 932–1045 |
 | 账号接口（3 条）+ 立即备份 | `server.js` 1037–1107 |
 | 知识库 / 提交记录 / 客户-项目 / 克隆 / 启动 | `server.js` 1108–1786 |
-| 迁移实现（v1.68→v1.76） | `server.js` 147–646 |
+| 迁移实现（v1.72→v1.77） | `server.js` 188–461 |
 | 前端单文件 | `public/index.html`（约 3610 行：CSS ~810 / HTML ~180 / JS ~2.6k） |
 | 登录页 | `public/login.html`（约 364 行，无注册、无 panel 机制） |
 
@@ -100,7 +100,7 @@
 3. `.env` 的 `DEEPSEEK_API_KEY` 已废止（v1.76 起无代码读取）；`data/.vault-key` 仅用于解密历史备份。
 4. 旧 JSON 备份无法在 UI 恢复；`.db` 恢复需停服覆盖。
 5. 未做 HTTPS；会话 MemoryStore；默认密码不再提醒。
-6. `server.js` 仍单文件（约 1.79k 行），暂不拆分。
+6. `server.js` 仍单文件（1592 行），暂不拆分。
 
 ## 8. 后续批次建议
 

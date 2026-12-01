@@ -1,9 +1,9 @@
-# NewRock AI Workbench v1.76.0
+# NewRock AI Workbench v1.77.0
 
 企业级**提示词协作与资产管理平台**。纯 Node.js（Express 5）+ 原生前端构建，用于集中管理提示词、知识库与提交记录。数据通过 SQLite 本地存储；默认仅监听本机 `127.0.0.1:3100`，开启 `LAN_ACCESS` 后可让局域网内设备访问。
 
-> **版本说明**：当前代码为 **v1.76.0（减法批次 9）**——删除零消费的「模型配置中心」（4 接口 + `model_configs` 表 + AES/vault 代码 + 前端弹窗），并修复一级菜单（客户/行业）无法删除的缺陷（恢复 `POST /api/companies/delete`，物理级联）。
-> `package.json`、启动日志与 `/api/health` 统一为 `1.76.0`；各版完整说明见 `docs/versions/`。
+> **版本说明**：当前代码为 **v1.77.0（精简批次 10）**——功能零变化的前提下收敛代码：删除 180 行已空转的旧迁移、合并重复的备份/CSV 导出片段、统一权限与级联助手；数据层删除 3 个冗余列（`snapshots.module_versions_json`、`kb_items/snapshots.user_id`），表数仍为 7。
+> `package.json`、启动日志与 `/api/health` 统一为 `1.77.0`；各版完整说明见 `docs/versions/`。
 
 
 ---
@@ -128,6 +128,7 @@
 | **v1.74.0** | **减法批次 7** | 删除公共 Key 免费试用与兜底：只留本人私有 Key / 超管 `.env`；删 `users.trial_count`、`TRIAL_EXHAUSTED`、前端试用状态条与 8 处死代码 |
 | **v1.75.0** | **减法批次 8** | 删 AI 润色全链路（按钮/`polishLayer`/`/api/ai/polish`/`chatCompletion`/限流）；删 `auth/change-password`、`prompt/assemble` 两个零消费接口；删 `p-limit` 依赖与 15 处死代码/陈旧注释 |
 | **v1.76.0** | **减法批次 9** | 删零消费的模型配置中心（4 接口 + `model_configs` 表 + AES/vault 代码 + 前端弹窗；事件 59→54、路由 34→31）；恢复 `POST /api/companies/delete` 修复一级菜单「接口不存在」；出站 HTTP 请求 1→0 |
+| **v1.77.0** | **精简批次 10** | 功能零变化：删 180 行空转旧迁移（v1.68–v1.71）、合并 3 处备份与 2 处 CSV 导出样板、删 6 个冗余别名/包装；数据层删 3 个冗余列（表数不变，7 张）；`server.js` 1786→1592 行 |
 
 ---
 
@@ -252,9 +253,10 @@ SESSION_SECRET=
   - `snapshots` 补 `remark`；`eval_run_id` / `eval_pass` / `eval_score` 三列已于 v1.71 删除；
   - `projects` 补 `user_id`（v1.73 删 `context_json` / `is_public` / `public_scope` / `target_agent_id`）；
   - ~~`model_configs` 补齐动态路由所需列~~：v1.76 起改为直接 `DROP TABLE model_configs`；
+  - v1.77 删 `snapshots.module_versions_json`（与 `final_prompt_content` 重复）与 `kb_items/snapshots.user_id`（与项目所有者重复），迁移前校验一致性，异常则跳过；
   - 新建 `users` 等表，业务表补 `user_id`，旧数据归属超管（`teams` / `app_settings` 已于 v1.73 DROP）；
   - ~~历史明文模型 Key 自动加密~~：v1.76 随表删除一并移除；
-  - v1.68 删 `read_grants` / `project_grants` / `llm_usage` 与 3 个字段；v1.69 删 12 个软删列 + 4 索引 + 保留期配置；v1.70 `DROP TABLE audit_logs`；v1.71 删 7 个遗留列 + 4 张死表；v1.72 删 `kb_item_versions` 与 Q/A 三列；v1.73 删 `teams` / `app_settings` 与 11 列；v1.76 `DROP TABLE model_configs`（均事务内幂等）。
+  - v1.68 删 `read_grants` / `project_grants` / `llm_usage` 与 3 个字段；v1.69 删 12 个软删列 + 4 索引 + 保留期配置；v1.70 `DROP TABLE audit_logs`；v1.71 删 7 个遗留列 + 4 张死表；v1.72 删 `kb_item_versions` 与 Q/A 三列；v1.73 删 `teams` / `app_settings` 与 11 列；v1.76 `DROP TABLE model_configs`；v1.77 删 3 个冗余列（均事务内幂等）。
 - **留档**：每次破坏性迁移前自动生成 `data/backups/manual/pre-v<版本>-*.db`；v1.76 额外导出 `pre-v1.76-*-export/model_configs_*.csv`（Key 只写掩码）；更早版本见 `data/backups/manual/v1.7x-export/`。
 - **加密密钥（历史）**：v1.76 起库中已无加密 Key，`data/.vault-key` 不再被服务读写；仅在需要解密 v1.76 之前的备份时保留。
 
@@ -357,6 +359,7 @@ bash autostart/start-newrock.sh stop
 1. **评测/对话/模板/语境已彻底移除（v1.67→v1.71）**：前端入口、后端接口、`eval_runs` / `prompt_templates` 表与 `snapshots.eval_*` 列全部删除；不要恢复。`/api/gate/export` 不校验评测、导出头不含评测分。
 2. **变量/语境配置与模板库已移除**：前端不再有「插入变量」、语境卡片、变量高亮、模板应用入口；后端 `/api/context/*`、`/api/templates*` 已于 **v1.70 删除**，语境替换逻辑也随 v1.73 清理完毕。
 3. **`.vault-key` 仅对历史备份有用（v1.76）**：新库不再有加密 Key；如需解密 v1.76 之前的备份，请一并保留 `data/.vault-key`。
+4. **原地升级最低支持 v1.72（v1.77 起）**：v1.68–v1.71 的旧迁移已删除；更早备份请用「停服整库覆盖」恢复，不要走增量升级。
 4. **会话为内存存储**：重启服务后需重新登录；重置密码通过 `session_version` 立即失效。
 5. **账号不可禁用/删除**：v1.73 起只有「新建账号」与「重置密码」。
 6. **删除不可恢复（v1.69.0 产品决定）**：回收站已删除，公司/项目/知识条目/提交记录删除即物理删除并级联清理，没有撤销入口；重要数据请先备份或导出。
