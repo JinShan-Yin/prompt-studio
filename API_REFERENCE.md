@@ -1,6 +1,6 @@
-# 核心 API 参考（v1.75.0）
+# 核心 API 参考（v1.76.0）
 
-> 完整路由以 `server.js` 启动日志为准（共 **34 条**）。V1.68 删 8、V1.69 删 6、V1.70 删 16、V1.72 删 4 增 1、V1.73 删 14、V1.74 无路由变化、V1.75 删 3（见文末「已删除接口」）。所有 `/api` 请求默认要求登录会话（白名单除外），并校验 `Host` / `Origin`；不再提供跨域 CORS 头，仅同源访问。
+> 完整路由以 `server.js` 启动日志为准（共 **31 条**）。V1.68 删 8、V1.69 删 6、V1.70 删 16（其中 `companies/delete` 于 V1.76 恢复）、V1.72 删 4 增 1、V1.73 删 14、V1.74 无路由变化、V1.75 删 3、V1.76 删 4 增 1（见文末「已删除接口」）。所有 `/api` 请求默认要求登录会话（白名单除外），并校验 `Host` / `Origin`；不再提供跨域 CORS 头，仅同源访问。
 
 ## 鉴权 / 探活 / 配置
 
@@ -20,6 +20,7 @@
 ## 客户 / 项目 / 置顶
 
 - `GET /api/companies`、`POST /api/companies/create|update`（v1.73 起无 `category`）
+- `POST /api/companies/delete` `{id}`（v1.76 恢复；物理级联其下项目 → 知识库/提交记录/置顶 + 公司置顶，**不可恢复**；返回 `{projects,kb,snapshots,project_ids}`）
 - `GET /api/projects` → 每行含 `pinned`（v1.73 起无 `can_write/is_public/public_scope/target_agent_id/context_json`）
 - `POST /api/projects/create|update|delete`（delete 物理级联删除知识库/提交记录/置顶，**不可恢复**）
 - `POST /api/projects/clone` `{id,target_company_id?,name?,copy_mode?:'latest'|'all'|'none'}`
@@ -36,11 +37,6 @@
 - `POST /api/snapshots/create|delete`、`GET /api/snapshots/list|detail`
 - `POST /api/snapshots/update-remark` `{id,remark}`（空串=清空，≤200 字）
 - `GET /api/gate/export?snapshot_id=&format=txt|md`
-
-## 模型
-
-- `GET /api/models` → 每行 `{id,base_url,model_name,is_active,temperature,has_key,masked_key}`（v1.73 起无 `provider/display_name`）
-- `POST /api/models/save|delete|test`（`provider` 参数忽略；`base_url` / `model_name` 可省略，缺省官方端点与 `deepseek-chat`；Key 留空=保持原值，仅超管官方端点可用 `.env` 兜底）
 
 ## 权限与错误码
 
@@ -83,6 +79,20 @@
 | POST | `/api/prompt/assemble` | 前端 `getCurrentLayers()` 已能本地组装，仅 Diff 用过一次 |
 
 > 本次无数据库迁移、无表结构变更；`model_configs`、`data/.vault-key` 与模型测试接口原样保留（当前无业务消费方，v1.76 再评估）。
+
+## v1.76 删除说明（删 4 条路由 / 恢复 1 条）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/models` | 模型配置中心整体下线 |
+| POST | `/api/models/save` | 模型保存下线 |
+| POST | `/api/models/delete` | 模型删除下线 |
+| POST | `/api/models/test` | 唯一出站 LLM 请求下线（服务端出站 HTTP 现为 0） |
+
+- **数据层**：启动迁移 `DROP TABLE model_configs`（日志 `[v1.76]`），迁移前复制 `data/backups/manual/pre-v1.76-<stamp>.db` 并导出 `pre-v1.76-<stamp>-export/model_configs_*.csv`（`api_key` 只写掩码）；幂等，二次启动不再出现 `[v1.76]`。
+- **代码清理**：`getVaultKey`/`encryptSecret`/`decryptSecret`/`maskKeyForDisplay`、`DEFAULT_LLM_CONFIG`、SSRF 校验块（`validateModelBaseUrl`/`resolveModelApiKey`）、`redactSecrets`/`requestChatCompletion`/`testModelConnection`/`getActiveModelConfig`、`toPublicModel`、前端模型弹窗与 `window.*` 导出。
+- **恢复接口**：`POST /api/companies/delete`（v1.70 误删后前端菜单一直在调用，长期报「接口不存在」）；权限沿用 `requireCompanyAccess`（越权 403 / 不存在 404），物理级联。
+- **保留**：`data/.vault-key` 与 `.env` 不动；前者仅用于解密历史备份。
 
 ## 历史删除（摘要）
 

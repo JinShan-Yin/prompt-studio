@@ -1,9 +1,9 @@
-# NewRock AI Workbench v1.75.0
+# NewRock AI Workbench v1.76.0
 
 企业级**提示词协作与资产管理平台**。纯 Node.js（Express 5）+ 原生前端构建，用于集中管理提示词、知识库与提交记录。数据通过 SQLite 本地存储；默认仅监听本机 `127.0.0.1:3100`，开启 `LAN_ACCESS` 后可让局域网内设备访问。
 
-> **版本说明**：当前代码为 **v1.75.0（减法批次 8）**——彻底删除「AI 润色」及其 LLM 路由链路，同时下线三个零消费接口（`/api/ai/polish`、`/api/auth/change-password`、`/api/prompt/assemble`）并清理死代码。
-> `package.json`、启动日志与 `/api/health` 统一为 `1.75.0`；各版完整说明见 `docs/versions/`。
+> **版本说明**：当前代码为 **v1.76.0（减法批次 9）**——删除零消费的「模型配置中心」（4 接口 + `model_configs` 表 + AES/vault 代码 + 前端弹窗），并修复一级菜单（客户/行业）无法删除的缺陷（恢复 `POST /api/companies/delete`，物理级联）。
+> `package.json`、启动日志与 `/api/health` 统一为 `1.76.0`；各版完整说明见 `docs/versions/`。
 
 
 ---
@@ -11,7 +11,7 @@
 ## 目录
 
 - [功能特性](#功能特性)
-- [版本演进（v1.61 → v1.74）](#版本演进v161--v174)
+- [版本演进（v1.61 → v1.76）](#版本演进v161--v176)
 - [技术栈](#技术栈)
 - [快速开始](#快速开始)
 - [目录结构](#目录结构)
@@ -36,7 +36,7 @@
 - bcrypt 密码哈希；**无自助注册**（v1.73 删除注册接口与登录页注册入口）；默认密码可直接登录，不做改密提醒。
 - 数据按 `user_id` 做行级隔离：普通用户仅见本人数据，超管可见全部。
 - ~~审计日志（黑匣子）~~：**v1.70.0 已彻底移除**（表、接口、面板、写日志调用全部删除）；历史审计仅存 `data/backups/manual/v1.70-export/audit_logs_*.csv` 与数据库备份。
-- 模型配置中心仅用于保存/测试 Key；v1.75 起已无 AI 生成类功能调用它，普通用户不再需要配置 Key 才能使用工作台。
+- ~~模型配置中心~~：**v1.76.0 已彻底删除**（4 接口、`model_configs` 表、AES/vault 加密代码、前端弹窗）；工作台不再读取任何 API Key，`.env` 的 `DEEPSEEK_API_KEY` 已废止。
 
 ### 提示词工程
 
@@ -68,13 +68,11 @@
 - 项目级 ZIP 导出：`manifest.json` + 每条提交记录一个 `.txt`。
 - 导出接口：`GET /api/gate/export`（v1.67 起不再校验评测结果，所有提交记录均可导出；仍带 `no-store` 防缓存）。
 
-### 模型配置（保留，暂无业务消费方）
+### 模型配置（v1.76 已删除）
 
-- 模型配置中心（**v1.70.0 起只保留 DeepSeek**）：模型名（默认 `deepseek-chat`）、温度、API Key、激活开关；`provider` / 显示名称不再入库（v1.73 删列），`base_url` 仍可由接口覆盖（走 SSRF 校验）。
-- API Key 使用 **AES-256-GCM** 加密后落库（密钥在 `data/.vault-key`），前端只返回掩码（前 3 + 后 4）。
-- 连通性测试（20s 超时）、单用户单活模型；普通用户可用自己的 Key 测试，超管无 Key 时可用 `.env` 兜底。
-- `.env` 的 `DEEPSEEK_API_KEY` 作为「无激活模型」时的兜底，v1.73 起不再提供页面改写入口，直接编辑 `.env` 后重启生效。
-- 安全限制：非本机 Base URL 必须 HTTPS、禁止内网/链路本地地址；`.env` 真实 Key 只允许发送给 `api.deepseek.com`，自定义端点必须自带 Key。
+- **v1.76.0 起彻底下线**：`GET /api/models`、`POST /api/models/{save,delete,test}` 一律 404；`model_configs` 表已 `DROP`；AES-256-GCM 与 `getVaultKey`/`encryptSecret`/`decryptSecret` 代码全部删除。
+- 工作台已无任何出站 HTTP 请求，也不再读取 `.env` 的 `DEEPSEEK_API_KEY`（该变量已废止，可自行删除）。
+- `data/.vault-key` 文件保留：仅用于解密**历史备份**中的 `enc:v1:` Key，不再被运行中的服务读写。
 
 ### 兼容保留（无 UI）
 
@@ -108,7 +106,7 @@
 
 ---
 
-## 版本演进（v1.61 → v1.75）
+## 版本演进（v1.61 → v1.76）
 
 只保留结论；每版完整说明与回归记录见 `docs/versions/`。
 
@@ -129,6 +127,7 @@
 | **v1.73.0** | **减法批次 6** | 账号管理只留建号/重置；备份只留「立即备份」；删团队/角色/禁用/踢人/删号/移交、注册、JSON 备份导入导出、`.env` Key 入口、语境变量、公共参考只读；删 `teams`/`app_settings` 与 11 列、`cors` 依赖与 vendor 库 |
 | **v1.74.0** | **减法批次 7** | 删除公共 Key 免费试用与兜底：只留本人私有 Key / 超管 `.env`；删 `users.trial_count`、`TRIAL_EXHAUSTED`、前端试用状态条与 8 处死代码 |
 | **v1.75.0** | **减法批次 8** | 删 AI 润色全链路（按钮/`polishLayer`/`/api/ai/polish`/`chatCompletion`/限流）；删 `auth/change-password`、`prompt/assemble` 两个零消费接口；删 `p-limit` 依赖与 15 处死代码/陈旧注释 |
+| **v1.76.0** | **减法批次 9** | 删零消费的模型配置中心（4 接口 + `model_configs` 表 + AES/vault 代码 + 前端弹窗；事件 59→54、路由 34→31）；恢复 `POST /api/companies/delete` 修复一级菜单「接口不存在」；出站 HTTP 请求 1→0 |
 
 ---
 
@@ -160,7 +159,7 @@ npm install
 # 2. 创建配置文件
 cp .env.example .env
 # Windows: copy .env.example .env
-# 编辑 .env，填入 DEEPSEEK_API_KEY（没有真实 Key 时可先填占位值）
+# 按需编辑 .env（v1.76 起无需任何 API Key）
 
 # 3. 启动服务
 npm start
@@ -216,7 +215,6 @@ curl -I http://127.0.0.1:3100/               # 未登录 302 到登录页
 
 ```ini
 PORT=3100
-DEEPSEEK_API_KEY=sk-your_api_key_here
 # 局域网访问（默认 false，仅监听 127.0.0.1）
 LAN_ACCESS=false
 # 会话密钥（可选；留空自动生成并保存在 data/.session-secret）
@@ -238,12 +236,10 @@ SESSION_SECRET=
 4. 账号由管理员在「系统管理 → 账号管理」创建，无自助注册入口。
 5. 局域网为 **HTTP 明文**，仅用于可信内网；不要做公网端口映射。会话仍是内存存储，重启需重新登录。
 
-### API Key 与模型
+### API Key 与模型（v1.76 起不再需要）
 
-- 系统级 `.env` Key 作为测试兜底：v1.73 起无页面入口，直接编辑 `.env` 的 `DEEPSEEK_API_KEY` 后重启。
-- 普通用户可在模型配置中心保存自己的模型与 Key；Key 加密落库，页面只显示掩码。
-- v1.75 起没有 AI 生成功能（润色已删除），保存 Key 不再是使用工作台的前提。
-- 自定义/第三方 Base URL 必须自带 API Key，禁止回退系统 `.env` Key。
+- v1.76.0 起工作台完全离线运行：没有 AI 生成、没有模型配置中心，也不需要 `.env` 里的 `DEEPSEEK_API_KEY`。
+- 历史 Key 仅存在于旧备份中，可用保留的 `data/.vault-key` 解密；新库不再存储任何 Key。
 
 ---
 
@@ -255,12 +251,12 @@ SESSION_SECRET=
 - **启动迁移**（全部幂等，失败仅记录日志、不影响启动）：
   - `snapshots` 补 `remark`；`eval_run_id` / `eval_pass` / `eval_score` 三列已于 v1.71 删除；
   - `projects` 补 `user_id`（v1.73 删 `context_json` / `is_public` / `public_scope` / `target_agent_id`）；
-  - `model_configs` 补齐动态路由所需列（v1.73 删 `provider` / `display_name` / `max_context_length`）；
+  - ~~`model_configs` 补齐动态路由所需列~~：v1.76 起改为直接 `DROP TABLE model_configs`；
   - 新建 `users` 等表，业务表补 `user_id`，旧数据归属超管（`teams` / `app_settings` 已于 v1.73 DROP）；
-  - 历史明文模型 Key 自动加密；
-  - v1.68 删 `read_grants` / `project_grants` / `llm_usage` 与 3 个字段；v1.69 删 12 个软删列 + 4 索引 + 保留期配置；v1.70 `DROP TABLE audit_logs`；v1.71 删 7 个遗留列 + 4 张死表；v1.72 删 `kb_item_versions` 与 Q/A 三列；v1.73 删 `teams` / `app_settings` 与 11 列（均事务内幂等）。
-- **留档**：v1.73 迁移前自动生成 `data/backups/manual/pre-v1.73-*.db` 与 `v1.73-export/{teams,users,projects,model_configs,companies}_*.csv`；更早版本见 `data/backups/manual/v1.7x-export/`。
-- **加密密钥**：`data/.vault-key` 丢失后，数据库中已加密的模型 Key 将无法解密，迁移/换机时请与数据库一并保留。
+  - ~~历史明文模型 Key 自动加密~~：v1.76 随表删除一并移除；
+  - v1.68 删 `read_grants` / `project_grants` / `llm_usage` 与 3 个字段；v1.69 删 12 个软删列 + 4 索引 + 保留期配置；v1.70 `DROP TABLE audit_logs`；v1.71 删 7 个遗留列 + 4 张死表；v1.72 删 `kb_item_versions` 与 Q/A 三列；v1.73 删 `teams` / `app_settings` 与 11 列；v1.76 `DROP TABLE model_configs`（均事务内幂等）。
+- **留档**：每次破坏性迁移前自动生成 `data/backups/manual/pre-v<版本>-*.db`；v1.76 额外导出 `pre-v1.76-*-export/model_configs_*.csv`（Key 只写掩码）；更早版本见 `data/backups/manual/v1.7x-export/`。
+- **加密密钥（历史）**：v1.76 起库中已无加密 Key，`data/.vault-key` 不再被服务读写；仅在需要解密 v1.76 之前的备份时保留。
 
 ---
 
@@ -325,8 +321,7 @@ bash autostart/start-newrock.sh stop
 | 账号 / 备份 | `GET /api/admin/users`、`POST /api/admin/users/create`、`POST /api/admin/users/reset-password`、`POST /api/admin/backups/run`（均仅超管） |
 | 知识库 | `POST /api/kb/import`（一文件一条，≤64KB）、`/update`、`/delete`；`GET /api/kb/list`（搜 title/content）、`/export` |
 | 提示词 / 快照 | `POST /api/snapshots/create`、`/delete`、`/update-remark`（v1.65）；`GET /api/snapshots/list`、`/detail`、`/api/gate/export` |
-| 客户 / 项目 | `GET/POST /api/companies*`（无 delete）、`/api/projects*`、`POST /api/projects/clone`（支持 `target_company_id` / `copy_mode`）、`/api/projects/pin`、`/api/companies/pin` |
-| 模型 | `GET /api/models`、`POST /api/models/save`、`/delete`、`/test`（仅 DeepSeek） |
+| 客户 / 项目 | `GET/POST /api/companies*`（含 `POST /api/companies/delete`，物理级联）、`/api/projects*`、`POST /api/projects/clone`（支持 `target_company_id` / `copy_mode`）、`/api/projects/pin`、`/api/companies/pin` |
 
 > `API_REFERENCE.md` 为精简版；完整路由、参数与返回结构以 `server.js` 与启动日志为准。
 
@@ -339,8 +334,8 @@ bash autostart/start-newrock.sh stop
 - **登录限流**：同一 IP + 账号 10 分钟内失败 10 次即 429；重置密码后旧会话立即失效。
 - **密码安全**：bcrypt 哈希存储，不保存明文；登录/重置均走统一校验（v1.75 起删除了无 UI 的改密接口）。
 - **数据隔离**：业务查询按 `user_id` + 角色过滤；越权返回 403、不存在返回 404。
-- **密钥加密**：模型 API Key 使用 AES-256-GCM 加密落库，`data/.vault-key` 权限 0600；前端只展示掩码，保存时留空或含 `*` 表示保持原值。
-- **防 SSRF / Key 外泄**：非本机 Base URL 必须 HTTPS，禁止内网/链路本地地址；`.env` 真实 Key 只允许注入 `api.deepseek.com`。
+- **无密钥存储（v1.76）**：库中不再保存任何 API Key，AES/vault 代码已删除；`data/.vault-key` 仅为历史备份保留。
+- **无出站请求（v1.76）**：服务端不再发起任何外部 HTTP 请求，SSRF 面随模型配置中心一并移除。
 - **防 XSS**：动态 HTML 统一 `escapeHtml`；v1.73 起不再内置 Markdown 渲染库，正文按纯文本处理。
 - **删除不可恢复**：v1.69 起公司/项目/知识条目/提交记录为物理删除 + 级联；v1.70 起 `audit_logs` 表已 DROP，不再记录操作审计（如需追溯请依赖数据库备份）。
 - **响应头**：`X-Frame-Options: DENY`、`Content-Security-Policy: frame-ancestors 'none'`、`X-Content-Type-Options: nosniff`。
@@ -361,7 +356,7 @@ bash autostart/start-newrock.sh stop
 
 1. **评测/对话/模板/语境已彻底移除（v1.67→v1.71）**：前端入口、后端接口、`eval_runs` / `prompt_templates` 表与 `snapshots.eval_*` 列全部删除；不要恢复。`/api/gate/export` 不校验评测、导出头不含评测分。
 2. **变量/语境配置与模板库已移除**：前端不再有「插入变量」、语境卡片、变量高亮、模板应用入口；后端 `/api/context/*`、`/api/templates*` 已于 **v1.70 删除**，语境替换逻辑也随 v1.73 清理完毕。
-3. **全量备份中的模型 Key 依赖本机主密钥**：`model_configs.api_key` 由 `data/.vault-key` 加密；跨机恢复时需同时复制该文件，否则导入后这些 Key 无法解密（界面会提示，需重新填写）。
+3. **`.vault-key` 仅对历史备份有用（v1.76）**：新库不再有加密 Key；如需解密 v1.76 之前的备份，请一并保留 `data/.vault-key`。
 4. **会话为内存存储**：重启服务后需重新登录；重置密码通过 `session_version` 立即失效。
 5. **账号不可禁用/删除**：v1.73 起只有「新建账号」与「重置密码」。
 6. **删除不可恢复（v1.69.0 产品决定）**：回收站已删除，公司/项目/知识条目/提交记录删除即物理删除并级联清理，没有撤销入口；重要数据请先备份或导出。
@@ -396,7 +391,7 @@ taskkill /PID <PID> /F
 会话使用 `express-session` 内存存储，不持久化；这是预期行为。
 
 **Q：大模型报 401 / 无可用 Key？**
-v1.75 起工作台已没有 AI 生成功能（润色已删除）；「模型配置中心」只用于保存/测试自己的 Key。超管也可编辑 `.env` 的 `DEEPSEEK_API_KEY` 作为测试兜底。
+v1.76 起工作台不再需要任何 Key：AI 润色与模型配置中心均已删除，服务端不发起任何外部请求；`.env` 中的 `DEEPSEEK_API_KEY` 已废止。
 
 **Q：备份怎么恢复？**
 v1.73 起只有手动 `.db` 备份：停服 → 用 `data/backups/auto/*.db`（或 `manual/pre-v1.73-*.db`）覆盖 `data/newrock.db`，删掉 `-wal`/`-shm` → 重启。JSON 导入/导出已下线。

@@ -1,16 +1,16 @@
-# NewRock AI Workbench · 移交记录（v1.75.0 / 给新窗口）
+# NewRock AI Workbench · 移交记录（v1.76.0 / 给新窗口）
 
-> 更新：2026-11-28 ｜ 代码 = 生产 = **v1.75.0**（减法批次 8）｜ 依据：`Readme.md`、`UPDATE_v1.75.md`、`QA_REPORT_v1.75.md` 与当前代码。
+> 更新：2026-12-02 ｜ 代码 = 生产 = **v1.76.0**（减法批次 9）｜ 依据：`Readme.md`、`UPDATE_v1.76.md`、`QA_REPORT_v1.76.md` 与当前代码。
 
 ## 0. 一句话现状
 
-单机 Node.js + Express 5 + SQLite 的提示词/知识库/提交记录工作台；**单层账号、无团队、无公共只读、无公共 Key、无自动备份、无 AI 生成功能**（润色已于 v1.75 删除）。表 8 张、路由 34 条、依赖 5 个、`server.js` 约 2.1k 行。
+单机 Node.js + Express 5 + SQLite 的提示词/知识库/提交记录工作台；**单层账号、无团队、无公共只读、无公共 Key、无自动备份、无 AI 生成、无模型配置中心**（润色 v1.75 删、模型中心 v1.76 删）。表 **7** 张、路由 **31** 条、依赖 5 个、`server.js` 约 1.79k 行、服务端出站请求 **0**。
 
 ## 1. 接手前必须知道的 6 件事
 
-1. **删除不可恢复**：项目 / 知识条目 / 提交记录 = 物理删除 + 级联，无回收站。
+1. **删除不可恢复**：客户/行业 / 项目 / 知识条目 / 提交记录 = 物理删除 + 级联，无回收站（客户删除会级联其下全部项目，v1.76 恢复该接口）。
 2. **v1.73 删掉了团队、角色、禁用、踢人、删号、项目移交**；账号只能在「系统管理 → 账号管理」新建 / 重置密码。
-3. **v1.75 删掉了 AI 润色**：前端按钮与 `polishLayer`、后端 `/api/ai/polish`、`chatCompletion`、LLM 限流全部拆除；工作台不再调用任何大模型，模型配置中心仅保留「保存 / 测试 Key」。
+3. **v1.75 删 AI 润色、v1.76 删模型配置中心**：`/api/models*` 4 条路由 404、`model_configs` 表 DROP、AES/vault 代码删净；工作台不再调用任何大模型，也不读取任何 API Key（`.env` 的 `DEEPSEEK_API_KEY` 已废止）。
 4. **备份只剩手动**「立即备份」（`data/backups/auto/*.db`），不再自动备份、不自动清理；恢复 = 停服覆盖。
 5. 会话是 MemoryStore，**重启即全员重登**；局域网 HTTP 明文，仅可信内网。
 6. 迁移是幂等 + 事务内 + 迁移前留档；但 **DROP 不可逆**，动生产前先复制 `data/newrock.db`。
@@ -19,15 +19,15 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | `1.75.0`（`/api/health`、启动 banner、`package.json` 三处一致） |
+| 版本 | `1.76.0`（`/api/health`、启动 banner、`package.json` 三处一致） |
 | 端口 | 默认 `127.0.0.1:3100`；`LAN_ACCESS=true` → `0.0.0.0:3100` |
 | 数据库 | `data/newrock.db`（WAL） |
-| 主密钥 / 会话密钥 | `data/.vault-key` / `data/.session-secret` |
-| 表 | `model_configs` `companies` `projects` `kb_items` `snapshots` `users` `project_pins` `company_pins` = **8** |
-| 路由 | **34** 条（启动日志逐条打印） |
+| 主密钥 / 会话密钥 | `data/.vault-key`（历史保留，不再读写）/ `data/.session-secret` |
+| 表 | `companies` `projects` `kb_items` `snapshots` `users` `project_pins` `company_pins` = **7** |
+| 路由 | **31** 条（启动日志逐条打印） |
 | 依赖 | bcryptjs / better-sqlite3 / dotenv / express / express-session = **5** |
-| 生产实例 | 由 `autostart/start-newrock-silent.vbs` 持久运行；health `1.75.0 / db_ok` |
-| Git | `91cb974`（v1.74 docs，已 push 到 origin/main）；v1.75 feat/docs 提交后需再次 push |
+| 生产实例 | 由 `autostart/start-newrock-silent.vbs` 持久运行；health `1.76.0 / db_ok` |
+| Git | v1.75 = `79767e5`（已 push）；v1.76 feat/docs 提交后需再次 push |
 
 ## 3. 版本演进（摘要）
 
@@ -40,21 +40,21 @@
 | v1.73 | 账号收敛、备份收敛、删团队/角色/禁用/踢人/删号/移交/注册/JSON 备份/`.env` Key 入口/语境变量/公共只读 |
 | v1.74 | 删公共 Key 免费试用与兜底：只留本人私有 Key / 超管 `.env`；删 `users.trial_count` |
 | **v1.75** | 删 AI 润色全链路与 `p-limit`；删 `auth/change-password`、`prompt/assemble`；清 15 处死代码/陈旧注释 |
+| **v1.76** | 删模型配置中心（4 接口 + 表 + vault 代码 + 弹窗）；恢复 `POST /api/companies/delete` 修复一级菜单「接口不存在」 |
 
 ## 4. 代码地图
 
 | 区域 | 位置 |
 |---|---|
-| 常量 / 环境 / 加密 / 会话密钥 | `server.js` 1–170 |
-| 备份（仅 `createDatabaseBackup`） | `server.js` 165–195 |
-| `initDb()`：建表 + v1.68→v1.74 迁移 | `server.js` 235–710 |
-| 模型连通性测试（`/api/models/test`） | `server.js` 740–900 |
-| Express 中间件（无 cors、JSON 10MB、Origin/Host 白名单） | `server.js` 900–1010 |
-| 认证（登录/登出/me）+ 权限辅助 | `server.js` 1080–1200 |
-| 账号接口（3 条）+ 立即备份 | `server.js` 1200–1300 |
-| 知识库 / 提交记录 / 项目 / 公司 / 模型 / 克隆 | `server.js` 1300–1950 |
-| 迁移实现 | `server.js` 600–710 |
-| 前端单文件 | `public/index.html`（约 3994 行：CSS ~850 / HTML ~230 / JS ~2.9k） |
+| 常量 / 环境 / 会话密钥 | `server.js` 1–112 |
+| 备份（仅 `createDatabaseBackup`） | `server.js` 113–146 |
+| `initDb()`：建表 + v1.68→v1.76 迁移 | `server.js` 147–646 |
+| Express 中间件 + `sendJson`/`route()`（无 cors、JSON 10MB、Origin/Host 白名单） | `server.js` 697–930 |
+| 认证（登录/登出/me）+ 权限辅助 | `server.js` 932–1045 |
+| 账号接口（3 条）+ 立即备份 | `server.js` 1037–1107 |
+| 知识库 / 提交记录 / 客户-项目 / 克隆 / 启动 | `server.js` 1108–1786 |
+| 迁移实现（v1.68→v1.76） | `server.js` 147–646 |
+| 前端单文件 | `public/index.html`（约 3610 行：CSS ~810 / HTML ~180 / JS ~2.6k） |
 | 登录页 | `public/login.html`（约 364 行，无注册、无 panel 机制） |
 
 ## 5. 开发红线
@@ -74,7 +74,7 @@
 - 业务 SQL 必须带 `user_id` 过滤；超管可见全部，普通用户只看本人。
 - 越权 403、不存在 404、删除后 404。
 - 账号角色只有 `superadmin` / `user`；`POST /api/admin/users/create` 固定写 `user`。
-- LLM：v1.75 起无 AI 生成功能；只有 `/api/models/test` 会发一次连通性请求，禁止恢复润色 / 公共 Key / 试用计数。
+- LLM：v1.76 起服务端**零出站请求**；禁止恢复润色 / 模型配置中心 / 公共 Key / 试用计数。
 
 ### 5.4 网络
 - 只认字面 IP + localhost；拒绝任意域名（防 DNS rebinding）；`LAN_ACCESS` 只放行 RFC1918 / ULA / 链路本地。
@@ -85,34 +85,35 @@
 | 项 | 命令 / 说明 |
 |---|---|
 | 语法 | `node --check server.js`；`.qa-test/check-html.mjs` → errors 0 |
-| 后端冒烟 | `node scripts/smoke-v1.65.mjs` → **120/120**（v1.75 基线） |
-| 页面回归 | `.qa-test\run-dom.ps1` → **125/125**（需先 `npm i --no-save jsdom`，并删 `.qa-test/data`） |
-| 事件清单 | `node scripts/qa-button-inventory.mjs` → **59** |
+| 后端冒烟 | `node scripts/smoke-v1.65.mjs` → **120/120**（v1.76 基线，含 4 条模型接口 404 与客户级联删除） |
+| 页面回归 | `.qa-test\run-dom.ps1` → **118/118**（需先 `npm i --no-save jsdom`，并删 `.qa-test/data`） |
+| 事件清单 | `node scripts/qa-button-inventory.mjs` → **54** |
 | 文案守卫 | `node scripts/qa-wording.mjs` → 白名单外 **0**（「快照」31 行均在备份域） |
-| 迁移 | `.qa-test/quick-v174.mjs`（隔离 3102 全量自检 **29** 项；v1.75 无迁移） |
-| 迁移幂等 | 同一隔离库启动两遍：第二次 `[v1.74]` 日志 0 行 |
+| 迁移 | `.qa-test/quick-v176.mjs`（隔离 3102 全量自检；v1.76 有 `DROP TABLE model_configs`） |
+| 迁移幂等 | 同一隔离库启动两遍：第二次 `[v1.76]` 日志 0 行 |
 | 真实浏览器 | `.qa-test/shot-kb-modal-v172.mjs`（headless Edge + CDP，只读探测 3100） |
 
 ## 7. 已知限制
 
-1. v1.71→v1.74 的删表删列不可逆；留档在 `data/backups/manual/`（`pre-v1.72-*.db`、`pre-v1.73-*.db`、`pre-v1.74-*.db`、`v1.72-export/`、`v1.73-export/`）。
+1. v1.71→v1.76 的删表删列不可逆；留档在 `data/backups/manual/`（`pre-v1.72-*.db` ~ `pre-v1.76-*.db` 与各版 `*-export/`）。
 2. 无自动备份：忘记点「立即备份」就没有当日备份；建议每周手动点一次。
-3. `.env` Key 只能手工编辑；v1.75 起模型配置中心仅用于保存/测试 Key，无业务消费方（v1.76 评估删除）。
+3. `.env` 的 `DEEPSEEK_API_KEY` 已废止（v1.76 起无代码读取）；`data/.vault-key` 仅用于解密历史备份。
 4. 旧 JSON 备份无法在 UI 恢复；`.db` 恢复需停服覆盖。
 5. 未做 HTTPS；会话 MemoryStore；默认密码不再提醒。
-6. `server.js` 仍单文件（约 2.1k 行），暂不拆分。
+6. `server.js` 仍单文件（约 1.79k 行），暂不拆分。
 
 ## 8. 后续批次建议
 
-- v1.76 候选：删除模型配置中心（4 接口 + `model_configs` 表 + AES/vault 代码 + 前端弹窗），需 `DROP TABLE` 迁移与备份；`.vault-key` 文件保留。
+- v1.77 候选：共享类名轻量改名（`.model-close-btn` → `.modal-close-btn`、`.model-test-result` → `.form-hint`，影响 5 个弹窗，需同步 DOM 回归）。
+- 可选：`snapshots.module_versions_json` 与 `final_prompt_content` 重复，评估删列（破坏性迁移，谨慎）。
 - 只做减法与修复：清理 `data/backups/manual` 历史 CSV、继续收敛 `docs/versions`。
 - 明确不做：恢复团队/角色/评测/审计/回收站、公共 Key 试用、AI 润色、JSON 备份导入、自动备份、会话持久化、HTTPS、品牌改名。
 
 ## 9. 新窗口接管步骤
 
 1. `cd D:\prompt-studio`；`git status` 确认干净；`node --check server.js`。
-2. `npm start`（或双击 `autostart/start-newrock-silent.vbs`）；`curl http://127.0.0.1:3100/api/health` 应返回 `1.75.0 / db_ok`。
-3. 看启动日志：`已注册 API 路由: 34 条`；v1.75 无数据库迁移日志。
+2. `npm start`（或双击 `autostart/start-newrock-silent.vbs`）；`curl http://127.0.0.1:3100/api/health` 应返回 `1.76.0 / db_ok`。
+3. 看启动日志：`已注册 API 路由: 31 条`；已升级过的库无 `[v1.76]` 迁移日志。
 4. 跑冒烟 + DOM 回归，基线见 §6。
 5. 改代码前先读 `Readme.md` 的「开发红线」与本节。
 
