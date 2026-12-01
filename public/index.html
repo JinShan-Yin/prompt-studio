@@ -2501,46 +2501,14 @@
           showToast('该提交记录不属于当前项目，已取消回滚');
           return;
         }
-        const layers = d.data.layers;
-        if (!Array.isArray(layers) || layers.length === 0) {
+        const layers = Array.isArray(d.data.layers) ? d.data.layers : [];
+        if (layers.length === 0) {
           showToast('该提交记录没有可回滚的层内容');
           return;
         }
-        const byLayer = {};
-        layers.forEach((item) => {
-          if (item && item.layer) byLayer[String(item.layer).toUpperCase()] = item.content;
-        });
-        const setEditorValue = (elId, content) => {
-          const el = document.getElementById(elId);
-          if (!el) return;
-          const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
-          setter.call(el, content == null ? '' : String(content));
-          // 触发 input 事件：同步更新镜像高亮层、自动撑高与 Token 统计（50ms 防抖）
-          el.dispatchEvent(new Event('input', { bubbles: true }));
-          // 强制回到顶部，确保回滚内容从头显示、光标不错位
-          el.scrollTop = 0;
-          const mirror = document.getElementById('mirror-' + elId.replace('val-', ''));
-          if (mirror) mirror.scrollTop = 0;
-        };
-        // v1.60：优先回滚单层 SYSTEM；旧三层快照则按迁移规则合并后写回
-        let systemContent = '';
-        if (byLayer.SYSTEM != null) {
-          systemContent = byLayer.SYSTEM;
-        } else {
-          // 与后端迁移规则一致：内容已自带标题则不重复添加
-          const buildBlock = (raw, title) => {
-            const text = String(raw == null ? '' : raw).trim();
-            if (!text) return '';
-            return text.startsWith(title) ? text : title + '\n' + text;
-          };
-          const parts = [
-            buildBlock(byLayer.L0, '【L0 全局安全基座】'),
-            buildBlock(byLayer.L1, '【L1 语音基座】'),
-            buildBlock(byLayer.L3, '【L3 项目专属话术】'),
-          ].filter(Boolean);
-          systemContent = parts.join('\n\n');
-        }
-        setEditorValue('val-system', systemContent);
+        // v1.77：快照只保存单层 SYSTEM 正文，复用统一的编辑器写入助手
+        const systemLayer = layers.find((item) => item && String(item.layer || '').toUpperCase() === 'SYSTEM') || layers[0];
+        setEditorLayerValues({ SYSTEM: systemLayer && systemLayer.content != null ? systemLayer.content : '' });
         // 再主动全量刷新一次，确保初始化/赋值后的镜像与统计一定是最新的
         if (typeof window.refreshAllEditorMirrors === 'function') window.refreshAllEditorMirrors();
         if (typeof window.updateEditorStats === 'function') window.updateEditorStats();
@@ -3320,17 +3288,15 @@
 
     /** 写入系统提示词并统一派发 input 事件（刷新镜像高亮/撑高/Token 统计） */
     function setEditorLayerValues(values) {
+      const el = document.getElementById('val-system');
+      if (!el) return;
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
-      ['SYSTEM'].forEach((layer) => {
-        const el = document.getElementById('val-' + layer.toLowerCase());
-        if (!el) return;
-        setter.call(el, values[layer] == null ? '' : String(values[layer]));
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        // 强制回到顶部，确保内容从头显示、光标/滚动不错位
-        el.scrollTop = 0;
-        const mirror = document.getElementById('mirror-' + layer.toLowerCase());
-        if (mirror) mirror.scrollTop = 0;
-      });
+      setter.call(el, values.SYSTEM == null ? '' : String(values.SYSTEM));
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      // 强制回到顶部，确保内容从头显示、光标/滚动不错位
+      el.scrollTop = 0;
+      const mirror = document.getElementById('mirror-system');
+      if (mirror) mirror.scrollTop = 0;
     }
     window.setEditorLayerValues = setEditorLayerValues;
 

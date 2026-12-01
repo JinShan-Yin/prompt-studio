@@ -30,7 +30,7 @@ import { execSync } from 'child_process';
 // 一、常量与运行环境
 // ============================================================
 
-const APP_VERSION = '1.76.0';
+const APP_VERSION = '1.77.0';
 const PORT = Number(process.env.PORT) || 3100;
 /** v1.72：知识库单条正文上限（字节），超出要求拆分后再上传 */
 const KB_IMPORT_MAX_BYTES = 64 * 1024;
@@ -144,6 +144,47 @@ async function createDatabaseBackup() {
 // 二、数据库初始化（内联原 plugins/db.js，保持表结构与幂等迁移）
 // ============================================================
 
+// ============================================================
+// 迁移公共工具（v1.77：收敛 v1.72/v1.73/v1.74/v1.76 的重复片段）
+// ============================================================
+/** 迁移前落盘：checkpoint 后复制 .db（含 -wal）；失败只告警，返回留档目录与时间戳 */
+function backupDbBeforeMigration(database, fileTag, logTag) {
+  const dir = path.join(DATA_DIR, 'backups', 'manual');
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+  const tag = logTag || fileTag;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    database.pragma('wal_checkpoint(TRUNCATE)');
+    const dest = path.join(dir, fileTag + '-' + stamp + '.db');
+    fs.copyFileSync(DB_PATH, dest);
+    const walSide = DB_PATH + '-wal';
+    if (fs.existsSync(walSide)) {
+      try { if (fs.statSync(walSide).size > 0) fs.copyFileSync(walSide, dest + '-wal'); } catch (e) { /* ignore */ }
+    }
+    console.log('[' + tag + '] 迁移前数据库副本:', dest);
+  } catch (e) {
+    console.warn('[' + tag + '] 迁移前副本失败（继续迁移）:', e.message);
+  }
+  return { dir, stamp };
+}
+
+/** 整表导出 CSV 留档；maskColumns 中的列只写 ***masked***（不落明文） */
+function exportTableCsv(database, dir, table, stamp, logTag, maskColumns) {
+  try {
+    if (!database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)) return;
+    const rows = database.prepare('SELECT * FROM ' + table).all();
+    const columns = database.prepare('PRAGMA table_info(' + table + ')').all().map((c) => c.name);
+    const masks = new Set(maskColumns || []);
+    const cell = (v) => { const t = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    const csv = [columns.join(',')].concat(rows.map((row) => columns.map((column) => cell(masks.has(column) && row[column] ? '***masked***' : row[column])).join(','))).join('\n');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, table + '_' + stamp + '.csv'), csv, 'utf8');
+    console.log('[' + logTag + '] 已导出留档 CSV:', table + '_' + stamp + '.csv（' + rows.length + ' 行）');
+  } catch (e) {
+    console.warn('[' + logTag + '] 导出留档 CSV 失败（继续迁移）:', e.message);
+  }
+}
+
 function initDb() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   const database = new Database(DB_PATH);
@@ -155,8 +196,8 @@ function initDb() {
   database.exec(`
     CREATE TABLE IF NOT EXISTS companies ( id TEXT PRIMARY KEY, name TEXT NOT NULL );
     CREATE TABLE IF NOT EXISTS projects ( id TEXT PRIMARY KEY, company_id TEXT, name TEXT NOT NULL );
-    CREATE TABLE IF NOT EXISTS kb_items ( id TEXT PRIMARY KEY, project_id TEXT, title TEXT DEFAULT '', content TEXT DEFAULT '', user_id TEXT );
-    CREATE TABLE IF NOT EXISTS snapshots ( id TEXT PRIMARY KEY, project_id TEXT, module_versions_json TEXT, final_prompt_content TEXT, created_at TEXT );
+    CREATE TABLE IF NOT EXISTS kb_items ( id TEXT PRIMARY KEY, project_id TEXT, title TEXT DEFAULT '', content TEXT DEFAULT '' );
+    CREATE TABLE IF NOT EXISTS snapshots ( id TEXT PRIMARY KEY, project_id TEXT, final_prompt_content TEXT, created_at TEXT );
   `);
 
   // v1.60 重构：snapshots 缺 remark（版本备注）时安全补列。先 PRAGMA 确认无该列再 ALTER，整段 try/catch 防重复执行崩溃
@@ -197,7 +238,7 @@ function initDb() {
       }
     };
     // 所有业务表加 user_id（旧数据统一归属 admin）
-    const V5_BUSINESS_TABLES = ['companies', 'projects', 'kb_items', 'snapshots'];
+    const V5_BUSINESS_TABLES = ['companies', 'projects'];
     for (const table of V5_BUSINESS_TABLES) addColumnIfMissing(table, 'user_id', 'TEXT');
     // V1.62：账号治理（v1.73：status 列已删除）
     addColumnIfMissing('users', 'session_version', 'INTEGER DEFAULT 1');
@@ -242,186 +283,6 @@ function initDb() {
   }
 
   // ============================================================
-  // v1.68：轻量化批次 1 —— 彻底删除功能权限 / 只读授权 / 用量看板
-  // 破坏性迁移：事务内删表/删列，升级前必须先备份 data/newrock.db（含 -wal/-shm）
-  // ============================================================
-  try {
-    const hasTable = (name) => !!database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
-    const hasColumn = (table, column) => {
-      try { return database.prepare('PRAGMA table_info(' + table + ')').all().some((c) => c.name === column); } catch (e) { return false; }
-    };
-    const dropped = [];
-    database.transaction(() => {
-      for (const table of ['read_grants', 'project_grants', 'llm_usage']) {
-        if (hasTable(table)) { database.exec('DROP TABLE IF EXISTS ' + table + ';'); dropped.push(table); }
-      }
-      if (hasColumn('users', 'feature_overrides')) {
-        database.exec('ALTER TABLE users DROP COLUMN feature_overrides;');
-        dropped.push('users.feature_overrides');
-      }
-      for (const column of ['price_input_per_m', 'price_output_per_m']) {
-        if (hasColumn('model_configs', column)) {
-          database.exec('ALTER TABLE model_configs DROP COLUMN ' + column + ';');
-          dropped.push('model_configs.' + column);
-        }
-      }
-      try { database.prepare("DELETE FROM app_settings WHERE key = 'feature_matrix' OR key LIKE 'usage_alert_%'").run(); } catch (e) { /* v1.73 起该表可能已删除 */ }
-    })();
-    if (dropped.length > 0) console.log('[v1.68] 已删除表/列:', dropped.join(', '));
-    console.log('[v1.68] 数据库升级完成（移除功能权限/只读授权/用量看板）');
-  } catch (e) {
-    console.error('[v1.68] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
-  }
-
-  // ============================================================
-  // v1.69：轻量化批次 2 —— 彻底删除回收站（软删除 → 物理删除 + 级联）
-  // 破坏性迁移：先物理清理历史软删数据（子 → 父），再删 12 个软删列 + 4 索引 + 保留期配置
-  // 升级前必须先备份 data/newrock.db（含 -wal/-shm）
-  // ============================================================
-  try {
-    const hasColumn69 = (table, column) => {
-      try { return database.prepare('PRAGMA table_info(' + table + ')').all().some((c) => c.name === column); } catch (e) { return false; }
-    };
-    const dropped69 = [];
-    const softFilter = "COALESCE(deleted_at, '') <> ''";
-    database.transaction(() => {
-      // 1) 历史软删数据物理删除（按 提交记录 → 知识库 → 项目 → 公司 级联顺序，避免删列后数据「复活」）
-      if (hasColumn69('snapshots', 'deleted_at')) {
-        database.prepare('DELETE FROM snapshots WHERE ' + softFilter).run();
-      }
-      if (hasColumn69('kb_items', 'deleted_at')) {
-        database.prepare('DELETE FROM kb_items WHERE ' + softFilter).run();
-      }
-      if (hasColumn69('projects', 'deleted_at')) {
-        const projFilter = 'project_id IN (SELECT id FROM projects WHERE ' + softFilter + ')';
-        database.prepare('DELETE FROM kb_items WHERE ' + projFilter).run();
-        database.prepare('DELETE FROM snapshots WHERE ' + projFilter).run();
-        database.prepare('DELETE FROM project_pins WHERE ' + projFilter).run();
-        database.prepare('DELETE FROM projects WHERE ' + softFilter).run();
-      }
-      if (hasColumn69('companies', 'deleted_at')) {
-        const compProjects = 'SELECT id FROM projects WHERE company_id IN (SELECT id FROM companies WHERE ' + softFilter + ')';
-        database.prepare('DELETE FROM kb_items WHERE project_id IN (' + compProjects + ')').run();
-        database.prepare('DELETE FROM snapshots WHERE project_id IN (' + compProjects + ')').run();
-        database.prepare('DELETE FROM project_pins WHERE project_id IN (' + compProjects + ')').run();
-        database.prepare('DELETE FROM projects WHERE company_id IN (SELECT id FROM companies WHERE ' + softFilter + ')').run();
-        database.prepare('DELETE FROM company_pins WHERE company_id IN (SELECT id FROM companies WHERE ' + softFilter + ')').run();
-        database.prepare('DELETE FROM companies WHERE ' + softFilter).run();
-      }
-      // 2) 先删 4 个软删索引（SQLite 不允许删除被索引引用的列）
-      for (const idx of ['idx_companies_deleted', 'idx_projects_deleted', 'idx_kb_items_deleted', 'idx_snapshots_deleted']) {
-        database.exec('DROP INDEX IF EXISTS ' + idx);
-      }
-      // 3) 删 12 个软删列
-      for (const table of ['companies', 'projects', 'kb_items', 'snapshots']) {
-        for (const column of ['deleted_at', 'deleted_by', 'deleted_batch']) {
-          if (hasColumn69(table, column)) {
-            database.exec('ALTER TABLE ' + table + ' DROP COLUMN ' + column + ';');
-            dropped69.push(table + '.' + column);
-          }
-        }
-      }
-      // 4) 删除回收站保留期配置
-      try { database.prepare("DELETE FROM app_settings WHERE key = 'recycle_retention_days'").run(); } catch (e) { /* v1.73 起该表可能已删除 */ }
-    })();
-    if (dropped69.length > 0) console.log('[v1.69] 已删除软删列:', dropped69.join(', '));
-    console.log('[v1.69] 数据库升级完成（移除回收站：软删除改为物理删除）');
-  } catch (e) {
-    console.error('[v1.69] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
-  }
-
-  // ============================================================
-  // v1.70：轻量化批次 3 —— 彻底删除审计日志（黑匣子）
-  // 破坏性迁移：审计数据已导出 CSV 并留档备份；旧备份含 audit_logs 表由「未知表接受并跳过」兼容
-  // 升级前必须先备份 data/newrock.db（含 -wal/-shm）
-  // ============================================================
-  try {
-    let droppedAudit = false;
-    database.transaction(() => {
-      for (const idx of ['idx_audit_logs_created', 'idx_audit_logs_user', 'idx_audit_logs_action']) {
-        database.exec('DROP INDEX IF EXISTS ' + idx);
-      }
-      const hasAuditTable = !!database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'audit_logs'").get();
-      if (hasAuditTable) {
-        database.exec('DROP TABLE IF EXISTS audit_logs;');
-        droppedAudit = true;
-      }
-    })();
-    if (droppedAudit) console.log('[v1.70] 已删除审计日志表 audit_logs');
-    console.log('[v1.70] 数据库升级完成（移除审计日志）');
-  } catch (e) {
-    console.error('[v1.70] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
-  }
-
-  // ============================================================
-  // v1.71：轻量化批次 4 —— 清理遗留列与死表（延续减法）
-  // 删列：users.need_change_password、snapshots 的 eval_pass / eval_score / eval_run_id
-  //       以及 kb_versions_json / p0_validation_log / exported_at（create 从不写，实测全空）
-  // 删表：modules / module_versions / eval_runs / prompt_templates（全仓库零写入、零读取）
-  // 破坏性迁移：受影响数据已导出 CSV 并留档 pre-v1.71-*.db；旧备份多余字段/表由导入白名单跳过
-  // 保留：snapshots.module_versions_json（层级数据 layers，与 modules 表无关）
-  // ============================================================
-  try {
-    const hasColumn = (table, column) => {
-      try {
-        return database.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
-      } catch (e) {
-        return false;
-      }
-    };
-    const columnIndexes = (table, column) => {
-      try {
-        const idxNames = database.prepare(`SELECT name FROM pragma_index_list('${table}')`).all().map((r) => r.name);
-        return idxNames.filter((name) => {
-          try {
-            return database.prepare(`SELECT name FROM pragma_index_info('${name}')`).all().some((r) => r.name === column);
-          } catch (e) {
-            return false;
-          }
-        });
-      } catch (e) {
-        return [];
-      }
-    };
-    const droppedV171 = [];
-    const skippedV171 = [];
-    database.transaction(() => {
-      // 1) 删遗留列（SQLite 不允许删除被索引引用的列，先确认无索引）
-      for (const [table, column] of [
-        ['users', 'need_change_password'],
-        ['snapshots', 'eval_pass'],
-        ['snapshots', 'eval_score'],
-        ['snapshots', 'eval_run_id'],
-        ['snapshots', 'kb_versions_json'],
-        ['snapshots', 'p0_validation_log'],
-        ['snapshots', 'exported_at'],
-      ]) {
-        if (!hasColumn(table, column)) continue;
-        const idx = columnIndexes(table, column);
-        if (idx.length > 0) {
-          skippedV171.push(`${table}.${column}（被索引 ${idx.join(', ')} 引用）`);
-          continue;
-        }
-        database.exec(`ALTER TABLE ${table} DROP COLUMN ${column};`);
-        droppedV171.push(`${table}.${column}`);
-      }
-      // 2) 删死表（子表在前；均为 0 路由、0 消费）
-      database.exec('DROP INDEX IF EXISTS idx_eval_runs_project');
-      for (const table of ['module_versions', 'modules', 'eval_runs', 'prompt_templates']) {
-        const exists = !!database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
-        if (!exists) continue;
-        database.exec(`DROP TABLE IF EXISTS ${table};`);
-        droppedV171.push('表 ' + table);
-      }
-    })();
-    if (skippedV171.length > 0) console.warn('[v1.71] 已跳过（列被索引引用，未删除）:', skippedV171.join(', '));
-    if (droppedV171.length > 0) console.log('[v1.71] 已删除遗留列/表:', droppedV171.join(', '));
-    console.log('[v1.71] 数据库升级完成（清理遗留列与死表）');
-  } catch (e) {
-    console.error('[v1.71] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
-  }
-
-  // ============================================================
   // v1.72：知识库全面简化（Q/A 对 → 纯文本，一文件一条）
   // 破坏性迁移：先导 CSV → 加 title/content → 回填 → 删 question/answer/structure_mode → 删 kb_item_versions
   // ============================================================
@@ -431,23 +292,9 @@ function initDb() {
     const legacyKb = hasColumn72('kb_items', 'question') || hasColumn72('kb_items', 'answer')
       || hasColumn72('kb_items', 'structure_mode') || hasTable72('kb_item_versions');
     if (legacyKb) {
-      try {
-        const exportDir = path.join(DATA_DIR, 'backups', 'manual', 'v1.72-export');
-        fs.mkdirSync(exportDir, { recursive: true });
-        const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
-        const cell = (v) => { const t = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
-        const writeCsv = (table) => {
-          if (!hasTable72(table)) return;
-          const rows = database.prepare('SELECT * FROM ' + table).all();
-          const columns = database.prepare('PRAGMA table_info(' + table + ')').all().map((c) => c.name);
-          const csv = [columns.join(',')].concat(rows.map((row) => columns.map((column) => cell(row[column])).join(','))).join('\n');
-          fs.writeFileSync(path.join(exportDir, table + '_' + stamp + '.csv'), csv, 'utf8');
-          console.log('[v1.72] 已导出留档 CSV:', table + '_' + stamp + '.csv（' + rows.length + ' 行）');
-        };
-        ['kb_items', 'kb_item_versions'].forEach(writeCsv);
-      } catch (e) {
-        console.warn('[v1.72] 导出留档 CSV 失败（继续迁移）:', e.message);
-      }
+      const exportDir = path.join(DATA_DIR, 'backups', 'manual', 'v1.72-export');
+      const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+      ['kb_items', 'kb_item_versions'].forEach((table) => exportTableCsv(database, exportDir, table, stamp, 'v1.72'));
     }
     const addedV172 = [], droppedV172 = [];
     database.transaction(() => {
@@ -499,39 +346,10 @@ function initDb() {
     const legacyV173 = hasTable73('teams') || hasTable73('app_settings')
       || legacyColumns73.some(([table, column]) => hasColumn73(table, column)) || legacyRole73;
     if (legacyV173) {
-      const backupDir = path.join(DATA_DIR, 'backups', 'manual');
-      const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
-      // 1) 迁移前数据库副本（v1.73 起启动前快照已下线，这里只做本次迁移的一次性留档）
-      try {
-        fs.mkdirSync(backupDir, { recursive: true });
-        database.pragma('wal_checkpoint(TRUNCATE)');
-        const dest = path.join(backupDir, 'pre-v1.73-' + stamp + '.db');
-        fs.copyFileSync(DB_PATH, dest);
-        const walSide = DB_PATH + '-wal';
-        if (fs.existsSync(walSide)) {
-          try { if (fs.statSync(walSide).size > 0) fs.copyFileSync(walSide, dest + '-wal'); } catch (e) { /* ignore */ }
-        }
-        console.log('[v1.73] 迁移前数据库副本:', dest);
-      } catch (e) {
-        console.warn('[v1.73] 迁移前副本失败（继续迁移）:', e.message);
-      }
+      const { dir: backupDir, stamp } = backupDbBeforeMigration(database, 'pre-v1.73', 'v1.73');
       // 2) CSV 留档（删列前原值）
-      try {
-        const exportDir = path.join(backupDir, 'v1.73-export');
-        fs.mkdirSync(exportDir, { recursive: true });
-        const cell = (v) => { const t = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
-        const writeCsv = (table) => {
-          if (!hasTable73(table)) return;
-          const rows = database.prepare('SELECT * FROM ' + table).all();
-          const columns = database.prepare('PRAGMA table_info(' + table + ')').all().map((c) => c.name);
-          const csv = [columns.join(',')].concat(rows.map((row) => columns.map((column) => cell(row[column])).join(','))).join('\n');
-          fs.writeFileSync(path.join(exportDir, table + '_' + stamp + '.csv'), csv, 'utf8');
-          console.log('[v1.73] 已导出留档 CSV:', table + '_' + stamp + '.csv（' + rows.length + ' 行）');
-        };
-        ['teams', 'users', 'projects', 'model_configs', 'companies'].forEach(writeCsv);
-      } catch (e) {
-        console.warn('[v1.73] 导出留档 CSV 失败（继续迁移）:', e.message);
-      }
+      const exportDir = path.join(backupDir, 'v1.73-export');
+      ['teams', 'users', 'projects', 'model_configs', 'companies'].forEach((table) => exportTableCsv(database, exportDir, table, stamp, 'v1.73'));
       // 3) 事务内删表/删列
       const droppedV173 = [];
       database.transaction(() => {
@@ -563,21 +381,7 @@ function initDb() {
       try { return database.prepare('PRAGMA table_info(' + table + ')').all().some((c) => c.name === column); } catch (e) { return false; }
     };
     if (hasColumn74('users', 'trial_count')) {
-      const backupDir = path.join(DATA_DIR, 'backups', 'manual');
-      const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
-      try {
-        fs.mkdirSync(backupDir, { recursive: true });
-        database.pragma('wal_checkpoint(TRUNCATE)');
-        const dest = path.join(backupDir, 'pre-v1.74-' + stamp + '.db');
-        fs.copyFileSync(DB_PATH, dest);
-        const walSide = DB_PATH + '-wal';
-        if (fs.existsSync(walSide)) {
-          try { if (fs.statSync(walSide).size > 0) fs.copyFileSync(walSide, dest + '-wal'); } catch (e) { /* ignore */ }
-        }
-        console.log('[v1.74] 迁移前数据库副本:', dest);
-      } catch (e) {
-        console.warn('[v1.74] 迁移前副本失败（继续迁移）:', e.message);
-      }
+      backupDbBeforeMigration(database, 'pre-v1.74', 'v1.74');
       database.transaction(() => {
         database.exec('ALTER TABLE users DROP COLUMN trial_count;');
       })();
@@ -596,40 +400,9 @@ function initDb() {
   try {
     const hasTable76 = (name) => !!database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
     if (hasTable76('model_configs')) {
-      const backupDir = path.join(DATA_DIR, 'backups', 'manual');
-      const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
-      // 1) 迁移前数据库副本
-      try {
-        fs.mkdirSync(backupDir, { recursive: true });
-        database.pragma('wal_checkpoint(TRUNCATE)');
-        const dest = path.join(backupDir, 'pre-v1.76-' + stamp + '.db');
-        fs.copyFileSync(DB_PATH, dest);
-        const walSide = DB_PATH + '-wal';
-        if (fs.existsSync(walSide)) {
-          try { if (fs.statSync(walSide).size > 0) fs.copyFileSync(walSide, dest + '-wal'); } catch (e) { /* ignore */ }
-        }
-        console.log('[v1.76] 迁移前数据库副本:', dest);
-      } catch (e) {
-        console.warn('[v1.76] 迁移前副本失败（继续迁移）:', e.message);
-      }
+      const { dir: backupDir, stamp } = backupDbBeforeMigration(database, 'pre-v1.76', 'v1.76');
       // 2) CSV 留档（api_key 只写掩码，不落明文）
-      try {
-        const exportDir = path.join(backupDir, 'pre-v1.76-' + stamp + '-export');
-        fs.mkdirSync(exportDir, { recursive: true });
-        const cell = (v) => { const t = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
-        const rows = database.prepare('SELECT * FROM model_configs').all();
-        const columns = database.prepare('PRAGMA table_info(model_configs)').all().map((c) => c.name);
-        const masked = rows.map((row) => {
-          const copy = Object.assign({}, row);
-          if (typeof copy.api_key === 'string' && copy.api_key.trim()) copy.api_key = '***masked***';
-          return copy;
-        });
-        const csv = [columns.join(',')].concat(masked.map((row) => columns.map((column) => cell(row[column])).join(','))).join('\n');
-        fs.writeFileSync(path.join(exportDir, 'model_configs_' + stamp + '.csv'), csv, 'utf8');
-        console.log('[v1.76] 已导出留档 CSV: model_configs_' + stamp + '.csv（' + rows.length + ' 行）');
-      } catch (e) {
-        console.warn('[v1.76] 导出留档 CSV 失败（继续迁移）:', e.message);
-      }
+      exportTableCsv(database, path.join(backupDir, 'pre-v1.76-' + stamp + '-export'), 'model_configs', stamp, 'v1.76', ['api_key']);
       // 3) 事务内删表（.vault-key 不动）
       database.transaction(() => {
         database.exec('DROP TABLE IF EXISTS model_configs;');
@@ -639,6 +412,50 @@ function initDb() {
     }
   } catch (e) {
     console.error('[v1.76] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
+  }
+
+  // ============================================================
+  // v1.77：精简冗余列（snapshots.module_versions_json、kb_items/snapshots.user_id）
+  // 破坏性迁移：先校验一致性，全部通过才落盘 + 事务内 DROP；任何异常都跳过并告警
+  // ============================================================
+  try {
+    const cols77 = (table) => {
+      try { return database.prepare('PRAGMA table_info(' + table + ')').all().map((c) => c.name); } catch (e) { return []; }
+    };
+    const snapshotCols77 = cols77('snapshots');
+    const kbCols77 = cols77('kb_items');
+    const hasLayers = snapshotCols77.includes('module_versions_json');
+    const hasSnapUser = snapshotCols77.includes('user_id');
+    const hasKbUser = kbCols77.includes('user_id');
+    if (hasLayers || hasSnapUser || hasKbUser) {
+      let badLayers = 0;
+      if (hasLayers) {
+        for (const row of database.prepare('SELECT module_versions_json, final_prompt_content FROM snapshots').all()) {
+          let arr = null;
+          try { arr = JSON.parse(row.module_versions_json); } catch (e) { arr = null; }
+          if (!Array.isArray(arr) || arr.length !== 1 || String((arr[0] && arr[0].content) ?? '') !== String(row.final_prompt_content ?? '')) badLayers += 1;
+        }
+      }
+      let ownerMismatch = 0;
+      if (hasKbUser) ownerMismatch += database.prepare('SELECT COUNT(*) c FROM kb_items k JOIN projects p ON p.id = k.project_id WHERE k.user_id IS NOT p.user_id').get().c;
+      if (hasSnapUser) ownerMismatch += database.prepare('SELECT COUNT(*) c FROM snapshots s JOIN projects p ON p.id = s.project_id WHERE s.user_id IS NOT p.user_id').get().c;
+      const orphans = database.prepare('SELECT (SELECT COUNT(*) FROM kb_items k LEFT JOIN projects p ON p.id = k.project_id WHERE p.id IS NULL) + (SELECT COUNT(*) FROM snapshots s LEFT JOIN projects p ON p.id = s.project_id WHERE p.id IS NULL) AS c').get().c;
+      if (badLayers > 0 || ownerMismatch > 0 || orphans > 0) {
+        console.warn('[v1.77] 跳过冗余列精简（layers 异常 ' + badLayers + ' 条 / 归属不一致 ' + ownerMismatch + ' 条 / 孤儿 ' + orphans + ' 条）');
+      } else {
+        backupDbBeforeMigration(database, 'pre-v1.77', 'v1.77');
+        const dropped77 = [];
+        database.transaction(() => {
+          if (hasLayers) { database.exec('ALTER TABLE snapshots DROP COLUMN module_versions_json;'); dropped77.push('snapshots.module_versions_json'); }
+          if (hasSnapUser) { database.exec('ALTER TABLE snapshots DROP COLUMN user_id;'); dropped77.push('snapshots.user_id'); }
+          if (hasKbUser) { database.exec('ALTER TABLE kb_items DROP COLUMN user_id;'); dropped77.push('kb_items.user_id'); }
+        })();
+        console.log('[v1.77] 已删除冗余列:', dropped77.join(', '));
+        console.log('[v1.77] 数据库升级完成（精简快照/知识库冗余列）');
+      }
+    }
+  } catch (e) {
+    console.error('[v1.77] 数据库升级失败（旧数据保持不变，服务继续运行）:', e.message);
   }
 
   return database;
@@ -653,18 +470,16 @@ try {
   console.error('  提示：请检查 data/ 目录权限，或从备份恢复 data/newrock.db');
   process.exit(1);
 }
+/** v1.77：迁移若被跳过（旧数据异常），仍按旧结构读写 layers 列以保兼容 */
+const SNAPSHOT_HAS_LAYERS = (() => {
+  try { db.prepare('SELECT module_versions_json FROM snapshots LIMIT 1').get(); return true; } catch (e) { return false; }
+})();
+
 // ============================================================
 // 三、可复用纯函数 / 业务函数（从原插件内联平移）
 // ============================================================
 
 // ---------- 3.3 快照组装（原 project-snapshot） ----------
-
-/** 组装：v1.74 起只保留单层（系统提示词）——取首个有效层的正文 */
-function assemblePrompt(layers) {
-  const list = Array.isArray(layers) ? layers : [];
-  const first = list.find((l) => l && typeof l === 'object');
-  return first ? String(first.content ?? '') : '';
-}
 
 /** 安全解析 snapshots.module_versions_json（layers）：坏 JSON / 非数组 -> [] */
 function safeParseLayers(raw) {
@@ -832,9 +647,6 @@ function authGate(req, res, next) {
 }
 app.use(authGate);
 
-function getSessionUser(req) {
-  return resolveSessionUser(req);
-}
 function publicUser(user) {
   return {
     id: user.id,
@@ -851,7 +663,7 @@ function isValidUsername(username) {
 // ============================================================
 /** 当前请求用户（auth gate 保证 /api 已登录；无会话时返回 null，内部调用需自行处理） */
 function currentSessionUser(req) {
-  return (req && req.user) || getSessionUser(req);
+  return (req && req.user) || resolveSessionUser(req);
 }
 /** 某条数据的所有者是否对当前用户可见（本人 / 超管全部） */
 function canAccessOwner(ownerUserId, user) {
@@ -869,10 +681,6 @@ function requireProjectAccess(projectId, user) {
   if (!canReadProject(project, user)) throw httpError(403, '无权访问该项目');
   return project;
 }
-/** 写操作校验：先有访问权（v1.73 起无公共只读项目） */
-function requireProjectWritable(projectId, user) {
-  return requireProjectAccess(projectId, user);
-}
 /** 校验公司访问权 */
 function requireCompanyAccess(companyId, user) {
   const company = companyId ? db.prepare('SELECT * FROM companies WHERE id = ?').get(String(companyId)) : null;
@@ -884,13 +692,10 @@ function requireCompanyAccess(companyId, user) {
 function requireSnapshotAccess(snapshotId, user) {
   const snapshot = snapshotId ? db.prepare('SELECT * FROM snapshots WHERE id = ?').get(String(snapshotId)) : null;
   if (!snapshot) throw httpError(404, '提交记录不存在或无权访问');
-  let ownerId = snapshot.user_id;
-  let projectRow = null;
-  if (snapshot.project_id) {
-    projectRow = db.prepare('SELECT * FROM projects WHERE id = ?').get(snapshot.project_id) || null;
-    if (!ownerId && projectRow) ownerId = projectRow.user_id;
-  }
-  if (!canAccessOwner(ownerId, user) && !(projectRow && canReadProject(projectRow, user))) throw httpError(403, '无权访问该提交记录');
+  const projectRow = snapshot.project_id
+    ? db.prepare('SELECT * FROM projects WHERE id = ?').get(snapshot.project_id) || null
+    : null;
+  if (!(projectRow && canReadProject(projectRow, user))) throw httpError(403, '无权访问该提交记录');
   return snapshot;
 }
 /** 校验知识库条目访问权（回落到所属项目） */
@@ -1013,7 +818,7 @@ route(['POST'], '/api/auth/logout', async (req, res) => {
 });
 
 route(['GET'], '/api/auth/me', async (req, res) => {
-  const user = getSessionUser(req);
+  const user = currentSessionUser(req);
   if (!user) return sendJson(res, 401, { success: false, code: 'UNAUTHORIZED', error: '未登录或会话已过期' });
   return sendJson(res, 200, { success: true, user: publicUser(user) });
 });
@@ -1122,12 +927,12 @@ route(['POST'], '/api/kb/import', async (req, res) => {
     return sendJson(res, 400, { success: false, code: 'KB_ITEM_TOO_LARGE', error: '单条内容超过 64KB 上限，请拆分后再上传' });
   }
   const user = currentSessionUser(req);
-  const project = requireProjectWritable(projectId, user);
+  const project = requireProjectAccess(projectId, user);
   const rawName = typeof body.file_name === 'string' ? body.file_name.trim() : '';
   const title = (rawName.replace(/\.[^.]+$/, '') || '未命名文档').slice(0, 120);
   const itemId = 'kb-' + crypto.randomUUID().split('-')[0];
-  db.prepare('INSERT INTO kb_items (id, project_id, title, content, user_id) VALUES (?, ?, ?, ?, ?)')
-    .run(itemId, projectId, title, text, project.user_id || user.id);
+  db.prepare('INSERT INTO kb_items (id, project_id, title, content) VALUES (?, ?, ?, ?)')
+    .run(itemId, projectId, title, text);
   sendJson(res, 200, { success: true, id: itemId, title, message: '已导入 1 条知识' });
 });
 
@@ -1184,7 +989,7 @@ route(['POST'], '/api/kb/delete', async (req, res) => {
   if (!body.id) return sendJson(res, 400, { error: '缺少 ID' });
   const user = currentSessionUser(req);
   requireKbAccess(body.id, user);
-  deleteKbItemCascade(body.id);
+  db.prepare('DELETE FROM kb_items WHERE id = ?').run(body.id);
   sendJson(res, 200, { success: true, message: '已删除（不可恢复）' });
 });
 
@@ -1217,19 +1022,25 @@ route(['POST'], '/api/snapshots/create', async (req, res) => {
   if (!project_id || typeof project_id !== 'string') return sendJson(res, 400, { success: false, error: '缺少 project_id' });
   // 权限校验优先于 body 校验：越权请求必须优先 403（QA F2 修复）
   const snapshotUser = currentSessionUser(req);
-  requireProjectWritable(project_id, snapshotUser);
+  requireProjectAccess(project_id, snapshotUser);
   if (!Array.isArray(layers)) return sendJson(res, 400, { success: false, error: 'layers 必须是数组' });
 
   // v1.60：版本备注，统一转字符串并 trim，超长截断，防止异常输入
   const snapshotRemark = typeof remark === 'string' ? remark.trim().slice(0,200) : '';
 
-  const prompt = assemblePrompt(layers);
+  const firstLayer = Array.isArray(layers) ? layers.find((layer) => layer && typeof layer === 'object') : null;
+  const prompt = firstLayer ? String(firstLayer.content ?? '') : '';
 
   const snapshotId = 'snap-' + crypto.randomUUID().split('-')[0];
   const now = new Date().toISOString();
   // v1.71：已删除 eval_pass / eval_score / eval_run_id 三列，提交只写提示词正文
-  db.prepare('INSERT INTO snapshots (id, project_id, module_versions_json, final_prompt_content, created_at, user_id, remark) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(snapshotId, project_id, JSON.stringify(layers), prompt, now, snapshotUser.id, snapshotRemark);
+  if (SNAPSHOT_HAS_LAYERS) {
+    db.prepare('INSERT INTO snapshots (id, project_id, module_versions_json, final_prompt_content, created_at, remark) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(snapshotId, project_id, JSON.stringify(layers), prompt, now, snapshotRemark);
+  } else {
+    db.prepare('INSERT INTO snapshots (id, project_id, final_prompt_content, created_at, remark) VALUES (?, ?, ?, ?, ?)')
+      .run(snapshotId, project_id, prompt, now, snapshotRemark);
+  }
 
   sendJson(res, 200, {
     success: true,
@@ -1250,7 +1061,8 @@ route(['GET'], '/api/snapshots/detail', async (req, res) => {
   const id = req.query.id || '';
   if (!id) return sendJson(res, 400, { success: false, error: '缺少 id' });
   requireSnapshotAccess(id, currentSessionUser(req));
-  const row = db.prepare('SELECT id, project_id, final_prompt_content, created_at, module_versions_json, remark FROM snapshots WHERE id = ?').get(id);
+  const layerColumn = SNAPSHOT_HAS_LAYERS ? ', module_versions_json' : '';
+  const row = db.prepare('SELECT id, project_id, final_prompt_content, created_at, remark' + layerColumn + ' FROM snapshots WHERE id = ?').get(id);
   if (!row) return sendJson(res, 404, { success: false, error: '提交记录不存在' });
   sendJson(res, 200, {
     success: true,
@@ -1260,7 +1072,9 @@ route(['GET'], '/api/snapshots/detail', async (req, res) => {
       final_prompt_content: row.final_prompt_content,
       created_at: row.created_at,
       remark: row.remark || '',
-      layers: safeParseLayers(row.module_versions_json),
+      layers: SNAPSHOT_HAS_LAYERS
+        ? safeParseLayers(row.module_versions_json)
+        : [{ layer: 'SYSTEM', name: '系统提示词', content: row.final_prompt_content || '' }],
     },
   });
 });
@@ -1272,8 +1086,8 @@ route(['POST'], '/api/snapshots/delete', async (req, res) => {
   // 先确认快照存在且当前用户有访问权（requireSnapshotAccess 返回快照行）
   const snapshot = requireSnapshotAccess(id, delUser);
   // 再确认其所属项目可写（无公共只读，统一按所有者校验）
-  if (snapshot.project_id) requireProjectWritable(snapshot.project_id, delUser);
-  deleteSnapshotCascade(id);
+  if (snapshot.project_id) requireProjectAccess(snapshot.project_id, delUser);
+  db.prepare('DELETE FROM snapshots WHERE id = ?').run(id);
   sendJson(res, 200, { success: true, deleted: 1, id, message: '已删除（不可恢复）' });
 });
 
@@ -1291,7 +1105,7 @@ route(['POST'], '/api/snapshots/update-remark', async (req, res) => {
   const remark = typeof body.remark === 'string' ? body.remark.trim().slice(0, 200) : '';
   const user = currentSessionUser(req);
   const snapshot = requireSnapshotAccess(id, user);
-  if (snapshot.project_id) requireProjectWritable(snapshot.project_id, user);
+  if (snapshot.project_id) requireProjectAccess(snapshot.project_id, user);
   const info = db.prepare('UPDATE snapshots SET remark = ? WHERE id = ?').run(remark, id);
   if (!info || info.changes === 0) return sendJson(res, 404, { success: false, error: '提交记录不存在' });
   sendJson(res, 200, { success: true, id, remark, message: '版本备注已更新' });
@@ -1304,14 +1118,6 @@ route(['POST'], '/api/snapshots/update-remark', async (req, res) => {
 // ============================================================
 // V1.69：物理删除辅助（回收站已移除，删除即不可恢复，带级联）
 // ============================================================
-/** 删除提交记录（物理删除，立即不可恢复） */
-function deleteSnapshotCascade(snapshotId) {
-  db.prepare('DELETE FROM snapshots WHERE id = ?').run(snapshotId);
-}
-/** 删除知识条目（物理删除，立即不可恢复；v1.72 起无版本表，单行删除） */
-function deleteKbItemCascade(itemId) {
-  db.prepare('DELETE FROM kb_items WHERE id = ?').run(itemId);
-}
 /** 删除项目（物理级联：知识库 + 提交记录 + 置顶） */
 function deleteProjectCascade(projectId) {
   let kbCount = 0;
@@ -1417,7 +1223,7 @@ route(['POST'], '/api/projects/create', async (req, res) => {
 route(['POST'], '/api/projects/update', async (req, res) => {
   const body = req.body || {};
   const user = currentSessionUser(req);
-  requireProjectWritable(body.id, user);
+  requireProjectAccess(body.id, user);
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   if (!name) return sendJson(res, 400, { success: false, error: '名称不能为空' });
   db.prepare('UPDATE projects SET name = ? WHERE id = ?').run(name, body.id);
@@ -1427,7 +1233,7 @@ route(['POST'], '/api/projects/update', async (req, res) => {
 route(['POST'], '/api/projects/delete', async (req, res) => {
   const body = req.body || {};
   const user = currentSessionUser(req);
-  requireProjectWritable(body.id, user);
+  requireProjectAccess(body.id, user);
   const result = deleteProjectCascade(body.id);
   sendJson(res, 200, { success: true, message: '已删除（不可恢复）', kb: result.kb, snapshots: result.snapshots });
 });
@@ -1544,30 +1350,30 @@ route(['POST'], '/api/projects/clone', async (req, res) => {
   const counts = db.transaction(() => {
     db.prepare('INSERT INTO projects (id, company_id, name, user_id) VALUES (?, ?, ?, ?)')
       .run(newProjectId, targetCompanyId, newName, cloneOwnerId);
-    const insertKb = db.prepare('INSERT INTO kb_items (id, project_id, title, content, user_id) VALUES (?, ?, ?, ?, ?)');
+    const insertKb = db.prepare('INSERT INTO kb_items (id, project_id, title, content) VALUES (?, ?, ?, ?)');
     for (const row of kbRows) {
       insertKb.run(
         'kb-' + crypto.randomUUID().split('-')[0],
         newProjectId,
         row.title ?? '',
         row.content ?? '',
-        cloneOwnerId,
       );
     }
-    const insertSnapshot = db.prepare('INSERT INTO snapshots (id, project_id, module_versions_json, final_prompt_content, created_at, user_id, remark) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    const insertSnapshot = SNAPSHOT_HAS_LAYERS
+      ? db.prepare('INSERT INTO snapshots (id, project_id, module_versions_json, final_prompt_content, created_at, remark) VALUES (?, ?, ?, ?, ?, ?)')
+      : db.prepare('INSERT INTO snapshots (id, project_id, final_prompt_content, created_at, remark) VALUES (?, ?, ?, ?, ?)');
     for (const row of snapshotRows) {
       const isLatestMode = copyMode === 'latest';
-      insertSnapshot.run(
-        'snap-' + crypto.randomUUID().split('-')[0],
-        newProjectId,
-        row.module_versions_json || '[]',
-        row.final_prompt_content || '',
-        isLatestMode ? now : (row.created_at || now),
-        cloneOwnerId,
-        isLatestMode
-          ? `克隆自「${source.name || '未命名项目'}」${row.remark ? ' · ' + row.remark : ''}`.slice(0, 200)
-          : (row.remark || ''),
-      );
+      const cloneRemark = isLatestMode
+        ? (`克隆自「${source.name || '未命名项目'}」${row.remark ? ' · ' + row.remark : ''}`).slice(0, 200)
+        : (row.remark || '');
+      const cloneCreatedAt = isLatestMode ? now : (row.created_at || now);
+      const cloneSnapshotId = 'snap-' + crypto.randomUUID().split('-')[0];
+      if (SNAPSHOT_HAS_LAYERS) {
+        insertSnapshot.run(cloneSnapshotId, newProjectId, row.module_versions_json || '[]', row.final_prompt_content || '', cloneCreatedAt, cloneRemark);
+      } else {
+        insertSnapshot.run(cloneSnapshotId, newProjectId, row.final_prompt_content || '', cloneCreatedAt, cloneRemark);
+      }
     }
     return { kb: kbRows.length, snapshots: snapshotRows.length };
   })();
