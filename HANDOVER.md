@@ -1,6 +1,6 @@
 # NewRock AI Workbench · 移交记录（v1.78.0 / 给新窗口）
 
-> 更新：2026-12-03 ｜ 代码 **v1.78.0**（前端整洁批次 11，已本地提交）｜ 生产 3100 仍为 **v1.77.0**（未重启）｜ 依据：`Readme.md`、`docs/versions/UPDATE_v1.78.md`、`docs/versions/QA_REPORT_v1.78.md` 与当前代码。
+> 更新：2026-12-03 ｜ 代码 = 生产 **v1.78.0**（前端整洁批次 11，已 push）｜ 生产 3100 已于 06:39 重启生效 ｜ 依据：`Readme.md`、`docs/versions/UPDATE_v1.78.md`、`docs/versions/QA_REPORT_v1.78.md` 与当前代码。
 
 ## 0. 一句话现状
 
@@ -26,8 +26,9 @@
 | 表 | `companies` `projects` `kb_items` `snapshots` `users` `project_pins` `company_pins` = **7**（v1.78 无变化） |
 | 路由 | **31** 条（启动日志逐条打印） |
 | 依赖 | bcryptjs / better-sqlite3 / dotenv / express / express-session = **5** |
-| 生产实例 | 3100 运行 **v1.77.0**；重启后即 v1.78.0（无迁移） |
-| Git | 本地 v1.78 提交；`origin/main` 仍为 `1913c18`（v1.77.0，未 push） |
+| 生产实例 | 3100 运行 **v1.78.0**（2026-12-03 06:39 重启；health `1.78.0 / db_ok / lan`） |
+| Git | `origin/main` = v1.78 发布提交（原 v1.77 为 `1913c18`） |
+| 发布前备份 | `data/backups/manual/manual-pre-v1.78-20261203_062123.db`（1019904 B，integrity ok） |
 
 ## 3. 版本演进（摘要）
 
@@ -116,8 +117,8 @@
 ## 9. 新窗口接管步骤
 
 1. `cd D:\prompt-studio`；`git status` 确认干净；`node --check server.js`。
-2. 启动：`npm start`（或 `autostart\start-newrock-silent.vbs`）；`curl http://127.0.0.1:3100/api/health` 应为 `1.78.0 / db_ok`（重启前生产仍是 1.77.0）。
-3. 看启动日志：`已注册 API 路由: 31 条`；只有 `[v5]` / `[v1.72]` 两条常规完成日志，**不应出现 `[v1.73]`–`[v1.77]`**。
+2. 启动：`npm start`（或 `autostart\start-newrock-silent.vbs`）；`curl http://127.0.0.1:3100/api/health` 应为 `1.78.0 / db_ok`。
+3. 看启动日志：`已注册 API 路由: 31 条`；只有 `[v5]` / `[v1.63]` / `[v1.72]` 三条常规完成日志，**不应出现 `[v1.73]`–`[v1.77]`**。
 4. 跑冒烟 + DOM 回归，基线见 §6；跑完 `npm prune` 并删 `.npm-cache-tmp`。
 5. 改代码前先读 `Readme.md` 的「开发红线」与本节。
 

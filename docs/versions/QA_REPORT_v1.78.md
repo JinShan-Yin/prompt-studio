@@ -1,6 +1,6 @@
 # v1.78.0 QA 报告
 
-> 执行时间：2026-12-03 01:08–01:35；补充回归 06:07–06:20（Asia/Shanghai）｜ 环境：Windows / Node 24.21 ｜ 结论：**代码门禁全绿**；生产 3100 未重启，仍为 v1.77.0。
+> 执行时间：2026-12-03 01:08–01:35；补充回归 06:07–06:20；发布 06:21–06:41（Asia/Shanghai）｜ 环境：Windows / Node 24.21 ｜ 结论：**代码门禁全绿，生产 3100 已发布 v1.78.0**。
 
 ## 1. 结果总览
 
@@ -86,10 +86,16 @@
 | 依赖 | 5 | 5 |
 | `model-*` 遗留类 | 3 类 / 15 处 | **0** |
 
-## 5. 生产状态与数据说明
+## 5. 生产发布状态与数据说明
 
-- 生产 3100 全程未重启、未写入；health 仍为 `1.77.0 / db_ok / lan`。本批只做代码与隔离库回归，未发布。
-- 生产库仅被只读快照一次（better-sqlite3 `backup()`，WAL 一致副本），`.vault-key`、`data/newrock.db` 均未改动。
+- 发布前热备份：`data/backups/manual/manual-pre-v1.78-20261203_062123.db`（1019904 B，`integrity_check = ok`，表 7，users 2 / companies 3 / projects 11 / kb_items 44 / snapshots 15）。
+- 停旧进程 PID **18700**（原 v1.77.0），通过 `autostart/start-newrock-silent.vbs` 启动 v1.78.0；新 PID **12888**，启动时间 06:39:07。
+- 线上 health：`1.78.0 / db_ok / lan`；启动日志显示 `已注册 API 路由: 31 条`，无 `[v1.73]`–`[v1.77]` 迁移，仅有 `[v5]` / `[v1.63]` / `[v1.72]` 常规幂等完成日志。
+- 只读接口核对 **8/8**：health、admin 登录、companies、projects、kb/list、snapshots/list、snapshots/detail（单层 SYSTEM）、已删模型接口 404。
+- 发布后生产库核对：表 **7**、`snapshots` 5 列、`kb_items` 4 列、`integrity_check = ok`；数据量 users 2 / companies 3 / projects 11 / kb_items 44 / snapshots 15。
+- `kb_items` 在发布前即为 44（较 01:25 的 45 少 1，发生在发布前），发布前后备份与线上值一致，发布过程未增删数据。
+- `.vault-key` SHA256 全程未变（`F477D5E1…60B3`）。
+- Git：v1.78 提交已 push 到 `origin/main`（`1913c18..7aaf415`）。
 - 隔离测试数据全部位于 `.qa-test/`（gitignore），测试后已清理 jsdom / postcss 临时依赖与 `.npm-cache-tmp`。
 
 ## 6. 未覆盖 / 已知限制
