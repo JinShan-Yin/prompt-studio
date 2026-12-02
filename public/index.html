@@ -2601,7 +2601,7 @@
 
       if (type === 'company') {
         menuHtml = `
-          <div class="dropdown-item" onclick="toggleCompanyPin('${id}', ${Number(targetItem.pinned) === 1 ? 'false' : 'true'})">📌 ${Number(targetItem.pinned) === 1 ? '取消置顶（全部内容）' : '置顶（全部内容）'}</div>
+          <div class="dropdown-item" onclick="toggleCompanyPin('${id}', ${Number(targetItem.pinned) === 1 ? 'false' : 'true'})">📌 ${Number(targetItem.pinned) === 1 ? '取消置顶' : '置顶'}</div>
           <div class="dropdown-item" onclick="openCreateModal('project', '${id}')">➕ 新项目</div>
           <div class="dropdown-item" onclick="enterMultiSelectMode()">☑️ 多选</div>
           <div class="dropdown-item" onclick="openEditModal('company', '${id}', '${targetItem.name}')">✏️ 重命名</div>
@@ -2937,7 +2937,7 @@
           body: JSON.stringify({ company_id: id, pinned }),
         });
         if (d && d.success) {
-          showToast(d.message || (pinned ? '已置顶全部内容' : '已取消置顶'));
+          showToast(d.message || (pinned ? '已置顶' : '已取消置顶'));
           await fetchData();
         } else {
           const errText = (d && (d.error || d.message)) || '操作失败';

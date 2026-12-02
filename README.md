@@ -203,6 +203,7 @@ curl -I http://127.0.0.1:3100/               # 未登录 302 到登录页
 │   ├── .vault-key             # 模型 Key 加密主密钥（0600，迁移时务必保留）
 │   └── backups/               # 手动备份 auto/ 与迁移留档 manual/
 ├── logs/                      # Windows 自启运行日志 service.log；Linux 脚本日志 newrock.log
+├── docs/versions/             # 版本升级说明与 QA 记录（保留最近 3 版）
 ├── autostart/                 # systemd / supervisord / Windows 任务计划 / 通用启动脚本
 └── node_modules/
 ```
@@ -424,4 +425,4 @@ v1.62 起置顶存储于数据库 `project_pins`，按用户独立保存，不�
 
 - [开机自启详细说明](autostart/README-自启说明.md)
 - [API 参考（精简）](API_REFERENCE.md)
-- [历史版本说明与 QA 记录](docs/versions/)（保留最近 3 版：v1.72 → v1.74）
+- [历史版本说明与 QA 记录](docs/versions/)（保留最近 3 版：v1.76 → v1.78）

@@ -1271,7 +1271,7 @@ route(['POST'], '/api/companies/pin', async (req, res) => {
   } else {
     db.prepare('DELETE FROM company_pins WHERE user_id = ? AND company_id = ?').run(user.id, companyId);
   }
-  sendJson(res, 200, { success: true, pinned: pinned ? 1 : 0, message: pinned ? '已按公司置顶全部内容' : '已取消公司置顶' });
+  sendJson(res, 200, { success: true, pinned: pinned ? 1 : 0, message: pinned ? '已置顶' : '已取消置顶' });
 });
 
 // ------------------------------------------------------------

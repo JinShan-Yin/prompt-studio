@@ -288,7 +288,7 @@ async function main() {
 
   // 公司整体置顶
   const compPin = await c.request('/api/companies/pin', { method: 'POST', cookie: adminCookie, body: { company_id: compId, pinned: true } });
-  ok('公司整体置顶成功', compPin.status === 200 && compPin.body.pinned === 1, JSON.stringify(compPin.body));
+  ok('公司整体置顶成功', compPin.status === 200 && compPin.body.pinned === 1 && !String(compPin.body.message || '').includes('全部内容'), JSON.stringify(compPin.body));
   const adminCompList = await c.request('/api/companies', { cookie: adminCookie });
   ok('公司置顶回显', (adminCompList.body.data || []).some(function (x) { return x.id === compId && x.pinned === 1; }));
   // V1.68：只读授权移除后普通用户看不到他人公司；置顶隔离改用「用户自有公司」验证
@@ -307,7 +307,7 @@ async function main() {
   const noAccessPin = await c.request('/api/companies/pin', { method: 'POST', cookie: u5PinLogin.cookie, body: { company_id: compB.body.id, pinned: true } });
   ok('无权访问公司不能置顶', noAccessPin.status === 403 || noAccessPin.status === 404, String(noAccessPin.status));
   const compUnpin = await c.request('/api/companies/pin', { method: 'POST', cookie: adminCookie, body: { company_id: compId, pinned: false } });
-  ok('取消公司置顶成功', compUnpin.status === 200 && compUnpin.body.pinned === 0);
+  ok('取消公司置顶成功', compUnpin.status === 200 && compUnpin.body.pinned === 0 && !String(compUnpin.body.message || '').includes('全部内容'));
 
   // ---------- 6) V1.69：物理删除（回收站已移除，删除即不可恢复） ----------
   // 6.1 项目物理删除 + 级联知识库/提交记录
