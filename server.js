@@ -30,7 +30,7 @@ import { execSync } from 'child_process';
 // 一、常量与运行环境
 // ============================================================
 
-const APP_VERSION = '1.77.0';
+const APP_VERSION = '1.78.0';
 const PORT = Number(process.env.PORT) || 3100;
 /** v1.72：知识库单条正文上限（字节），超出要求拆分后再上传 */
 const KB_IMPORT_MAX_BYTES = 64 * 1024;

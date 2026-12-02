@@ -56,39 +56,30 @@
     .app-container { display: flex; width: 100%; height: 100%; }
 
     /* 侧边栏 */
-    .sidebar { width: 260px; background: #fff; border-right: 1px solid #e4e7ed; display: flex; flex-direction: column; z-index: 10; }
-    .logo-area { display: flex; align-items: center; justify-content: center; padding: 20px 0; border-bottom: 1px solid #e4e7ed; }
+    .sidebar { width: 260px; display: flex; flex-direction: column; z-index: 10; }
+    .logo-area { display: flex; align-items: center; justify-content: center; padding: 20px 0; }
     .logo-area img { height: 28px; max-width: 100%; object-fit: contain; }
     /* 模块一：品牌名深空灰，居中 */
     .logo-area .brand-name { text-align: center; }
     
-    .btn-new { margin: 16px; padding: 10px; background: #fff; border: 1px solid #dcdfe6; border-radius: 6px; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 14px; color: #606266; transition: all 0.3s; }
-    .btn-new:hover { color: #1a1a1a; border-color: #d1d5db; background-color: #f3f4f6; }
+    .btn-new { padding: 10px; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 14px; }
+    .btn-new:hover { background-color: #f3f4f6; }
 
     .tree-container { flex: 1; overflow-y: auto; padding-bottom: 20px; position: relative; }
-    .menu-parent { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; cursor: pointer; color: #606266; transition: background 0.2s; user-select: none; position: relative; }
-    .menu-parent:hover { background: #f5f7fa; }
-    
-    .menu-child { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px 8px 36px; margin: 2px 12px; border-radius: 6px; cursor: pointer; color: #606266; transition: all 0.2s; position: relative; user-select: none; }
-    .menu-child:hover { background: #f5f7fa; }
-    .menu-child.active { background: #f3f4f6; color: #1a1a1a; font-weight: 600; }
-    
-    .more-btn { padding: 4px; border-radius: 4px; color: #909399; opacity: 0.5; transition: all 0.2s; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-    .menu-parent:hover .more-btn, .menu-child:hover .more-btn { opacity: 1; background: #e4e7ed; }
-    
+    .menu-parent { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; cursor: pointer; user-select: none; position: relative; }
+    .menu-child { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px 8px 36px; margin: 2px 12px; cursor: pointer; position: relative; user-select: none; }
+    .more-btn { padding: 4px; border-radius: 4px; opacity: 0.5; transition: all 0.2s; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
     /* 下拉菜单 */
-    .custom-dropdown { position: fixed; background: #fff; border: 1px solid #ebeef5; border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); z-index: 9999; min-width: 130px; padding: 6px 0; display: none; }
+    .custom-dropdown { position: fixed; background: #fff; z-index: 9999; min-width: 130px; padding: 6px 0; display: none; }
     .custom-dropdown.open { display: block; }
-    .dropdown-item { padding: 8px 16px; cursor: pointer; font-size: 13px; color: #606266; display: flex; align-items: center; gap: 8px; transition: background 0.2s; }
-    .dropdown-item:hover { background: #f3f4f6; color: #1a1a1a; }
+    .dropdown-item { padding: 8px 16px; cursor: pointer; font-size: 13px; }
     .dropdown-item.danger { color: var(--danger); }
     .dropdown-divider { height: 1px; background: #ebeef5; margin: 4px 0; }
 
     /* 主区域 */
     .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-    .header { height: 60px; background: #fff; border-bottom: 1px solid #e4e7ed; display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; padding: 0 24px; position: relative; z-index: 1000; }
-    .header-title { font-size: 16px; color: #303133; display: flex; gap: 8px; align-items: center; }
-    .header-title span { font-weight: bold; color: #1a1a1a; font-size: 18px; }
+    .header { height: 60px; display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; padding: 0 24px; position: relative; z-index: 1000; }
+    .header-title span { font-size: 18px; }
 
     .brand-name { font-size: 16px; font-weight: 600; color: #1a1a1a; white-space: nowrap; }
     /* V1.63：顶部「系统管理」下拉（仅图标，hover 显示名称） */
@@ -102,29 +93,20 @@
     .sys-menu-item:hover { background: var(--primary-light); color: var(--primary); }
     .sys-menu-divider { height: 1px; background: #f1f5f9; margin: 6px 4px; }
     
-    .content-area { flex: 1; overflow-y: auto; padding: 24px; }
+    .content-area { flex: 1; overflow-y: auto; }
     
     /* 卡片通用样式 */
-    .card { background: #fff; border-radius: 8px; border: 1px solid #ebeef5; box-shadow: 0 2px 12px 0 rgba(0,0,0,0.05); margin-bottom: 24px; }
-    .card-header { padding: 16px 20px; border-bottom: 1px solid #ebeef5; font-weight: bold; color: #303133; display: flex; align-items: center; justify-content: space-between; }
-    .card-body { padding: 20px; }
-    
+    .card-header { font-weight: bold; display: flex; align-items: center; justify-content: space-between; }
     /* 表单元素 */
     .form-group { margin-bottom: 16px; }
-    .form-label { display: block; font-size: 14px; color: #606266; margin-bottom: 8px; font-weight: 500; }
-    .form-textarea, .form-input { width: 100%; padding: 10px; border: 1px solid #dcdfe6; border-radius: 4px; font-size: 14px; color: #606266; font-family: inherit; resize: vertical; transition: border-color 0.2s; }
-    .form-textarea:focus, .form-input:focus { outline: none; border-color: #1a1a1a; }
-    
+    .form-label { display: block; margin-bottom: 8px; font-weight: 500; }
+    .form-textarea, .form-input { width: 100%; padding: 10px; font-size: 14px; font-family: inherit; resize: vertical; }
     /* 按钮 */
-    .btn { padding: 8px 16px; border: none; border-radius: 4px; font-size: 14px; cursor: pointer; transition: all 0.3s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-    .btn-primary { background: #1a1a1a; color: #fff; }
-    .btn-primary:hover { background: #333333; }
-    .btn-link { background: transparent; color: #1a1a1a; padding: 0; border: none; font-size: 13px; cursor: pointer; }
-    .btn-link:hover { text-decoration: underline; }
-    
+    .btn { padding: 8px 16px; border: none; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn-link { cursor: pointer; }
     /* 历史快照表格 */
     .table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
-    .table th, .table td { padding: 12px; border-bottom: 1px solid #ebeef5; color: #606266; }
+    .table th, .table td { padding: 12px; }
     .table th { background: #fafafa; font-weight: bold; color: #909399; }
     .table tr:hover { background: #f5f7fa; }
 
@@ -164,19 +146,19 @@
     /* 状态标签 */
 
     /* 知识库列表 */
-    .kb-item { padding: 12px; background: #f8f9fa; border-radius: 6px; margin-bottom: 12px; border: 1px solid #ebeef5; display: flex; justify-content: space-between; align-items: flex-start; }
-    .kb-q { font-weight: bold; color: #303133; margin-bottom: 4px; }
-    .kb-a { color: #606266; font-size: 13px; }
+    .kb-item { padding: 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-start; }
+    .kb-q { font-weight: bold; margin-bottom: 4px; }
+    .kb-a { font-size: 13px; }
     
     /* 弹窗 */
     .modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: none; align-items: center; justify-content: center; z-index: 10000; backdrop-filter: blur(2px); }
-    .modal-box { background: #fff; width: 400px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); overflow: hidden; }
-    .modal-header { padding: 16px 20px; font-size: 16px; font-weight: bold; border-bottom: 1px solid #ebeef5; }
+    .modal-box { background: #fff; width: 400px; overflow: hidden; }
+    .modal-header { padding: 16px 20px; font-size: 16px; font-weight: bold; }
     .modal-body { padding: 20px; }
-    .modal-footer { padding: 10px 20px 20px; display: flex; justify-content: flex-end; gap: 10px; }
+    .modal-footer { padding: 10px 20px 20px; }
     
     /* Toast */
-    .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #333; color: #fff; padding: 10px 20px; border-radius: 6px; z-index: 99999; transition: opacity 0.3s; opacity: 0; }
+    .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); color: #fff; padding: 10px 20px; transition: opacity 0.3s; opacity: 0; }
     .toast.show { opacity: 1; }
 
     /* ==================== 模块一：编辑器高亮 / Token 统计 ==================== */
@@ -187,7 +169,6 @@
       margin: 0;
       padding: 10px;
       border: 1px solid #dcdfe6;
-      border-radius: 4px;
       box-sizing: border-box;
       font-family: inherit;
       font-size: 14px;
@@ -209,7 +190,6 @@
       height: 100%;
       max-height: 520px;
       background: #fff;
-      color: #606266;
       overflow: hidden;
       pointer-events: none;
       user-select: none;
@@ -227,20 +207,16 @@
       color: transparent;
       caret-color: #333;
     }
-    textarea.editor-input:focus { border-color: #1a1a1a; }
     textarea.editor-input::selection { background: rgba(0, 0, 0, 0.12); }
 
     /* Token / 字符统计条（组装按钮上方） */
-    .editor-stats { display: flex; align-items: center; gap: 12px; padding: 8px 12px; margin-bottom: 12px; background: #f8f9fa; border: 1px dashed #dcdfe6; border-radius: 4px; font-size: 13px; color: #606266; }
-    .editor-stats .stat-strong { color: #1a1a1a; font-weight: bold; font-family: Consolas, Monaco, monospace; }
-    .editor-stats .stat-token { color: #67c23a; font-weight: bold; font-family: Consolas, Monaco, monospace; }
-
-    .btn[disabled], .btn.loading { opacity: 0.6; cursor: not-allowed; }
+    .editor-stats { display: flex; align-items: center; gap: 12px; padding: 8px 12px; margin-bottom: 12px; font-size: 13px; }
+    .editor-stats .stat-strong { font-weight: bold; font-family: Consolas, Monaco, monospace; }
+    .editor-stats .stat-token { font-weight: bold; font-family: Consolas, Monaco, monospace; }
 
     /* ==================== 模块三：知识库增强（搜索 / 冲突检测 / 批量导入） ==================== */
     .kb-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
-    .kb-search-input { flex: 1 1 240px; max-width: 380px; padding: 8px 10px; border: 1px solid #dcdfe6; border-radius: 4px; font-size: 13px; color: #606266; font-family: inherit; outline: none; transition: border-color 0.2s; }
-    .kb-search-input:focus { border-color: #1a1a1a; }
+    .kb-search-input { flex: 1 1 240px; max-width: 380px; padding: 8px 10px; border: 1px solid #dcdfe6; font-size: 13px; color: #606266; font-family: inherit; outline: none; transition: border-color 0.2s; }
     .kb-count { font-size: 12px; color: #909399; }
     .kb-pager { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
     .kb-page-info { font-size: 12px; color: #909399; }
@@ -254,26 +230,14 @@
 
     /* ==================== Sprint3 模块七：UI 规范 v2.0 统一精修 ==================== */
     /* ---- 侧边栏：深色主题 + 选中项左侧指示条 ---- */
-    .sidebar { background: var(--sidebar-bg); border-right: 1px solid rgba(255, 255, 255, 0.06); }
-    .logo-area { border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-    #fallback { color: var(--sidebar-text-strong) !important; }
-    .btn-new { margin: 14px 16px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); color: var(--sidebar-text-strong); border-radius: var(--radius-md); transition: var(--transition); }
-    .btn-new:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.3); color: #fff; }
-    .menu-parent { color: var(--sidebar-text); transition: var(--transition); }
-    .menu-parent:hover { background: var(--sidebar-hover); color: var(--sidebar-text-strong); }
-    .menu-child { color: var(--sidebar-text); border-radius: var(--radius-md); transition: var(--transition); }
-    .menu-child:hover { background: var(--sidebar-hover); color: var(--sidebar-text-strong); }
-    .menu-child.active { background: #f3f4f6; color: #1a1a1a; font-weight: 600; box-shadow: none; }
-    .menu-child.active:hover { background: #f3f4f6; }
-    .more-btn { color: var(--sidebar-text); }
-    .menu-parent:hover .more-btn, .menu-child:hover .more-btn { opacity: 1; background: rgba(255, 255, 255, 0.16); color: #fff; }
+    .btn-new { margin: 14px 16px; border-radius: var(--radius-md); transition: var(--transition); }
+    .menu-parent { transition: var(--transition); }
+    .menu-child { border-radius: var(--radius-md); transition: var(--transition); }
     /* 深色侧边栏下，renderTree 生成的 inline 浅色文字/分割线适配 */
-    .sidebar [style*="color: #909399"] { color: var(--sidebar-text) !important; }
     .sidebar [style*="background: #e4e7ed"] { background: rgba(255, 255, 255, 0.1) !important; }
 
     /* ---- Header：白色背景 + 系统设置齿轮 ---- */
-    .header { background: var(--bg-card); border-bottom: 1px solid var(--border); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03); }
-    .header-title { color: var(--text-secondary); }
+    .header { border-bottom: 1px solid var(--border); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03); }
     .header-title span { color: var(--primary); font-weight: 700; }
     .header-right { display: flex; align-items: center; gap: 12px; }
     .icon-btn { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-card); color: var(--text-secondary); cursor: pointer; transition: var(--transition); }
@@ -281,13 +245,11 @@
     .icon-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--primary-ring); }
 
     /* ---- 内容区 / 卡片：圆角、阴影、间距呼吸感 ---- */
-    .content-area { padding: 24px; }
-    .card { border-radius: var(--radius-card); background: var(--bg-card); border: 1px solid var(--border); box-shadow: var(--shadow-card); margin-bottom: 24px; overflow: hidden; transition: box-shadow 0.2s ease, transform 0.2s ease; }
+    .card { margin-bottom: 24px; overflow: hidden; transition: box-shadow 0.2s ease, transform 0.2s ease; }
     .card:hover { box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08); }
     .card-header { padding: 16px 24px; background: var(--bg-card); color: var(--text-main); font-size: 15px; border-bottom: 1px solid var(--border); }
     .card-body { padding: 24px; }
     .card-header-actions { display: flex; align-items: center; gap: 16px; }
-    .editor-actions { display: flex; gap: 12px; align-items: stretch; }
     @media (max-width: 760px) { .editor-actions { flex-direction: column; } .content-area { padding: 16px; } .card-body { padding: 16px; } .card-header { padding: 14px 16px; } }
 
     /* ---- 表单：focus 主色边框 + 轻微 focus ring ---- */
@@ -299,12 +261,10 @@
     /* ---- 按钮：统一 hover / focus / disabled ---- */
     .btn { border-radius: var(--radius-sm); font-weight: 500; transition: var(--transition); }
     .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--primary-ring); }
-    .btn-primary { background: var(--primary); color: #fff; box-shadow: 0 1px 2px rgba(79, 70, 229, 0.22); }
+    .btn-primary { background: var(--primary); }
     .btn-primary:hover { background: var(--primary-hover); }
-    .btn-secondary { background: #fff; color: var(--text-main); border: 1px solid var(--border-strong); }
     .btn-secondary:hover { background: var(--bg-soft); border-color: var(--primary); color: var(--primary); }
-    .btn-link { color: var(--primary); font-weight: 500; transition: var(--transition); }
-    .btn-link:hover { color: var(--primary-hover); text-decoration: underline; }
+    .btn-link { transition: var(--transition); }
     .btn[disabled], .btn.loading { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
 
     /* ---- 表格：浅灰表头、行 hover、淡分割线 ---- */
@@ -348,23 +308,19 @@
     .modal-header { color: var(--text-main); border-bottom: 1px solid var(--border); }
     .modal-footer { border-top: 1px solid var(--border); }
     .toast { background: rgba(31, 41, 55, 0.96); border-radius: var(--radius-md); box-shadow: var(--shadow-modal); font-size: 13px; }
-    ::-webkit-scrollbar { width: 8px; height: 8px; }
-    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #6b7280; }
-    ::-webkit-scrollbar-track { background: transparent; }
     .sidebar ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); }
     /* 响应式：避免横向溢出 */
     body { max-width: 100vw; }
     .app-container { min-width: 0; }
     .main-content, .content-area { min-width: 0; }
 
-    .model-close-btn { border: none; background: transparent; color: var(--text-secondary); font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 8px; border-radius: 6px; transition: var(--transition); }
-    .model-close-btn:hover { background: var(--bg-soft); color: var(--text-main); }
-    .model-form-row { display: flex; gap: 12px; }
-    .model-form-row > .form-group { flex: 1; }
-    .model-test-result { font-size: 12px; line-height: 1.6; min-height: 18px; }
-    .model-test-result.ok { color: var(--success); }
-    .model-test-result.err { color: var(--danger); }
+    .modal-close-btn { border: none; background: transparent; color: var(--text-secondary); font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 8px; border-radius: 6px; transition: var(--transition); }
+    .modal-close-btn:hover { background: var(--bg-soft); color: var(--text-main); }
+    .form-row { display: flex; gap: 12px; }
+    .form-row > .form-group { flex: 1; }
+    .form-hint { font-size: 12px; line-height: 1.6; min-height: 18px; }
+    .form-hint.ok { color: var(--success); }
+    .form-hint.err { color: var(--danger); }
 
     /* ==================== V3.0 阶段四：功能样式 ==================== */
     /* 2) 左侧树搜索（深色侧边栏适配） */
@@ -372,11 +328,8 @@
     .tree-search-box { position: relative; display: flex; align-items: center; }
     .tree-search-box .search-icon { position: absolute; left: 10px; width: 15px; height: 15px; color: #6b7280; pointer-events: none; z-index: 1; }
     .tree-search-box .tree-search-input { padding-left: 32px; }
-    .tree-search-input { width: 100%; padding: 7px 10px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.06); color: var(--sidebar-text-strong); font-size: 13px; font-family: inherit; outline: none; transition: var(--transition); }
-    .tree-search-input::placeholder { color: rgba(199, 201, 228, 0.75); }
-    .tree-search-input:hover { border-color: rgba(255, 255, 255, 0.32); }
-    .tree-search-input:focus { border-color: #818cf8; background: rgba(255, 255, 255, 0.1); box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.22); }
-    .tree-empty { padding: 14px 16px; font-size: 13px; color: var(--sidebar-text); text-align: center; }
+    .tree-search-input { width: 100%; padding: 7px 10px; border-radius: var(--radius-sm); font-size: 13px; font-family: inherit; outline: none; transition: var(--transition); }
+    .tree-empty { padding: 14px 16px; font-size: 13px; text-align: center; }
 
 
 
@@ -441,8 +394,6 @@
     .menu-parent:hover { background: rgba(0, 0, 0, 0.05) !important; color: var(--ui-text-secondary) !important; }
     .menu-child { color: var(--ui-text) !important; }
     .menu-child:hover { background: rgba(0, 0, 0, 0.05) !important; color: var(--ui-text) !important; }
-    .menu-child.active { background: #f3f4f6 !important; color: #1a1a1a !important; font-weight: 600; box-shadow: none !important; }
-    .menu-child.active:hover { background: #f3f4f6 !important; color: #1a1a1a !important; }
     .sidebar [style*="color: #909399"] { color: var(--ui-text-secondary) !important; }
     .more-btn { color: #6b7280 !important; flex: 0 0 auto; }
     .menu-parent:hover .more-btn, .menu-child:hover .more-btn { background: #e2e8f0 !important; color: var(--ui-text) !important; opacity: 1; }
@@ -481,11 +432,6 @@
 
     /* ---------- 三、浏览器原生毒点清理 ---------- */
     *:focus { outline: none !important; }
-    input:focus, textarea:focus, select:focus {
-      outline: none !important;
-      border-color: #1a1a1a !important;
-      box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.1) !important;
-    }
     input, textarea { -webkit-appearance: none; appearance: none; }
     input::placeholder, textarea::placeholder { color: #999999; opacity: 1; }
     ::selection { background: rgba(0, 0, 0, 0.12); color: #1a1a1a; }
@@ -537,7 +483,7 @@
     .toast { z-index: 10000 !important; }
     /* 带图标的按钮/菜单强制 Flex 居中 */
     .btn, .btn-link, .btn-new, .icon-btn,
-    .more-btn, .model-close-btn {
+    .more-btn, .modal-close-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -716,7 +662,7 @@
     .kb-selected-count { margin-left: auto; color: #1a1a1a; font-weight: 600; }
     #kb-batch-delete-btn:disabled { opacity: .5; cursor: not-allowed; }
     .kb-item-checkbox { flex: 0 0 auto; width: 16px; height: 16px; min-width: 16px; min-height: 16px; margin: 2px 10px 0 0; -webkit-appearance: auto; appearance: auto; accent-color: #1a1a1a; cursor: pointer; }
-    .kb-item-check-wrap { flex: 0 0 auto; display: inline-flex; align-items: flex-start; }
+    .kb-item-check-wrap { display: inline-flex; align-items: flex-start; }
     .kb-item-main { flex: 1; min-width: 0; }
     .kb-item-toolbar { display: flex; gap: 8px; flex: 0 0 auto; }
 
@@ -1080,7 +1026,7 @@
     <div class="modal-box sysadmin-box">
       <div class="modal-header">
         <span>⚙️ 账号管理</span>
-        <button type="button" class="model-close-btn" onclick="closeAccountModal()" title="关闭" aria-label="关闭">×</button>
+        <button type="button" class="modal-close-btn" onclick="closeAccountModal()" title="关闭" aria-label="关闭">×</button>
       </div>
       <div class="modal-body sysadmin-body">
         <div class="sysadmin-toolbar">
@@ -1089,7 +1035,7 @@
           <span id="sysadmin-user-status" class="sysadmin-status"></span>
         </div>
         <div id="sysadmin-create-user" style="display:none; border:1px solid #e5e7eb; border-radius:10px; padding:12px; margin-bottom:12px;">
-          <div class="model-form-row">
+          <div class="form-row">
             <div class="form-group"><label class="form-label" for="new-user-username">账号（手机号 / 邮箱）</label><input id="new-user-username" class="form-input" type="text" /></div>
             <div class="form-group"><label class="form-label" for="new-user-password">初始密码（≥6 位）</label><input id="new-user-password" class="form-input" type="text" /></div>
           </div>
@@ -1113,7 +1059,7 @@
     <div class="modal-box kb-edit-box">
       <div class="modal-header">
         <span>✏️ 编辑知识条目</span>
-        <button type="button" class="model-close-btn" onclick="closeKbEditModal()" title="关闭" aria-label="关闭">×</button>
+        <button type="button" class="modal-close-btn" onclick="closeKbEditModal()" title="关闭" aria-label="关闭">×</button>
       </div>
       <div class="modal-body kb-edit-body">
         <div class="form-group" style="margin-bottom: 0;">
@@ -1124,7 +1070,7 @@
           <label class="form-label" for="kb-edit-content">正文（原始 Markdown 源码，原样保存）</label>
           <textarea id="kb-edit-content" class="form-textarea" rows="14" placeholder="请输入正文..."></textarea>
         </div>
-        <div id="kb-edit-error" class="model-test-result" style="min-height: 0;"></div>
+        <div id="kb-edit-error" class="form-hint" style="min-height: 0;"></div>
       </div>
       <div class="modal-footer">
         <button class="btn btn-link" style="color: #606266;" type="button" onclick="closeKbEditModal()">取消</button>
@@ -1144,7 +1090,7 @@
         </div>
         <div class="diff-header-actions">
           <span class="diff-legend"><span class="diff-legend-red">■ 旧提交记录多出/不同行</span>　<span class="diff-legend-green">■ 当前编辑器新增/不同行</span></span>
-          <button type="button" class="model-close-btn" onclick="closeDiffModal()" title="关闭" aria-label="关闭">×</button>
+          <button type="button" class="modal-close-btn" onclick="closeDiffModal()" title="关闭" aria-label="关闭">×</button>
         </div>
       </div>
       <div class="diff-columns-head">
@@ -1162,7 +1108,7 @@
     <div class="modal-box" style="width: 560px; max-width: calc(100vw - 32px);">
       <div class="modal-header">
         <span>⌨️ 快捷键面板</span>
-        <button type="button" class="model-close-btn" onclick="closeShortcutsModal()" title="关闭" aria-label="关闭">×</button>
+        <button type="button" class="modal-close-btn" onclick="closeShortcutsModal()" title="关闭" aria-label="关闭">×</button>
       </div>
       <div class="shortcut-list" id="shortcut-list"></div>
       <div class="modal-footer">
@@ -1987,7 +1933,7 @@
     function setKbEditError(text) {
       const el = document.getElementById('kb-edit-error');
       if (!el) return;
-      el.className = 'model-test-result' + (text ? ' err' : '');
+      el.className = 'form-hint' + (text ? ' err' : '');
       el.innerText = text || '';
     }
 
@@ -2693,6 +2639,147 @@
     let createSubmitting = false;
     let modalNewParentMode = false; // V1.63：新建项目弹窗中的「创建客户或行业」模式
 
+    // 与「新增项目」按钮完全一致的 14×14 圆+ SVG（第 5 点要求）
+    const NEW_COMPANY_PLUS_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>';
+
+    /** 新建弹窗的 DOM 引用（单例弹窗，每次打开统一取一次） */
+    function getCreateModalEls() {
+      return {
+        modal: document.getElementById('global-modal'),
+        title: document.getElementById('modal-title'),
+        message: document.getElementById('modal-message'),
+        inputContainer: document.getElementById('modal-input-container'),
+        input: document.getElementById('modal-input'),
+        companyContainer: document.getElementById('modal-company-select-container'),
+        companySelect: document.getElementById('modal-company-select'),
+        newCompanyContainer: document.getElementById('modal-new-company-container'),
+        newCompanyInput: document.getElementById('modal-new-company-input'),
+        newCompanyToggle: document.getElementById('modal-new-company-toggle'),
+        confirmBtn: document.getElementById('modal-confirm-btn'),
+      };
+    }
+
+    /** 切换「新建客户/行业」模式：显示输入框、禁用下拉、同步按钮与 placeholder */
+    function syncCreateParentMode(els) {
+      const isNewParent = !!modalNewParentMode;
+      if (els.newCompanyContainer) els.newCompanyContainer.style.display = isNewParent ? 'block' : 'none';
+      if (els.companySelect) els.companySelect.disabled = isNewParent || companies.length === 0;
+      if (els.newCompanyToggle) {
+        els.newCompanyToggle.innerHTML = isNewParent
+          ? '<span>取消新建</span>'
+          : NEW_COMPANY_PLUS_SVG + '<span>创建客户或行业</span>';
+      }
+      els.input.placeholder = '请输入项目名称（留空 = 仅创建公司或行业）';
+      if (isNewParent && els.newCompanyInput) els.newCompanyInput.focus();
+    }
+
+    function setCreateParentMode(next, els) {
+      modalNewParentMode = !!next;
+      syncCreateParentMode(els);
+    }
+
+    /** 重置新建弹窗的标题 / 输入框 / 客户选择区 */
+    function resetCreateModal(type, els) {
+      els.title.innerText = type === 'company' ? '创建客户或行业' : '新增项目';
+      els.title.style.color = '#303133';
+      els.message.style.display = 'none';
+      els.message.style.maxHeight = '';
+      els.message.style.overflowY = '';
+      els.message.style.textAlign = '';
+      els.inputContainer.style.display = 'block';
+      els.input.type = 'text'; // 防止被 API Key 密码框样式污染
+      els.input.placeholder = '请输入名称...';
+      els.input.value = '';
+      if (els.newCompanyContainer) els.newCompanyContainer.style.display = 'none';
+      if (els.newCompanyInput) els.newCompanyInput.value = '';
+      modalNewParentMode = false;
+      if (els.newCompanyToggle) els.newCompanyToggle.onclick = () => setCreateParentMode(!modalNewParentMode, els);
+      if (els.newCompanyInput) els.newCompanyInput.onkeydown = (e) => { if (e.key === 'Enter' && modalCallback) modalCallback(); };
+    }
+
+    /** 初始化「新增项目」的客户下拉；无客户时自动进入新建客户模式 */
+    function initCreateProjectCompany(companyId, els) {
+      els.companyContainer.style.display = 'block';
+      const existingOptions = companies.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
+      els.companySelect.innerHTML = existingOptions || '<option value="">（暂无公司/行业）</option>';
+      if (companies.length === 0) {
+        setCreateParentMode(true, els);
+      } else {
+        els.companySelect.value = companyId || companies[0].id;
+        setCreateParentMode(false, els);
+      }
+      els.companySelect.onchange = () => syncCreateParentMode(els);
+      syncCreateParentMode(els);
+    }
+
+    /** 提交新建：公司 / 项目 / 父级+项目 / 仅父级（子级留空） */
+    async function submitCreateModal(type, els) {
+      if (createSubmitting) return; // 防双击/回车重复创建
+      createSubmitting = true;
+      try {
+        const name = els.input.value.trim();
+        // 仅创建父级公司/分组
+        if (type === 'company') {
+          if (!name) { showToast('名称不能为空'); return; }
+          const d = await safeFetchJson('/api/companies/create', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name })
+          });
+          if (d && d.success) { showToast('创建成功'); closeModal(); await fetchData(); }
+          else { showToast((d && (d.error || d.message)) || '创建失败'); }
+          return;
+        }
+        const isNewParent = !!modalNewParentMode;
+        const parentChoice = isNewParent ? '' : els.companySelect.value;
+        const newParentName = els.newCompanyInput ? els.newCompanyInput.value.trim() : '';
+        if (!isNewParent && !parentChoice) { showToast('请选择公司/行业，或点击「创建客户或行业」新建'); return; }
+        if (isNewParent && !newParentName) {
+          showToast('请输入新客户或行业');
+          if (els.newCompanyInput) els.newCompanyInput.focus();
+          return;
+        }
+        if (!isNewParent && !name) { showToast('请输入项目名称'); els.input.focus(); return; }
+
+        // 只创建父级（新建父级 + 子级留空）
+        if (isNewParent && !name) {
+          const cd = await safeFetchJson('/api/companies/create', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newParentName })
+          });
+          if (cd && cd.success) { showToast('父级公司创建成功'); closeModal(); await fetchData(); }
+          else { showToast((cd && (cd.error || cd.message)) || '父级公司创建失败'); }
+          return;
+        }
+
+        // 父级+子级：新建父级时先建公司，再建其下项目
+        let companyIdToUse = parentChoice;
+        let createdCompany = false;
+        if (isNewParent) {
+          const cd = await safeFetchJson('/api/companies/create', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newParentName })
+          });
+          if (!cd || !cd.success) { showToast((cd && (cd.error || cd.message)) || '父级公司创建失败'); return; }
+          companyIdToUse = cd.id;
+          createdCompany = true;
+        }
+        const pd = await safeFetchJson('/api/projects/create', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ company_id: companyIdToUse, name })
+        });
+        if (pd && pd.success) {
+          showToast(createdCompany ? '父级公司 + 项目创建成功' : '创建成功');
+          closeModal();
+          await fetchData();
+          if (pd.id) selectProject(pd.id, name); // 创建后直接选中新项目
+        } else {
+          const errText = (pd && (pd.error || pd.message)) || '创建失败';
+          showToast(createdCompany ? `父级公司已创建，但项目创建失败：${errText}` : errText);
+          if (createdCompany) await fetchData();
+        }
+      } catch (e) {
+        showToast((e && e.message) || '创建失败');
+      } finally {
+        createSubmitting = false;
+      }
+    }
+
     /**
      * 新建弹窗：
      * - type='company'：仅创建父级公司/分组；
@@ -2701,142 +2788,19 @@
      */
     function openCreateModal(type, companyId = '') {
       closeMenu();
-      const modal = document.getElementById('global-modal');
-      document.getElementById('modal-title').innerText = type === 'company' ? '创建客户或行业' : '新增项目';
-      document.getElementById('modal-title').style.color = '#303133';
-      const createMsgEl = document.getElementById('modal-message');
-      createMsgEl.style.display = 'none';
-      createMsgEl.style.maxHeight = '';
-      createMsgEl.style.overflowY = '';
-      createMsgEl.style.textAlign = '';
-      document.getElementById('modal-input-container').style.display = 'block';
-      const createInputEl = document.getElementById('modal-input');
-      createInputEl.type = 'text'; // 防止被 API Key 密码框样式污染
-      createInputEl.placeholder = '请输入名称...';
-      createInputEl.value = '';
-
-      const companyContainer = document.getElementById('modal-company-select-container');
-      const companySelect = document.getElementById('modal-company-select');
-      const newCompanyContainer = document.getElementById('modal-new-company-container');
-      const newCompanyInput = document.getElementById('modal-new-company-input');
-      const newCompanyToggleBtn = document.getElementById('modal-new-company-toggle');
-      // 与「新增项目」按钮完全一致的 14×14 圆+ SVG（第 5 点要求）
-      const NEW_COMPANY_PLUS_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>';
-      if (newCompanyContainer) newCompanyContainer.style.display = 'none';
-      if (newCompanyInput) newCompanyInput.value = '';
-      modalNewParentMode = false;
-
-      /** 切换「新建客户/行业」模式：显示输入框、禁用下拉、同步按钮与 placeholder */
-      const syncParentMode = () => {
-        const isNewParent = !!modalNewParentMode;
-        if (newCompanyContainer) newCompanyContainer.style.display = isNewParent ? 'block' : 'none';
-        if (companySelect) companySelect.disabled = isNewParent || companies.length === 0;
-        if (newCompanyToggleBtn) {
-          newCompanyToggleBtn.innerHTML = isNewParent
-            ? '<span>取消新建</span>'
-            : NEW_COMPANY_PLUS_SVG + '<span>创建客户或行业</span>';
-        }
-        if (createInputEl) {
-          createInputEl.placeholder = '请输入项目名称（留空 = 仅创建公司或行业）';
-        }
-        if (isNewParent && newCompanyInput) newCompanyInput.focus();
-      };
-      const setNewParentMode = (next) => {
-        modalNewParentMode = !!next;
-        syncParentMode();
-      };
-      if (newCompanyToggleBtn) newCompanyToggleBtn.onclick = () => setNewParentMode(!modalNewParentMode);
-
+      const els = getCreateModalEls();
+      resetCreateModal(type, els);
       if (type === 'project') {
-        companyContainer.style.display = 'block';
-        const existingOptions = companies.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
-        companySelect.innerHTML = existingOptions || '<option value="">（暂无公司/行业）</option>';
-        if (companies.length === 0) {
-          setNewParentMode(true);
-        } else {
-          companySelect.value = companyId || companies[0].id;
-          setNewParentMode(false);
-        }
-        companySelect.onchange = syncParentMode;
-        syncParentMode();
+        initCreateProjectCompany(companyId, els);
       } else {
-        companyContainer.style.display = 'none';
-        companySelect.onchange = null;
-        createInputEl.placeholder = '请输入公司/分组名称...';
+        els.companyContainer.style.display = 'none';
+        els.companySelect.onchange = null;
+        els.input.placeholder = '请输入公司/分组名称...';
       }
-      if (newCompanyInput) {
-        newCompanyInput.onkeydown = (e) => { if (e.key === 'Enter' && modalCallback) modalCallback(); };
-      }
-      document.getElementById('modal-confirm-btn').className = 'btn-plain';
-      modal.style.display = 'flex';
-      createInputEl.focus();
-
-      modalCallback = async () => {
-        if (createSubmitting) return; // 防双击/回车重复创建
-        createSubmitting = true;
-        try {
-          const name = createInputEl.value.trim();
-          // 仅创建父级公司/分组
-          if (type === 'company') {
-            if (!name) { showToast('名称不能为空'); return; }
-            const d = await safeFetchJson('/api/companies/create', {
-              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name })
-            });
-            if (d && d.success) { showToast('创建成功'); closeModal(); await fetchData(); }
-            else { showToast((d && (d.error || d.message)) || '创建失败'); }
-            return;
-          }
-          const isNewParent = !!modalNewParentMode;
-          const parentChoice = isNewParent ? '' : companySelect.value;
-          const newParentName = newCompanyInput ? newCompanyInput.value.trim() : '';
-          if (!isNewParent && !parentChoice) { showToast('请选择公司/行业，或点击「创建客户或行业」新建'); return; }
-          if (isNewParent && !newParentName) {
-            showToast('请输入新客户或行业');
-            if (newCompanyInput) newCompanyInput.focus();
-            return;
-          }
-          if (!isNewParent && !name) { showToast('请输入项目名称'); createInputEl.focus(); return; }
-
-          // 只创建父级（新建父级 + 子级留空）
-          if (isNewParent && !name) {
-            const cd = await safeFetchJson('/api/companies/create', {
-              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newParentName })
-            });
-            if (cd && cd.success) { showToast('父级公司创建成功'); closeModal(); await fetchData(); }
-            else { showToast((cd && (cd.error || cd.message)) || '父级公司创建失败'); }
-            return;
-          }
-
-          // 父级+子级：新建父级时先建公司，再建其下项目
-          let companyIdToUse = parentChoice;
-          let createdCompany = false;
-          if (isNewParent) {
-            const cd = await safeFetchJson('/api/companies/create', {
-              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newParentName })
-            });
-            if (!cd || !cd.success) { showToast((cd && (cd.error || cd.message)) || '父级公司创建失败'); return; }
-            companyIdToUse = cd.id;
-            createdCompany = true;
-          }
-          const pd = await safeFetchJson('/api/projects/create', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ company_id: companyIdToUse, name })
-          });
-          if (pd && pd.success) {
-            showToast(createdCompany ? '父级公司 + 项目创建成功' : '创建成功');
-            closeModal();
-            await fetchData();
-            if (pd.id) selectProject(pd.id, name); // 创建后直接选中新项目
-          } else {
-            const errText = (pd && (pd.error || pd.message)) || '创建失败';
-            showToast(createdCompany ? `父级公司已创建，但项目创建失败：${errText}` : errText);
-            if (createdCompany) await fetchData();
-          }
-        } catch (e) {
-          showToast((e && e.message) || '创建失败');
-        } finally {
-          createSubmitting = false;
-        }
-      };
+      els.confirmBtn.className = 'btn-plain';
+      els.modal.style.display = 'flex';
+      els.input.focus();
+      modalCallback = () => submitCreateModal(type, els);
     }
 
     function openEditModal(type, id, currentName) {

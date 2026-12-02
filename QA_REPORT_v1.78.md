@@ -1,0 +1,83 @@
+# v1.78.0 QA 报告
+
+> 执行时间：2026-12-03 01:08–01:35（Asia/Shanghai）｜ 环境：Windows / Node 24.21 ｜ 结论：**代码门禁全绿**；生产 3100 未重启，仍为 v1.77.0。
+
+## 1. 结果总览
+
+| 检查项 | 命令 | 期望 | 实测 |
+|---|---|---|---|
+| 后端语法 | `node --check server.js` | 通过 | ✅ 通过 |
+| 内联脚本 | `node .qa-test/check-html.mjs` | errors 0 | ✅ 2 段，errors 0 |
+| 后端冒烟 | `node scripts/smoke-v1.65.mjs` | 0 fail | ✅ **120/120** |
+| 页面回归 | `.qa-test/run-dom.ps1`（jsdom） | 0 fail | ✅ **119/119** |
+| 事件清单 | `node scripts/qa-button-inventory.mjs` | 54 | ✅ **54** |
+| 文案守卫 | `node scripts/qa-wording.mjs` | 白名单外 0 | ✅ 「快照」29 行、0 违规 |
+| CSS 解析 | PostCSS（变换前后） | 均可解析 | ✅ 规则 408→367、声明 1439→1268 |
+| CSS 等价性 | `.qa-test/css-dedupe-v178.mjs` | 最终值映射 0 diff | ✅ 0 diff、剩余死声明 0 |
+| 升级自检 | `.qa-test/quick-v178.mjs`（隔离 3102，生产库快照） | 全绿 | ✅ **14/14 ×2** |
+| 升级幂等 | 同一隔离库连续启动两遍 | 无 v1.73+ 迁移日志 | ✅ 仅既有 `[v5]`/`[v1.72]` 常规完成日志 |
+| 路由数 | 3102 启动日志 | 31 | ✅ **31** |
+| 表数/列 | 隔离库 `sqlite_master` + `table_info` | 7 且列不变 | ✅ **7**，`snapshots` 5 列、`kb_items` 4 列 |
+| 数据量 | 隔离库回读 | 与快照一致 | ✅ users 2 / companies 3 / projects 11 / kb_items 45 / snapshots 15 |
+| 完整性 | `PRAGMA integrity_check` | ok | ✅ ok |
+
+## 2. 前端等价性验证
+
+### 2.1 类名改名
+
+- `.model-close-btn` → `.modal-close-btn`：7 处（CSS 3 + HTML 4），DOM 回归 4 处选择器同步。
+- `.model-test-result` → `.form-hint`：5 处（CSS 3 + HTML 1 + JS 1）。
+- `.model-form-row` → `.form-row`：3 处（CSS 2 + HTML 1）。
+- 全文件 `model-*` 遗留类名计数：**0**。
+- 五个弹窗的打开/关闭、Esc 分层、账号管理关闭按钮均由 DOM 回归覆盖并通过。
+
+### 2.2 CSS 死声明收敛
+
+- 脚本先解析 `<style>`（注释/字符串/括号感知），按「同一选择器 + 同一属性 + 后者重要性 ≥ 前者」判定死声明；删除后重新解析并逐项比对最终值映射。
+- 实测：规则 **408 → 367**（−41），声明 **1439 → 1268**（−171），`!important` **144 → 134**（−10）。
+- 等价性：变换前后「选择器 → 属性 → 最终值/重要性」映射完全一致；重新扫描剩余死声明 **0**。
+- 说明：本等价变换与元素状态无关（同选择器后者必胜），因此同时覆盖 hover/focus/active 等伪类；未做像素截图。
+
+### 2.3 `openCreateModal` 拆分
+
+- 原 139 行 → 本体 16 行 + 6 个助手（16/12/5/18/14/72 行），职责单一。
+- DOM 回归覆盖：
+  - 空库自动进入「新建客户/行业」→ 父级 + 子级一起创建；
+  - 已有客户下拉 → 创建第二个项目；
+  - 新项目创建后父公司自动展开、当前项目高亮。
+- 四条提交分支的 toast 文案、校验顺序、`createSubmitting` 防重、`modalCallback` 时序均未改动（逐行比对原实现）。
+- `type='company'` 与「仅建父级（子级留空）」两条分支当前无 UI 入口，代码保留、未删。
+
+## 3. 升级验证（隔离库，生产快照）
+
+- 快照：`data/newrock.db` 经 better-sqlite3 `backup()` 在线复制到 `.qa-test/data-v178/newrock.db`（`integrity_check = ok`，表 7，users 2 / companies 3 / projects 11 / kb_items 45 / snapshots 15）。
+- 首遍日志：无 `[v1.73]` / `[v1.74]` / `[v1.76]` / `[v1.77]` 迁移；仅 `[v5]`、`[v1.72]` 两条**每次启动都会打印**的幂等完成日志；`[server] 已注册 API 路由: 31 条`。
+- 两遍均跑 `quick-v178` **14/14**：health 1.78.0、生产库 companies/projects 可读、建公司/项目、知识导入、提交、detail layers、克隆、备注、客户级联删除。
+- 两遍结束后隔离库回读：表 **7**、`snapshots` 列 `id/project_id/final_prompt_content/created_at/remark`、`kb_items` 列 `id/project_id/title/content`、数据量与快照一致、`integrity_check = ok`。
+
+## 4. 代码规模
+
+| 指标 | v1.77 | v1.78 |
+|---|---|---|
+| `server.js` | 1592 行 | **1592 行** |
+| `public/index.html` | 3576 行 | **3540 行（−36）** |
+| ├ CSS 段 | 814 行 | **760 行（−54）** |
+| └ JS 段 | 2399 行 | **2417 行（拆分后 +18）** |
+| `public/login.html` | 364 行 | 364 行 |
+| 路由 | 31 | 31 |
+| 表 | 7 | 7（无迁移） |
+| 页面事件 | 54 | 54 |
+| 依赖 | 5 | 5 |
+| `model-*` 遗留类 | 3 类 / 15 处 | **0** |
+
+## 5. 生产状态与数据说明
+
+- 生产 3100 全程未重启、未写入；health 仍为 `1.77.0 / db_ok / lan`。本批只做代码与隔离库回归，未发布。
+- 生产库仅被只读快照一次（better-sqlite3 `backup()`，WAL 一致副本），`.vault-key`、`data/newrock.db` 均未改动。
+- 隔离测试数据全部位于 `.qa-test/`（gitignore），测试后已清理 jsdom / postcss 临时依赖与 `.npm-cache-tmp`。
+
+## 6. 未覆盖 / 已知限制
+
+1. 未做真实浏览器像素截图：受限沙箱下 Edge 命名管道/IPC 不可用；CSS 清理以层叠等价证明 + PostCSS 解析 + jsdom DOM 回归替代。
+2. 跨选择器的 CSS 覆盖层未合并（仅删除同选择器内的死声明），因此仍有 134 处 `!important`；进一步收敛需要逐状态计算样式基线。
+3. 两遍升级自检只覆盖 v1.77 → v1.78；更早版本仍按 v1.77 的「最低支持 v1.72」策略。
