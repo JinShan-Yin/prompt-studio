@@ -990,7 +990,7 @@ route(['POST'], '/api/kb/delete', async (req, res) => {
   const user = currentSessionUser(req);
   requireKbAccess(body.id, user);
   db.prepare('DELETE FROM kb_items WHERE id = ?').run(body.id);
-  sendJson(res, 200, { success: true, message: '已删除（不可恢复）' });
+  sendJson(res, 200, { success: true, message: '已删除' });
 });
 
 // 知识库在线编辑（v1.72：仅标题 + 正文，不再写版本记录）
@@ -1088,7 +1088,7 @@ route(['POST'], '/api/snapshots/delete', async (req, res) => {
   // 再确认其所属项目可写（无公共只读，统一按所有者校验）
   if (snapshot.project_id) requireProjectAccess(snapshot.project_id, delUser);
   db.prepare('DELETE FROM snapshots WHERE id = ?').run(id);
-  sendJson(res, 200, { success: true, deleted: 1, id, message: '已删除（不可恢复）' });
+  sendJson(res, 200, { success: true, deleted: 1, id, message: '已删除' });
 });
 
 /**
@@ -1189,7 +1189,7 @@ route(['POST'], '/api/companies/delete', async (req, res) => {
   const result = deleteCompanyCascade(body.id);
   sendJson(res, 200, {
     success: true,
-    message: '已删除（不可恢复）',
+    message: '已删除',
     projects: result.projects,
     kb: result.kb,
     snapshots: result.snapshots,
@@ -1235,7 +1235,7 @@ route(['POST'], '/api/projects/delete', async (req, res) => {
   const user = currentSessionUser(req);
   requireProjectAccess(body.id, user);
   const result = deleteProjectCascade(body.id);
-  sendJson(res, 200, { success: true, message: '已删除（不可恢复）', kb: result.kb, snapshots: result.snapshots });
+  sendJson(res, 200, { success: true, message: '已删除', kb: result.kb, snapshots: result.snapshots });
 });
 
 // ---------- V1.62：项目置顶（每用户各自一套） ----------

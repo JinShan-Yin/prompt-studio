@@ -2744,8 +2744,8 @@
           const cd = await safeFetchJson('/api/companies/create', {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newParentName })
           });
-          if (cd && cd.success) { showToast('父级公司创建成功'); closeModal(); await fetchData(); }
-          else { showToast((cd && (cd.error || cd.message)) || '父级公司创建失败'); }
+          if (cd && cd.success) { showToast('已创建'); closeModal(); await fetchData(); }
+          else { showToast((cd && (cd.error || cd.message)) || '创建失败'); }
           return;
         }
 
@@ -2756,7 +2756,7 @@
           const cd = await safeFetchJson('/api/companies/create', {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newParentName })
           });
-          if (!cd || !cd.success) { showToast((cd && (cd.error || cd.message)) || '父级公司创建失败'); return; }
+          if (!cd || !cd.success) { showToast((cd && (cd.error || cd.message)) || '创建失败'); return; }
           companyIdToUse = cd.id;
           createdCompany = true;
         }
@@ -2764,13 +2764,13 @@
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ company_id: companyIdToUse, name })
         });
         if (pd && pd.success) {
-          showToast(createdCompany ? '父级公司 + 项目创建成功' : '创建成功');
+          showToast('创建成功');
           closeModal();
           await fetchData();
           if (pd.id) selectProject(pd.id, name); // 创建后直接选中新项目
         } else {
           const errText = (pd && (pd.error || pd.message)) || '创建失败';
-          showToast(createdCompany ? `父级公司已创建，但项目创建失败：${errText}` : errText);
+          showToast(createdCompany ? `已创建，但项目创建失败：${errText}` : errText);
           if (createdCompany) await fetchData();
         }
       } catch (e) {

@@ -317,7 +317,7 @@ async function main() {
   await kbImport(c, adminCookie, phPj.body.id, '物理删除2.md', '物理删除正文2');
   await c.request('/api/snapshots/create', { method: 'POST', cookie: adminCookie, body: { project_id: phPj.body.id, layers: layersV1, remark: 'phy-del' } });
   const phDelPj = await c.request('/api/projects/delete', { method: 'POST', cookie: adminCookie, body: { id: phPj.body.id } });
-  ok('V1.69 删除项目成功且提示不可恢复', phDelPj.status === 200 && phDelPj.body.success === true && String(phDelPj.body.message || '').indexOf('不可恢复') >= 0 && phDelPj.body.batch === undefined, JSON.stringify(phDelPj.body));
+  ok('V1.69 删除项目成功且提示已删除', phDelPj.status === 200 && phDelPj.body.success === true && String(phDelPj.body.message || '') === '已删除' && phDelPj.body.batch === undefined, JSON.stringify(phDelPj.body));
   ok('V1.69 删除项目返回级联数（kb=2/snapshots=1）', phDelPj.body.kb === 2 && phDelPj.body.snapshots === 1, JSON.stringify(phDelPj.body));
   ok('V1.69 物理删除后项目不在项目树', !(await c.request('/api/projects', { cookie: adminCookie })).body.data.some(function (x) { return x.id === phPj.body.id; }));
   ok('V1.69 物理删除后项目知识库接口 404', (await c.request('/api/kb/list?project_id=' + phPj.body.id, { cookie: adminCookie })).status === 404);
@@ -329,14 +329,14 @@ async function main() {
   const kbPhAll = await c.request('/api/kb/list?project_id=' + p1Id + '&page=1&page_size=200', { cookie: adminCookie });
   const kbPhItem = kbPhAll.body.data.find(function (x) { return x.title === '物理删除测试'; });
   const kbPhDel = await c.request('/api/kb/delete', { method: 'POST', cookie: adminCookie, body: { id: kbPhItem ? kbPhItem.id : '' } });
-  ok('V1.69 知识条目物理删除成功且提示不可恢复', !!kbPhItem && kbPhDel.status === 200 && String(kbPhDel.body.message || '').indexOf('不可恢复') >= 0, JSON.stringify(kbPhDel.body));
+  ok('V1.69 知识条目物理删除成功且提示已删除', !!kbPhItem && kbPhDel.status === 200 && String(kbPhDel.body.message || '') === '已删除', JSON.stringify(kbPhDel.body));
   ok('V1.69 物理删除后知识条目不可见', !(await c.request('/api/kb/list?project_id=' + p1Id + '&page=1&page_size=200', { cookie: adminCookie })).body.data.some(function (x) { return x.id === (kbPhItem && kbPhItem.id); }));
   ok('V1.69 重复删除知识条目返回 404', (await c.request('/api/kb/delete', { method: 'POST', cookie: adminCookie, body: { id: kbPhItem ? kbPhItem.id : '' } })).status === 404);
 
   // 6.3 提交记录物理删除
   const snapPh = await c.request('/api/snapshots/create', { method: 'POST', cookie: adminCookie, body: { project_id: p1Id, layers: layersV1, remark: 'phy-snap' } });
   const snapPhDel = await c.request('/api/snapshots/delete', { method: 'POST', cookie: adminCookie, body: { id: snapPh.body.snapshot_id } });
-  ok('V1.69 提交记录物理删除成功且提示不可恢复', snapPhDel.status === 200 && snapPhDel.body.deleted === 1 && String(snapPhDel.body.message || '').indexOf('不可恢复') >= 0, JSON.stringify(snapPhDel.body));
+  ok('V1.69 提交记录物理删除成功且提示已删除', snapPhDel.status === 200 && snapPhDel.body.deleted === 1 && String(snapPhDel.body.message || '') === '已删除', JSON.stringify(snapPhDel.body));
   ok('V1.69 物理删除后提交记录列表不可见', !(await c.request('/api/snapshots/list?project_id=' + p1Id, { cookie: adminCookie })).body.data.some(function (x) { return x.id === snapPh.body.snapshot_id; }));
   ok('V1.69 物理删除后提交记录详情 404', (await c.request('/api/snapshots/detail?id=' + snapPh.body.snapshot_id, { cookie: adminCookie })).status === 404);
 
@@ -349,7 +349,7 @@ async function main() {
   const cascadeForbidden = await c.request('/api/companies/delete', { method: 'POST', cookie: u1Cookie, body: { id: cascadeCo.body.id } });
   ok('V1.76 普通用户删除他人客户/行业返回 403', cascadeForbidden.status === 403, String(cascadeForbidden.status));
   const cascadeDel = await c.request('/api/companies/delete', { method: 'POST', cookie: adminCookie, body: { id: cascadeCo.body.id } });
-  ok('V1.76 删除客户/行业成功且提示不可恢复', cascadeDel.status === 200 && cascadeDel.body.success === true && String(cascadeDel.body.message || '').indexOf('不可恢复') >= 0, JSON.stringify(cascadeDel.body));
+  ok('V1.76 删除客户/行业成功且提示已删除', cascadeDel.status === 200 && cascadeDel.body.success === true && String(cascadeDel.body.message || '') === '已删除', JSON.stringify(cascadeDel.body));
   ok('V1.76 删除客户/行业返回级联数（projects=2/kb=1/snapshots=1）', cascadeDel.body.projects === 2 && cascadeDel.body.kb === 1 && cascadeDel.body.snapshots === 1 && Array.isArray(cascadeDel.body.project_ids) && cascadeDel.body.project_ids.length === 2, JSON.stringify(cascadeDel.body));
   ok('V1.76 级联删除后公司/项目均不可见', !(await c.request('/api/companies', { cookie: adminCookie })).body.data.some(function (x) { return x.id === cascadeCo.body.id; })
     && !(await c.request('/api/projects', { cookie: adminCookie })).body.data.some(function (x) { return x.id === cascadePj1.body.id || x.id === cascadePj2.body.id; }));

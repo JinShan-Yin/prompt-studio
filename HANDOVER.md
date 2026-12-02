@@ -4,7 +4,7 @@
 
 ## 0. 一句话现状
 
-单机 Node.js + Express 5 + SQLite 的提示词/知识库/提交记录工作台；**单层账号、无团队、无公共只读、无公共 Key、无自动备份、无 AI 生成、无模型配置中心**。表 **7** 张、路由 **31** 条、依赖 5 个、`server.js` **1592 行**、服务端出站请求 **0**。v1.78 只做前端等价收敛：共享类名去 `model` 化、删 171 条 CSS 死声明、拆分 `openCreateModal`；**无数据库迁移、无接口/依赖变化**。父级（客户/行业）置顶文案已去掉「全部内容」后缀。
+单机 Node.js + Express 5 + SQLite 的提示词/知识库/提交记录工作台；**单层账号、无团队、无公共只读、无公共 Key、无自动备份、无 AI 生成、无模型配置中心**。表 **7** 张、路由 **31** 条、依赖 5 个、`server.js` **1592 行**、服务端出站请求 **0**。v1.78 只做前端等价收敛：共享类名去 `model` 化、删 171 条 CSS 死声明、拆分 `openCreateModal`；**无数据库迁移、无接口/依赖变化**。父级置顶文案已去掉「全部内容」后缀；页面提示已去掉「父级」术语，删除成功统一提示「已删除」。
 
 ## 1. 接手前必须知道的 6 件事
 
@@ -42,7 +42,7 @@
 | **v1.75** | 删 AI 润色全链路与 `p-limit`；删 `auth/change-password`、`prompt/assemble`；清 15 处死代码/陈旧注释 |
 | **v1.76** | 删模型配置中心（4 接口 + 表 + vault 代码 + 弹窗）；恢复 `POST /api/companies/delete` |
 | **v1.77** | 精简迁移链与重复实现；删 3 个冗余列（表仍 7） |
-| **v1.78** | 前端整洁：3 个共享类名去 `model` 化；删 171 条 CSS 死声明/41 条空规则（`!important` 144→134）；`openCreateModal` 139 行拆为 7 个助手；父级置顶文案去「全部内容」；无迁移/接口/数据变化 |
+| **v1.78** | 前端整洁：3 个共享类名去 `model` 化；删 171 条 CSS 死声明/41 条空规则（`!important` 144→134）；`openCreateModal` 139 行拆为 7 个助手；父级置顶文案去「全部内容」；创建提示去「父级」、删除成功统一「已删除」；无迁移/接口/数据变化 |
 
 ## 4. 代码地图
 
@@ -64,6 +64,7 @@
 - 双层编辑器（mirror div + 透明 textarea），禁止 contenteditable；改值必须用原生 setter + `input` 事件。
 - `public/index.html` 仍是单文件内嵌 CSS/JS；不要拆成多文件（统计口径与 QA 脚本都按单文件）。
 - 弹窗关闭统一 `.modal-close-btn`（右上角），表单提示 `.form-hint`，表单行 `.form-row`；**不要恢复 `model-*` 前缀**。
+- 页面文案不要出现「父级」；删除成功统一提示「已删除」，删除前确认仍保留「不可恢复」安全警告。
 - CSS 覆盖层不要随手重排：v1.78 只删「同选择器、同属性、被后续声明完全覆盖」的死声明；跨选择器合并需计算样式基线。
 
 ### 5.2 SQLite / 迁移
@@ -91,7 +92,7 @@
 | 后端冒烟 | `node scripts/smoke-v1.65.mjs` → **120/120**（版本断言读 `package.json`） |
 | 页面回归 | `.qa-test\run-dom.ps1` → **119/119**（需先 `npm i --no-save jsdom`，并删 `.qa-test/data`） |
 | 事件清单 | `node scripts/qa-button-inventory.mjs` → **54** |
-| 文案守卫 | `node scripts/qa-wording.mjs` → 白名单外 **0**（「快照」29 行均在备份域） |
+| 文案守卫 | `node scripts/qa-wording.mjs` → 白名单外 **0**（「快照」29 行、「父级」11 行；父级均在注释） |
 | 升级自检 | `.qa-test/run-quick-v178.ps1` → **14/14 ×2**（3102，生产库快照，无 v1.73+ 迁移） |
 | CSS 等价 | `.qa-test/css-dedupe-v178.mjs`（静态层叠证明）+ `.qa-test/css-validate-v178.mjs`（PostCSS） |
 | 真实浏览器 | `.qa-test/shot-kb-modal-v172.mjs`（受限沙箱可能无法启动 Edge；v1.78 未做像素比对） |
