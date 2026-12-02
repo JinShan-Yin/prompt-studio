@@ -1,10 +1,10 @@
 # NewRock AI Workbench · 移交记录（v1.77.0 / 给新窗口）
 
-> 更新：2026-12-02 ｜ 代码 = **v1.77.0**（精简批次 10），生产重启后生效 ｜ 依据：`Readme.md`、`UPDATE_v1.77.md`、`QA_REPORT_v1.77.md` 与当前代码。
+> 更新：2026-12-03 ｜ 代码 = 生产 = **v1.77.0**（精简批次 10），已 push 到 origin/main ｜ 依据：`Readme.md`、`UPDATE_v1.77.md`、`QA_REPORT_v1.77.md` 与当前代码。
 
 ## 0. 一句话现状
 
-单机 Node.js + Express 5 + SQLite 的提示词/知识库/提交记录工作台；**单层账号、无团队、无公共只读、无公共 Key、无自动备份、无 AI 生成、无模型配置中心**（润色 v1.75 删、模型中心 v1.76 删）。表 **6** 张、路由 **31** 条、依赖 5 个、`server.js` **1592 行**、服务端出站请求 **0**。
+单机 Node.js + Express 5 + SQLite 的提示词/知识库/提交记录工作台；**单层账号、无团队、无公共只读、无公共 Key、无自动备份、无 AI 生成、无模型配置中心**（润色 v1.75 删、模型中心 v1.76 删）。表 **7** 张（v1.77 仅删 3 个冗余列）、路由 **31** 条、依赖 5 个、`server.js` **1592 行**、服务端出站请求 **0**。
 
 ## 1. 接手前必须知道的 6 件事
 
@@ -26,8 +26,8 @@
 | 表 | `companies` `projects` `kb_items` `snapshots` `users` `project_pins` `company_pins` = **7**（v1.77 仅删列：`snapshots.module_versions_json`、`kb_items/snapshots.user_id`） |
 | 路由 | **31** 条（启动日志逐条打印） |
 | 依赖 | bcryptjs / better-sqlite3 / dotenv / express / express-session = **5** |
-| 生产实例 | 由 `autostart/start-newrock-silent.vbs` 持久运行；health `1.77.0 / db_ok`（重启后） |
-| Git | v1.76 = `c53adb8`（本地，未 push）；v1.77 提交后需 push |
+| 生产实例 | 由 `autostart/start-newrock-silent.vbs` 持久运行；health `1.77.0 / db_ok` |
+| Git | HEAD = `8f64696` = origin/main（v1.76/v1.77 四个提交均已 push） |
 
 ## 3. 版本演进（摘要）
 
@@ -104,16 +104,16 @@
 
 ## 8. 后续批次建议
 
-- v1.77 候选：共享类名轻量改名（`.model-close-btn` → `.modal-close-btn`、`.model-test-result` → `.form-hint`，影响 5 个弹窗，需同步 DOM 回归）。
-- 可选：`snapshots.module_versions_json` 与 `final_prompt_content` 重复，评估删列（破坏性迁移，谨慎）。
+- v1.78 候选：共享类名轻量改名（`.model-close-btn` → `.modal-close-btn`、`.model-test-result` → `.form-hint`，影响 5 个弹窗，需同步 DOM 回归）。
+- 可选：CSS 重复选择器合并（65 个重复定义、144 个 `!important`，需配合计算样式比对）；`openCreateModal`(139 行) 拆分。
 - 只做减法与修复：清理 `data/backups/manual` 历史 CSV、继续收敛 `docs/versions`。
 - 明确不做：恢复团队/角色/评测/审计/回收站、公共 Key 试用、AI 润色、JSON 备份导入、自动备份、会话持久化、HTTPS、品牌改名。
 
 ## 9. 新窗口接管步骤
 
 1. `cd D:\prompt-studio`；`git status` 确认干净；`node --check server.js`。
-2. `npm start`（或双击 `autostart/start-newrock-silent.vbs`）；`curl http://127.0.0.1:3100/api/health` 应返回 `1.76.0 / db_ok`。
-3. 看启动日志：`已注册 API 路由: 31 条`；已升级过的库无 `[v1.76]` 迁移日志。
+2. `npm start`（或双击 `autostart/start-newrock-silent.vbs`）；`curl http://127.0.0.1:3100/api/health` 应返回 `1.77.0 / db_ok`。
+3. 看启动日志：`已注册 API 路由: 31 条`；已升级过的库无 `[v1.77]` 迁移日志。
 4. 跑冒烟 + DOM 回归，基线见 §6。
 5. 改代码前先读 `Readme.md` 的「开发红线」与本节。
 
