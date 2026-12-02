@@ -7,22 +7,13 @@
   <style>
     /* ==================== Sprint3：UI 规范 v2.0 设计变量 ==================== */
     :root {
-      /* 只读编辑器底色：10% 半透明（改成 0.20 即 20%）；必须保持半透明，不能盖住 mirror 文字 */
-      --readonly-tint: rgba(15, 23, 42, 0.10);
       /* 品牌主色 / 语义色 */
       --primary: #1a1a1a;
       --primary-hover: #333333;
       --primary-light: #eef3f9;
-      --primary-soft: rgba(0, 0, 0, 0.04);
-      --primary-check: rgba(0, 0, 0, 0.05);
       --primary-ring: rgba(0, 0, 0, 0.12);
       --success: #16a34a;
-      --success-light: #ecfdf5;
       --danger: #c0392b;
-      --danger-border: rgba(192, 57, 43, 0.3);
-      --danger-light: #fdf3f2;
-      --warning: #f59e0b;
-      --warning-strong: #b45309; /* 按钮类 warning：白字对比度 ≥4.5:1；变量高亮仍用 --warning */
       /* 中性色 */
       --text-main: #1f2937;
       --text-secondary: #6b7280;
@@ -32,17 +23,10 @@
       --bg-page: #f4f7f9;
       --bg-card: #ffffff;
       --bg-soft: #f4f7f9;
-      /* 侧边栏深色主题 */
-      --sidebar-bg: #1e1b4b;
-      --sidebar-bg-soft: #2b2642;
-      --sidebar-text: #c7c9e4;
-      --sidebar-text-strong: #f1f2fb;
-      --sidebar-hover: rgba(255, 255, 255, 0.08);
       /* 圆角 / 阴影 / 动效 */
       --radius-card: 12px;
       --radius-md: 8px;
       --radius-sm: 6px;
-      --shadow-card: 0 4px 12px rgba(0, 0, 0, 0.04);
       --shadow-modal: 0 24px 60px -20px rgba(15, 23, 42, 0.45);
       --font-mono: Consolas, Monaco, "Courier New", monospace;
       --transition: all 0.18s ease;
@@ -89,7 +73,7 @@
       box-shadow: 0 10px 15px rgba(0,0,0,0.1); padding: 6px; }
     .sys-menu.open .sys-menu-panel { display: block; }
     .sys-menu-item { display: block; width: 100%; text-align: left; padding: 8px 12px; font-size: 13px;
-      color: var(--text-primary); background: transparent; border: none; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+      color: var(--text-main); background: transparent; border: none; border-radius: 6px; cursor: pointer; white-space: nowrap; }
     .sys-menu-item:hover { background: var(--primary-light); color: var(--primary); }
     .sys-menu-divider { height: 1px; background: #f1f5f9; margin: 6px 4px; }
     
@@ -373,7 +357,6 @@
        ============================================================ */
     :root {
       --ui-primary: #1a1a1a;
-      --ui-primary-hover: #333333;
       --ui-sidebar-bg: #f9fafb;
       --ui-main-bg: #f4f7f9;
       --ui-card-bg: #ffffff;
@@ -641,7 +624,7 @@
     .kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 5px; background: var(--bg-soft); font-family: var(--font-mono); font-size: 12px; color: var(--text-main); text-align: center; }
 
     /* ============================================================
-       V5.0 阶段二：Tab 导航 / Header / 知识库批量 / 公共项目只读 / 树多选
+       V5.0 阶段二：Tab 导航 / Header / 知识库批量 / 树多选
        ============================================================ */
     .header-title { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--text-secondary); flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
     .header-title #current-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -775,7 +758,7 @@
       <div class="logo-area">
         <span class="brand-name">NewRock AI Workbench</span>
       </div>
-      <button class="btn-new" onclick="openCreateModal('project')">
+      <button class="btn-new" onclick="openCreateModal()">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
         新增项目
       </button>
@@ -799,7 +782,7 @@
         <div class="header-title">当前项目： <span id="current-name">请选择左侧项目</span></div>
 
         <div class="header-right">
-          <!-- V1.63：用户与权限 / 备份 / 快捷键 / 模型配置 / 退出登录 统一收进「系统管理」 -->
+          <!-- V1.63：用户与权限 / 备份 / 快捷键 / 退出登录 统一收进「系统管理」 -->
           <div class="sys-menu" id="sys-menu">
             <button type="button" class="icon-btn" id="sys-menu-btn" onclick="toggleSysMenu(event)" title="系统管理" aria-label="系统管理" aria-haspopup="true" aria-expanded="false">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
@@ -818,18 +801,18 @@
 
       <!-- V5.0 阶段二：三大 Tab 导航（v1.67 移除评测） -->
       <div class="tab-bar disabled" id="tab-bar">
-        <button type="button" class="tab-item" data-tab="edit" onclick="switchTab('edit')">📝 提示词编辑</button>
-        <button type="button" class="tab-item" data-tab="kb" onclick="switchTab('kb')">📚 知识库管理</button>
+        <button type="button" class="tab-item" data-tab="edit" onclick="switchTab('edit')">📝 Prompt编辑</button>
         <button type="button" class="tab-item" data-tab="snapshot" onclick="switchTab('snapshot')">🕒 提交记录</button>
+        <button type="button" class="tab-item" data-tab="kb" onclick="switchTab('kb')">📚 知识库管理</button>
       </div>
 
       <!-- 核心功能区 (默认隐藏，选中项目后显示) -->
       <div class="content-area" id="main-content" style="display: none;">
         
-        <!-- 卡片1：提示词编辑 -->
+        <!-- 卡片1：Prompt编辑 -->
         <div class="card" data-tab="edit">
           <div class="card-header">
-            <span>📝 提示词编辑</span>
+            <span>📝 Prompt编辑</span>
           </div>
           <div class="card-body">
             <div class="form-group">
@@ -1011,7 +994,7 @@
           <label style="display:flex; align-items:center; gap:8px; font-size:13px; padding:4px 0;"><input type="radio" name="clone-copy-mode" value="all" /> 全部提交记录</label>
           <label style="display:flex; align-items:center; gap:8px; font-size:13px; padding:4px 0;"><input type="radio" name="clone-copy-mode" value="none" /> 不复制提交记录</label>
         </div>
-        <div style="font-size:12px; color:#64748b; line-height:1.6;">复制品归你所有，可自由修改；公共参考项目同样可以克隆。</div>
+        <div style="font-size:12px; color:#64748b; line-height:1.6;">复制品归你所有，可自由修改。</div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-link" onclick="closeCloneModal()">取消</button>
@@ -1152,6 +1135,11 @@
       }
     }
 
+    /** POST JSON 统一入口：写接口共用同一请求头与序列化 */
+    async function postJson(url, payload) {
+      return safeFetchJson(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    }
+
     /**
      * v1.61 修复：严格 JSON 请求。
      * 与 safeFetchJson 不同，这里在「网络异常 / HTTP 非 2xx / body.success===false」时
@@ -1193,8 +1181,7 @@
         }
       } catch (e) { console.error(e); }
     }
-    // v1.65.1：暴露给回归测试（模拟数据刷新，验证展开态保持）
-    window.fetchData = fetchData;
+    // v1.65.1：顶层函数自动挂到 window，回归测试可直接调用（模拟数据刷新，验证展开态保持）
 
     /** 左侧树实时搜索：读取 #tree-search 关键字（小写 trim） */
     function getTreeSearchKeyword() {
@@ -1203,10 +1190,9 @@
     }
 
     // ============================================================
-    // V5.0 阶段二：Tab 导航 / 公共项目只读 / 左侧树多选 / 草稿备份
+    // V5.0 阶段二：Tab 导航 / 左侧树多选 / 草稿备份
     // （增量改造：保留全部既有卡片的 DOM 与 JS 逻辑，仅做显隐与增强）
     // ============================================================
-    let currentTab = 'edit';
     let multiSelectMode = false;
     let selectedProjectIds = [];
     let currentUserInfo = null;
@@ -1227,21 +1213,21 @@
       if (bar) bar.classList.toggle('disabled', !enabled);
     }
 
-    /** 切换 Tab：只控制既有卡片显隐，绝不重建/移动卡片内部 DOM */
-    function switchTab(tab) {
-      if (!activeProjectId) { showToast('请先选择左侧项目'); return; }
-      currentTab = tab;
+    /** 同步 Tab 按钮 active 态与卡片显隐（只做显隐，绝不重建/移动卡片内部 DOM） */
+    function applyTabState(tab) {
       document.querySelectorAll('#tab-bar .tab-item').forEach((btn) => {
         btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
       });
       document.querySelectorAll('#main-content .card[data-tab]').forEach((card) => {
         card.style.display = card.getAttribute('data-tab') === tab ? '' : 'none';
       });
+    }
+
+    function switchTab(tab) {
+      if (!activeProjectId) { showToast('请先选择左侧项目'); return; }
+      applyTabState(tab);
       const area = document.getElementById('main-content');
-      if (area) {
-        area.setAttribute('data-active-tab', tab);
-        area.scrollTop = 0;
-      }
+      if (area) area.scrollTop = 0;
       if (tab === 'edit') {
         // 核心：Tab 切回编辑时强制重算 textarea 高度 / 镜像高度 / 滚动同步（防高亮错位）
         setTimeout(() => { refreshEditorLayoutAfterTabShow(); }, 0);
@@ -1251,41 +1237,21 @@
         loadSnapshots();
       }
     }
-    window.switchTab = switchTab;
 
     /** Tab 1 重新显示后强制刷新高亮布局 */
     function refreshEditorLayoutAfterTabShow() {
-      ['SYSTEM'].forEach((layer) => {
-        const textarea = document.getElementById('val-' + layer.toLowerCase());
-        const mirror = document.getElementById('mirror-' + layer.toLowerCase());
-        if (!textarea || !mirror) return;
-        textarea.style.height = 'auto';
-        textarea.style.height = textarea.scrollHeight + 'px';
-        mirror.style.height = textarea.style.height;
-        mirror.scrollTop = textarea.scrollTop;
-        syncEditorGutter(textarea);
-        syncEditorScroll(textarea);
-      });
       refreshAllEditorMirrors();
       updateEditorStats();
     }
 
     /** 页面初始化：Tab 初始态（仅 Tab1 可见）+ 头部用户信息 + 草稿监听 */
     function initTabsAndHeader() {
-      document.querySelectorAll('#tab-bar .tab-item').forEach((btn) => {
-        btn.classList.toggle('active', btn.getAttribute('data-tab') === 'edit');
-      });
-      document.querySelectorAll('#main-content .card[data-tab]').forEach((card) => {
-        card.style.display = card.getAttribute('data-tab') === 'edit' ? '' : 'none';
-      });
+      applyTabState('edit');
       setTabsEnabled(false);
-      ['SYSTEM'].forEach((layer) => {
-        const el = document.getElementById('val-' + layer.toLowerCase());
-        if (el) el.addEventListener('input', () => saveEditorDrafts(activeProjectId));
-      });
+      const editor = document.getElementById('val-system');
+      if (editor) editor.addEventListener('input', () => saveEditorDrafts(activeProjectId));
       loadCurrentUser();
     }
-    window.initTabsAndHeader = initTabsAndHeader;
 
     /** 顶部登录用户信息 / 退出登录（v1.62：管理入口） */
     async function loadCurrentUser() {
@@ -1311,7 +1277,6 @@
       try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) { /* ignore */ }
       window.location.href = '/login.html';
     }
-    window.logoutSession = logoutSession;
 
     // ---------- V1.63：顶部「系统管理」下拉（仅图标，hover 显示名称） ----------
     function setSysMenuOpen(open) {
@@ -1328,8 +1293,6 @@
       setSysMenuOpen(!menu.classList.contains('open'));
     }
     function closeSysMenu() { setSysMenuOpen(false); }
-    window.toggleSysMenu = toggleSysMenu;
-    window.closeSysMenu = closeSysMenu;
     // 点击菜单外空白 / Esc 自动收起
     document.addEventListener('click', (ev) => {
       if (!ev.target.closest('.sys-menu')) closeSysMenu();
@@ -1376,14 +1339,12 @@
       updateMultiSelectBar();
       showToast('多选模式已开启，请勾选项目');
     }
-    window.enterMultiSelectMode = enterMultiSelectMode;
     function exitMultiSelectMode() {
       multiSelectMode = false;
       selectedProjectIds = [];
       renderTree();
       updateMultiSelectBar();
     }
-    window.exitMultiSelectMode = exitMultiSelectMode;
     function toggleProjectSelection(projectId) {
       const idx = selectedProjectIds.indexOf(projectId);
       if (idx >= 0) selectedProjectIds.splice(idx, 1);
@@ -1391,7 +1352,6 @@
       renderTree();
       updateMultiSelectBar();
     }
-    window.toggleProjectSelection = toggleProjectSelection;
     function handleTreeItemClick(projectId, projectName) {
       if (multiSelectMode) {
         toggleProjectSelection(projectId);
@@ -1399,7 +1359,6 @@
         selectProject(projectId, projectName);
       }
     }
-    window.handleTreeItemClick = handleTreeItemClick;
     async function batchDeleteTreeSelection() {
       if (selectedProjectIds.length === 0) return showToast('请先勾选项目');
       const ids = selectedProjectIds.slice();
@@ -1407,7 +1366,7 @@
         closeModal();
         for (const id of ids) {
           try {
-            await safeFetchJson('/api/projects/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+            await postJson('/api/projects/delete', { id });
           } catch (e) { /* 串行继续 */ }
         }
         showToast(`已删除 ${ids.length} 个项目`);
@@ -1415,7 +1374,6 @@
         await fetchData();
       });
     }
-    window.batchDeleteTreeSelection = batchDeleteTreeSelection;
 
     function renderTree() {
       const container = document.getElementById('tree-container');
@@ -1583,16 +1541,10 @@
       loadKbList(1);
       loadSnapshots();
 
-      // 模块一：高亮层 / 高度 / Token 统计刷新（选中项目后主动刷新一次）
+      // 恢复该项目 localStorage 草稿（若有），再统一刷新高亮/高度/Token
+      restoreEditorDrafts(id);
       refreshAllEditorMirrors();
       updateEditorStats();
-      // V5 阶段二：恢复该项目 localStorage 草稿（若有）
-      if (restoreEditorDrafts(id)) {
-        refreshAllEditorMirrors();
-        updateEditorStats();
-      }
-      // Tab 1 强制布局重算（防高亮错位）
-      setTimeout(() => { refreshEditorLayoutAfterTabShow(); }, 0);
     }
 
     // --- 右侧功能区逻辑 ---
@@ -1609,20 +1561,14 @@
         return;
       }
       snapshotPending = true;
-      const systemPrompt = document.getElementById('val-system').value;
       const remarkInput = document.getElementById('snapshot-remark-input');
       const remarkText = remarkInput ? remarkInput.value.trim() : '';
 
       try {
-        const d = await safeFetchJson(`/api/snapshots/create`, {
-          method: 'POST', headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({
-            project_id: activeProjectId,
-            layers: [
-              { layer: "SYSTEM", name: "系统提示词", content: systemPrompt }
-            ],
-            remark: remarkText
-          })
+        const d = await postJson('/api/snapshots/create', {
+          project_id: activeProjectId,
+          layers: getCurrentLayers(),
+          remark: remarkText,
         });
         if (d.success) {
           showToast(`提交成功！`);
@@ -1646,7 +1592,6 @@
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
     }
-    window.escapeHtml = escapeHtml;
 
     let currentKbData = []; // 当前页知识库数据（服务端分页）
     let selectedKbIds = []; // V5 阶段二：知识库批量多选（跨页保留）
@@ -1704,9 +1649,7 @@
         try {
           for (const id of ids) {
             try {
-              const d = await safeFetchJson('/api/kb/delete', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }),
-              });
+              const d = await postJson('/api/kb/delete', { id });
               if (d && d.success) success++;
             } catch (e) { /* 单条失败不影响后续串行删除 */ }
           }
@@ -1719,9 +1662,6 @@
         await loadKbList();
       });
     }
-    window.batchDeleteKb = batchDeleteKb;
-    window.toggleKbSelection = toggleKbSelection;
-    window.toggleSelectAllKb = toggleSelectAllKb;
 
     async function loadKbList(page) {
       if (!activeProjectId) return;
@@ -1751,14 +1691,12 @@
         updateKbPager();
       }
     }
-    window.loadKbList = loadKbList;
 
     /** 服务端搜索：300ms 防抖后回到第一页 */
     function onKbSearchInput() {
       if (kbSearchTimer) clearTimeout(kbSearchTimer);
       kbSearchTimer = setTimeout(() => { kbPage = 1; loadKbList(1); }, 300);
     }
-    window.onKbSearchInput = onKbSearchInput;
 
     function goKbPage(delta) {
       const totalPages = Math.max(1, Math.ceil(kbTotal / KB_PAGE_SIZE));
@@ -1766,7 +1704,6 @@
       if (next < 1 || next > totalPages) return;
       loadKbList(next);
     }
-    window.goKbPage = goKbPage;
 
     function updateKbPager() {
       const totalPages = Math.max(1, Math.ceil(kbTotal / KB_PAGE_SIZE));
@@ -1817,7 +1754,6 @@
       updateKbPager();
       updateKbSelectionUI();
     }
-    window.renderKbList = renderKbList;
 
     function setKbImportStatus(text) {
       const el = document.getElementById('kb-import-status');
@@ -1828,7 +1764,6 @@
       const input = document.getElementById('kb-import-files');
       if (input) input.click();
     }
-    window.pickKbFiles = pickKbFiles;
 
     /** 读取文件纯文本：优先 file.text()，jsdom 等缺失该方法时回退 FileReader */
     function readKbFileText(file) {
@@ -1906,7 +1841,6 @@
       if (errors.length > 0) alert("导入失败：" + errors.join("；"));
       loadKbList(9999);
     }
-    window.handleKbImport = handleKbImport;
 
     /** v1.60：知识库导出（浏览器直接下载后端生成的带 BOM 文件） */
     function exportKb(format) {
@@ -1924,7 +1858,6 @@
         window.open(url);
       }
     }
-    window.exportKb = exportKb;
 
     // ==================== V3.0 阶段四：知识库条目在线编辑 ====================
     let editingKbId = null;
@@ -1954,7 +1887,6 @@
         if (typeof titleEl.setSelectionRange === 'function') titleEl.setSelectionRange(titleEl.value.length, titleEl.value.length);
       }
     }
-    window.editKb = editKb;
 
     function closeKbEditModal() {
       const modal = document.getElementById('kb-edit-modal');
@@ -1965,7 +1897,6 @@
       if (saveBtn) { saveBtn.disabled = false; saveBtn.innerText = '💾 保存修改'; }
       setKbEditError('');
     }
-    window.closeKbEditModal = closeKbEditModal;
 
     /** 💾 保存知识条目修改：POST /api/kb/update {id, title, content}；成功后刷新列表（搜索词保留） */
     async function saveKbEdit() {
@@ -1981,10 +1912,7 @@
       const saveBtn = document.getElementById('kb-edit-save-btn');
       if (saveBtn) { saveBtn.disabled = true; saveBtn.innerText = '保存中...'; }
       try {
-        const d = await safeFetchJson('/api/kb/update', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: editingKbId, title, content })
-        });
+        const d = await postJson('/api/kb/update', { id: editingKbId, title, content });
         if (d && d.success) {
           showToast(d.message || '更新成功');
           closeKbEditModal();
@@ -2003,7 +1931,6 @@
         if (saveBtn) { saveBtn.disabled = false; saveBtn.innerText = '💾 保存修改'; }
       }
     }
-    window.saveKbEdit = saveKbEdit;
 
     // 4. 历史快照
     // ==================== v1.60 重构：前端分页 + 跨页勾选 + 预览 + 批量删除 ====================
@@ -2033,7 +1960,6 @@
         updateSnapshotActionBar();
       }
     }
-    window.loadSnapshots = loadSnapshots;
 
     /** 当前页切片数据：slice((page-1)*20, page*20) */
     function getCurrentPageSnapshots() {
@@ -2051,13 +1977,10 @@
         tbody.innerHTML = pageRows.map((snap) => {
           const checked = selectedSnapshotIds.includes(snap.id) ? 'checked' : '';
           const remark = (snap.remark || '').trim();
-          const canEditRemark = true;
           const remarkInner = remark
-            ? `<span title="${escapeHtml(remark)}${canEditRemark ? '（点击编辑）' : ''}">${escapeHtml(remark)}</span>`
-            : `<span class="snap-remark-empty" title="${canEditRemark ? '点击编辑版本备注' : ''}">${canEditRemark ? '✏️ 添加备注' : '—'}</span>`;
-          const remarkHtml = canEditRemark
-            ? `<span class="snap-remark-edit" role="button" tabindex="0" title="点击编辑版本备注" onclick="editSnapshotRemark('${escapeHtml(snap.id)}')">${remarkInner}</span>`
-            : remarkInner;
+            ? `<span title="${escapeHtml(remark)}（点击编辑）">${escapeHtml(remark)}</span>`
+            : '<span class="snap-remark-empty" title="点击编辑版本备注">✏️ 添加备注</span>';
+          const remarkHtml = `<span class="snap-remark-edit" role="button" tabindex="0" title="点击编辑版本备注" onclick="editSnapshotRemark('${escapeHtml(snap.id)}')">${remarkInner}</span>`;
           return `
             <tr>
               <td class="snap-check-col" style="text-align: center;"><input type="checkbox" class="snapshot-checkbox" value="${escapeHtml(snap.id)}" style="display: inline-block; appearance: auto; -webkit-appearance: auto;" ${checked} onchange="onSnapshotRowCheck(this)" aria-label="选择提交记录" /></td>
@@ -2092,7 +2015,6 @@
       updateSnapshotSelectAllState();
       updateSnapshotActionBar();
     }
-    window.onSnapshotRowCheck = onSnapshotRowCheck;
 
     /** v1.65：手动编辑提交记录的「版本备注」（复用全局 #modal-input；空串 = 清除备注） */
     function editSnapshotRemark(id) {
@@ -2127,11 +2049,7 @@
         const next = String((inputEl && inputEl.value) || '').trim().slice(0, 200);
         if (next === current) { closeModal(); return; }
         try {
-          const d = await safeFetchJson('/api/snapshots/update-remark', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id, remark: next }),
-          });
+          const d = await postJson('/api/snapshots/update-remark', { id, remark: next });
           if (d && d.success) {
             showToast(next ? '版本备注已更新' : '版本备注已清除');
             closeModal();
@@ -2144,7 +2062,6 @@
         }
       };
     }
-    window.editSnapshotRemark = editSnapshotRemark;
 
     /** 表头全选：把当前页可选项并入数组，绝不清空跨页数据；取消则移除当前页 */
     function toggleSelectAllCurrentPage(checked) {
@@ -2158,7 +2075,6 @@
       }
       renderSnapshotTable();
     }
-    window.toggleSelectAllCurrentPage = toggleSelectAllCurrentPage;
 
     /** 表头全选框状态：当前页可选项全部已选时才勾选 */
     function updateSnapshotSelectAllState() {
@@ -2183,7 +2099,6 @@
       selectedSnapshotIds = [];
       renderSnapshotTable();
     }
-    window.clearSnapshotSelection = clearSnapshotSelection;
 
     /** 分页器渲染与禁用态 */
     function renderSnapshotPagination() {
@@ -2203,7 +2118,6 @@
       currentSnapshotPage = page;
       renderSnapshotTable();
     }
-    window.goSnapshotPage = goSnapshotPage;
 
     /** 批量删除：强 confirm，循环调用单条删除接口 */
     async function deleteSelectedSnapshots() {
@@ -2213,10 +2127,7 @@
       let ok = 0, fail = 0;
       for (const id of ids) {
         try {
-          const d = await safeFetchJson('/api/snapshots/delete', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id })
-          });
+          const d = await postJson('/api/snapshots/delete', { id });
           if (d && d.success) ok++; else fail++;
         } catch (e) { fail++; }
       }
@@ -2224,7 +2135,6 @@
       showToast(fail === 0 ? '已删除' : `删除完成：成功 ${ok} 条，失败 ${fail} 条`);
       await loadSnapshots();
     }
-    window.deleteSelectedSnapshots = deleteSelectedSnapshots;
 
     /** 批量下载：串行 Blob + 300ms 间隔，防多文件拦截 */
     async function batchDownloadSnapshots(format) {
@@ -2260,7 +2170,6 @@
         showToast(`已下载 ${okCount} 条提交记录（${safeFormat}）`);
       }
     }
-    window.batchDownloadSnapshots = batchDownloadSnapshots;
 
     function downloadSnapshot(id, format) {
       const safeFormat = format === 'md' ? 'md' : 'txt';
@@ -2277,7 +2186,6 @@
         window.open(url);
       }
     }
-    window.downloadSnapshot = downloadSnapshot;
 
     // ==================== 通用 Portal 下拉菜单系统（body 级挂载 / fixed 定位 / 边界翻转 / NaN 兜底） ====================
     const __openPortals = new Set();
@@ -2350,10 +2258,6 @@
       snapDownloadPortal.setAttribute('data-snap-id', btn.getAttribute('data-snap-id'));
       togglePortal(snapDownloadPortal, btn, event);
     }
-    window.toggleSnapshotDownloadMenu = toggleSnapshotDownloadMenu;
-    // 历史别名：兼容旧调用
-    function closeAllSnapshotDownloadMenus() { closeAllPortalMenus(); }
-    window.closeAllSnapshotDownloadMenus = closeAllSnapshotDownloadMenus;
 
     // ---------- 全局事件：外部点击 / scroll / resize 一律关闭（锚点与菜单内部已 stopPropagation） ----------
     if (!window.__portalGlobalBound) {
@@ -2373,7 +2277,6 @@
     function toggleBatchDownloadMenu(btn, event) {
       togglePortal(snapBatchPortal, btn, event);
     }
-    window.toggleBatchDownloadMenu = toggleBatchDownloadMenu;
 
     // ---------- 知识库：统一“导出 ▾”菜单（复用通用工厂，挂 .custom-dropdown） ----------
     const exportPortal = createPortalMenu(
@@ -2385,7 +2288,6 @@
     function toggleExportMenu(btn, event) {
       togglePortal(exportPortal, btn, event);
     }
-    window.toggleExportMenu = toggleExportMenu;
 
     // ---------- 预览 Modal（pre 保留换行，Esc 关闭） ----------
     let snapshotPreviewEscHandler = null;
@@ -2414,7 +2316,6 @@
       snapshotPreviewEscHandler = function(ev) { if (ev.key === 'Escape') closeSnapshotPreview(); };
       document.addEventListener('keydown', snapshotPreviewEscHandler);
     }
-    window.openSnapshotPreview = openSnapshotPreview;
 
     function closeSnapshotPreview() {
       const modal = document.getElementById('snap-preview-modal');
@@ -2424,7 +2325,6 @@
         snapshotPreviewEscHandler = null;
       }
     }
-    window.closeSnapshotPreview = closeSnapshotPreview;
 
     /** 历史快照回滚：拉 detail 的 layers 写回系统提示词，并刷新镜像层与 Token 统计
      *  竞态修复：rollbackSeq + projectIdAtRollback 双守卫；切项目 / 连点多个快照时只允许最新一次生效。 */
@@ -2456,8 +2356,8 @@
         const systemLayer = layers.find((item) => item && String(item.layer || '').toUpperCase() === 'SYSTEM') || layers[0];
         setEditorLayerValues({ SYSTEM: systemLayer && systemLayer.content != null ? systemLayer.content : '' });
         // 再主动全量刷新一次，确保初始化/赋值后的镜像与统计一定是最新的
-        if (typeof window.refreshAllEditorMirrors === 'function') window.refreshAllEditorMirrors();
-        if (typeof window.updateEditorStats === 'function') window.updateEditorStats();
+        refreshAllEditorMirrors();
+        updateEditorStats();
         showToast(`已回滚到提交记录 ${id}（尚未生成新提交记录，请确认后重新提交）`);
         const sysEl = document.getElementById('val-system');
         if (sysEl && typeof sysEl.scrollIntoView === 'function') sysEl.scrollIntoView({ block: 'center' });
@@ -2466,7 +2366,6 @@
         showToast((e && e.message) || '回滚失败，请稍后重试');
       }
     }
-    window.rollbackSnapshot = rollbackSnapshot;
 
     // ==================== V3.0 阶段四：历史快照「对比当前」行级 Diff（LCS，禁止字符级） ====================
     let diffSeq = 0;
@@ -2476,7 +2375,6 @@
       if (modal) modal.style.display = 'none';
       diffSeq++; // 使在途 diff 请求失效
     }
-    window.closeDiffModal = closeDiffModal;
 
     /** 行级最长公共子序列（LCS）动态规划：返回 [{type:'same'|'removed'|'added', text}]；超大文本退化为全删全增防御 */
     function computeLineDiff(oldLines, newLines) {
@@ -2509,7 +2407,6 @@
       while (j < m) { rows.push({ type: 'added', text: b[j] }); j++; }
       return rows;
     }
-    window.computeLineDiff = computeLineDiff;
 
     /** 双栏渲染 diff 行：相同行双侧普通；左侧多出/不同行红色；右侧新增/不同行绿色 */
     function renderDiffRows(rows) {
@@ -2522,7 +2419,6 @@
         return `<div class="diff-row"><div class="diff-cell left same">${text}</div><div class="diff-cell same">${text}</div></div>`;
       }).join('');
     }
-    window.renderDiffRows = renderDiffRows;
 
     /** v1.60：当前系统提示词（与生成快照的 layers 结构一致；v1.67 评测移除后由 Diff 复用） */
     function getCurrentLayers() {
@@ -2580,7 +2476,6 @@
         if (body) body.innerHTML = `<div class="diff-loading">对比失败：${escapeHtml(msg)}</div>`;
       }
     }
-    window.openSnapshotDiff = openSnapshotDiff;
 
 
     // --- 左侧菜单交互 (保持不变) ---
@@ -2602,7 +2497,7 @@
       if (type === 'company') {
         menuHtml = `
           <div class="dropdown-item" onclick="toggleCompanyPin('${id}', ${Number(targetItem.pinned) === 1 ? 'false' : 'true'})">📌 ${Number(targetItem.pinned) === 1 ? '取消置顶' : '置顶'}</div>
-          <div class="dropdown-item" onclick="openCreateModal('project', '${id}')">➕ 新项目</div>
+          <div class="dropdown-item" onclick="openCreateModal('${id}')">➕ 新项目</div>
           <div class="dropdown-item" onclick="enterMultiSelectMode()">☑️ 多选</div>
           <div class="dropdown-item" onclick="openEditModal('company', '${id}', '${targetItem.name}')">✏️ 重命名</div>
           <div class="dropdown-divider"></div>
@@ -2679,15 +2574,14 @@
     }
 
     /** 重置新建弹窗的标题 / 输入框 / 客户选择区 */
-    function resetCreateModal(type, els) {
-      els.title.innerText = type === 'company' ? '创建客户或行业' : '新增项目';
+    function resetCreateModal(els) {
+      els.title.innerText = '新增项目';
       els.title.style.color = '#303133';
       els.message.style.display = 'none';
       els.message.style.maxHeight = '';
       els.message.style.overflowY = '';
       els.message.style.textAlign = '';
       els.inputContainer.style.display = 'block';
-      els.input.type = 'text'; // 防止被 API Key 密码框样式污染
       els.input.placeholder = '请输入名称...';
       els.input.value = '';
       if (els.newCompanyContainer) els.newCompanyContainer.style.display = 'none';
@@ -2712,22 +2606,12 @@
       syncCreateParentMode(els);
     }
 
-    /** 提交新建：公司 / 项目 / 父级+项目 / 仅父级（子级留空） */
-    async function submitCreateModal(type, els) {
+    /** 提交新建：项目 / 父级+项目 / 仅父级（子级留空） */
+    async function submitCreateModal(els) {
       if (createSubmitting) return; // 防双击/回车重复创建
       createSubmitting = true;
       try {
         const name = els.input.value.trim();
-        // 仅创建父级公司/分组
-        if (type === 'company') {
-          if (!name) { showToast('名称不能为空'); return; }
-          const d = await safeFetchJson('/api/companies/create', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name })
-          });
-          if (d && d.success) { showToast('创建成功'); closeModal(); await fetchData(); }
-          else { showToast((d && (d.error || d.message)) || '创建失败'); }
-          return;
-        }
         const isNewParent = !!modalNewParentMode;
         const parentChoice = isNewParent ? '' : els.companySelect.value;
         const newParentName = els.newCompanyInput ? els.newCompanyInput.value.trim() : '';
@@ -2741,9 +2625,7 @@
 
         // 只创建父级（新建父级 + 子级留空）
         if (isNewParent && !name) {
-          const cd = await safeFetchJson('/api/companies/create', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newParentName })
-          });
+          const cd = await postJson('/api/companies/create', { name: newParentName });
           if (cd && cd.success) { showToast('已创建'); closeModal(); await fetchData(); }
           else { showToast((cd && (cd.error || cd.message)) || '创建失败'); }
           return;
@@ -2753,16 +2635,12 @@
         let companyIdToUse = parentChoice;
         let createdCompany = false;
         if (isNewParent) {
-          const cd = await safeFetchJson('/api/companies/create', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newParentName })
-          });
+          const cd = await postJson('/api/companies/create', { name: newParentName });
           if (!cd || !cd.success) { showToast((cd && (cd.error || cd.message)) || '创建失败'); return; }
           companyIdToUse = cd.id;
           createdCompany = true;
         }
-        const pd = await safeFetchJson('/api/projects/create', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ company_id: companyIdToUse, name })
-        });
+        const pd = await postJson('/api/projects/create', { company_id: companyIdToUse, name });
         if (pd && pd.success) {
           showToast('创建成功');
           closeModal();
@@ -2781,26 +2659,18 @@
     }
 
     /**
-     * 新建弹窗：
-     * - type='company'：仅创建父级公司/分组；
-     * - type='project'：父级公司下拉可选「已有公司」或「➕ 新建父级公司」；
-     *   选新建父级时：填父级名称 + 子级项目名 → 父级+子级一起创建；子级留空 → 仅创建父级公司。
+     * 新建项目弹窗：父级公司下拉可选「已有公司」或「➕ 创建客户或行业」；
+     * 选新建父级时：填父级名称 + 子级项目名 → 父级+子级一起创建；子级留空 → 仅创建父级公司。
      */
-    function openCreateModal(type, companyId = '') {
+    function openCreateModal(companyId = '') {
       closeMenu();
       const els = getCreateModalEls();
-      resetCreateModal(type, els);
-      if (type === 'project') {
-        initCreateProjectCompany(companyId, els);
-      } else {
-        els.companyContainer.style.display = 'none';
-        els.companySelect.onchange = null;
-        els.input.placeholder = '请输入公司/分组名称...';
-      }
+      resetCreateModal(els);
+      initCreateProjectCompany(companyId, els);
       els.confirmBtn.className = 'btn-plain';
       els.modal.style.display = 'flex';
       els.input.focus();
-      modalCallback = () => submitCreateModal(type, els);
+      modalCallback = () => submitCreateModal(els);
     }
 
     function openEditModal(type, id, currentName) {
@@ -2815,7 +2685,6 @@
       editMsgEl.style.textAlign = '';
       document.getElementById('modal-input-container').style.display = 'block';
       const editInputEl = document.getElementById('modal-input');
-      editInputEl.type = 'text'; // 防止被 API Key 密码框样式污染
       editInputEl.placeholder = '请输入名称...';
       editInputEl.value = currentName;
       document.getElementById('modal-company-select-container').style.display = 'none';
@@ -2828,7 +2697,7 @@
         if (!name || name === currentName) return closeModal();
         const url = type === 'company' ? '/api/companies/update' : '/api/projects/update';
         try {
-          const d = await safeFetchJson(`${url}`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ id, name }) });
+          const d = await postJson(url, { id, name });
           if (d.success) {
             showToast('修改成功'); closeModal();
             if (activeProjectId === id) document.getElementById('current-name').innerText = name;
@@ -2865,7 +2734,7 @@
 
       modalCallback = async () => {
         try {
-          const d = await safeFetchJson(`/api/${apiPath}/delete`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id}) });
+          const d = await postJson(`/api/${apiPath}/delete`, { id });
           if (d.success) { 
             showToast(d.message || '已删除'); closeModal();
             const removedProjectIds = Array.isArray(d.project_ids) ? d.project_ids : [];
@@ -2899,11 +2768,7 @@
       const project = findProjectById(id);
       const pinned = typeof nextPinned === 'boolean' ? nextPinned : !(project && Number(project.pinned) === 1);
       try {
-        const d = await safeFetchJson('/api/projects/pin', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ project_id: id, pinned }),
-        });
+        const d = await postJson('/api/projects/pin', { project_id: id, pinned });
         if (d && d.success) {
           showToast(d.message || (pinned ? '已置顶' : '已取消置顶'));
           await fetchData();
@@ -2914,44 +2779,24 @@
         showToast((e && e.message) || '操作失败');
       }
     }
-    window.togglePin = togglePin;
 
     /** V1.63：父级公司置顶/取消（以公司名义置顶公司及其全部项目，每人一套） */
     async function toggleCompanyPin(id, nextPinned) {
       closeMenu();
       const company = (companies || []).find(c => c.id === id);
       const pinned = typeof nextPinned === 'boolean' ? nextPinned : !(company && Number(company.pinned) === 1);
-      // 服务端未重启时给出明确提示，而不是笼统的「接口不存在」
       try {
-        const health = await safeFetchJson('/api/health');
-        const parts = String((health && health.version) || '').split('.').map(function (n) { return Number(n) || 0; });
-        if (health && health.version && (parts[0] < 1 || (parts[0] === 1 && parts[1] < 63))) {
-          showToast('服务端版本 ' + health.version + ' 尚未加载公司置顶功能，请管理员重启 3100 后再试');
-          return;
-        }
-      } catch (e) { /* 版本探测失败则继续请求，由后端错误兜底 */ }
-      try {
-        const d = await safeFetchJson('/api/companies/pin', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ company_id: id, pinned }),
-        });
+        const d = await postJson('/api/companies/pin', { company_id: id, pinned });
         if (d && d.success) {
           showToast(d.message || (pinned ? '已置顶' : '已取消置顶'));
           await fetchData();
         } else {
-          const errText = (d && (d.error || d.message)) || '操作失败';
-          if (String(errText).indexOf('接口不存在') >= 0) {
-            showToast('服务端仍是旧版本（缺少公司置顶接口），请管理员重启 3100 后再试');
-          } else {
-            showToast(errText);
-          }
+          showToast((d && (d.error || d.message)) || '操作失败');
         }
       } catch (e) {
         showToast((e && e.message) || '操作失败');
       }
     }
-    window.toggleCompanyPin = toggleCompanyPin;
 
     function closeModal() {
       document.getElementById('global-modal').style.display = 'none';
@@ -2966,9 +2811,7 @@
       confirmBtn.disabled = false;
       confirmBtn.classList.remove('loading');
       confirmBtn.innerText = '确定';
-      // API Key 弹窗把 #modal-input 设为 password，关闭时恢复给其它 modal（新建/重命名）使用
       const modalInput = document.getElementById('modal-input');
-      modalInput.type = 'text';
       modalInput.placeholder = '请输入名称...';
       modalInput.value = '';
       // 新建项目弹窗的「新父级公司」输入框复位，避免下次打开残留
@@ -3011,7 +2854,6 @@
       document.addEventListener('keydown', onEscKeydown);
       window.addEventListener('keydown', onEscKeydown);
     }
-    window.initGlobalEscHandler = initGlobalEscHandler;
 
     // ==================== 模块六：复制为 txt / Ctrl+S ====================
     /** 剪贴板写入：优先 navigator.clipboard，失败/超时降级 execCommand('copy')（纯原生实现） */
@@ -3058,11 +2900,8 @@
         generateSnapshot();
       });
     }
-    window.initShortcuts = initShortcuts;
 
     // ==================== 模块一：Token 实时预估 ====================
-    // v1.60：提示词扁平化，三层合并为单一系统提示词
-    const EDITOR_LAYERS = ['SYSTEM'];
     let editorStatsTimer = null;
 
     /** 50ms 防抖后刷新统计（连续输入时先 clearTimeout 旧计时器，只算最后一次） */
@@ -3074,21 +2913,16 @@
       }, 50);
     }
 
-    /** 立即刷新：总字符数 + Math.ceil(总字符数 * 0.6) 的 Token 预估。导出 window.updateEditorStats 供其他逻辑调用 */
+    /** 立即刷新：总字符数 + Math.ceil(总字符数 * 0.6) 的 Token 预估 */
     function updateEditorStats() {
-      let totalChars = 0;
-      EDITOR_LAYERS.forEach(layer => {
-        const el = document.getElementById('val-' + layer.toLowerCase());
-        if (el) totalChars += (el.value || '').length;
-      });
+      const editor = document.getElementById('val-system');
+      const totalChars = editor ? (editor.value || '').length : 0;
       const totalTokens = Math.ceil(totalChars * 0.6);
       const charsEl = document.getElementById('stats-chars');
       const tokensEl = document.getElementById('stats-tokens');
       if (charsEl) charsEl.innerText = String(totalChars);
       if (tokensEl) tokensEl.innerText = String(totalTokens);
     }
-    window.updateEditorStats = updateEditorStats;
-    window.scheduleEditorStats = scheduleEditorStats;
 
 
 
@@ -3170,23 +3004,19 @@
 
     /** 系统提示词编辑框全量刷新（选中项目 / 窗口尺寸变化 / 程序赋值后调用） */
     function refreshAllEditorMirrors() {
-      EDITOR_LAYERS.forEach(layer => {
-        const el = document.getElementById('val-' + layer.toLowerCase());
-        if (el) refreshEditor(el, false);
-      });
+      const editor = document.getElementById('val-system');
+      if (editor) refreshEditor(editor, false);
     }
-    window.refreshAllEditorMirrors = refreshAllEditorMirrors;
 
     /** 绑定系统提示词编辑框的 input / scroll / 输入法结束事件 */
     function initEditorMirrors() {
-      EDITOR_LAYERS.forEach(layer => {
-        const textarea = document.getElementById('val-' + layer.toLowerCase());
-        if (!textarea) return;
+      const textarea = document.getElementById('val-system');
+      if (textarea) {
         textarea.addEventListener('input', () => refreshEditor(textarea, true));
         textarea.addEventListener('scroll', () => syncEditorScroll(textarea));
         textarea.addEventListener('compositionend', () => refreshEditor(textarea, true));
         refreshEditor(textarea, false);
-      });
+      }
       window.addEventListener('resize', () => {
         if (editorResizeTimer) clearTimeout(editorResizeTimer);
         editorResizeTimer = setTimeout(() => {
@@ -3231,7 +3061,7 @@
       confirmBtn.disabled = false;
       confirmBtn.innerText = '确定';
       modal.style.display = 'flex';
-      // 确认框需盖在其它自建弹窗（模板/模型/Diff）之上：样式表有 z-index:9999 !important，必须用内联 important 覆盖
+      // 确认框需盖在其它自建弹窗（Diff / 账号管理等）之上：样式表有 z-index:9999 !important，必须用内联 important 覆盖
       modal.style.setProperty('z-index', '10200', 'important');
       modalCallback = async () => {
         try {
@@ -3241,14 +3071,6 @@
         }
       };
     }
-    window.openConfirmModal = openConfirmModal;
-
-    function getEditorLayerValues() {
-      return {
-        SYSTEM: document.getElementById('val-system') ? document.getElementById('val-system').value : '',
-      };
-    }
-    window.getEditorLayerValues = getEditorLayerValues;
 
     /** 写入系统提示词并统一派发 input 事件（刷新镜像高亮/撑高/Token 统计） */
     function setEditorLayerValues(values) {
@@ -3262,7 +3084,6 @@
       const mirror = document.getElementById('mirror-system');
       if (mirror) mirror.scrollTop = 0;
     }
-    window.setEditorLayerValues = setEditorLayerValues;
 
     /** 历史快照「📋 复制」：拉 detail 的 final_prompt_content → 剪贴板（优先 clipboard，降级 execCommand） */
     async function copySnapshotText(id) {
@@ -3281,7 +3102,6 @@
         showToast((e && e.message) || '复制失败');
       }
     }
-    window.copySnapshotText = copySnapshotText;
 
     // ==================== V4.0 阶段二：快捷键面板 Modal ====================
     const SHORTCUT_ROWS = [
@@ -3320,13 +3140,11 @@
       const modal = document.getElementById('shortcuts-modal');
       if (modal) modal.style.display = 'flex';
     }
-    window.openShortcutsModal = openShortcutsModal;
 
     function closeShortcutsModal() {
       const modal = document.getElementById('shortcuts-modal');
       if (modal) modal.style.display = 'none';
     }
-    window.closeShortcutsModal = closeShortcutsModal;
 
     // ==================== V1.73：账号管理（新建账号 / 重置密码） ====================
     let systemAdminUsers = [];
@@ -3351,13 +3169,11 @@
       modal.style.display = 'flex';
       loadSystemAdminUsers();
     }
-    window.openAccountModal = openAccountModal;
 
     function closeAccountModal() {
       const modal = document.getElementById('system-admin-modal');
       if (modal) modal.style.display = 'none';
     }
-    window.closeAccountModal = closeAccountModal;
 
     async function loadSystemAdminUsers() {
       const statusEl = document.getElementById('sysadmin-user-status');
@@ -3371,7 +3187,6 @@
         if (statusEl) statusEl.innerText = '加载失败：' + (e.message || e);
       }
     }
-    window.loadSystemAdminUsers = loadSystemAdminUsers;
 
     function renderSystemAdminUsers() {
       const tbody = document.getElementById('sysadmin-user-tbody');
@@ -3403,7 +3218,6 @@
         if (passwordEl) passwordEl.value = '';
       }
     }
-    window.toggleCreateUserForm = toggleCreateUserForm;
 
     async function submitCreateUser() {
       const username = (document.getElementById('new-user-username') || {}).value || '';
@@ -3412,9 +3226,7 @@
       if (!payload.username) { showToast('请填写账号'); return; }
       if (payload.password.length < 6) { showToast('初始密码至少 6 位'); return; }
       try {
-        const d = await safeFetchJson('/api/admin/users/create', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
-        });
+        const d = await postJson('/api/admin/users/create', payload);
         if (d && d.success) {
           showToast(d.message || '账号已创建');
           toggleCreateUserForm(false);
@@ -3424,21 +3236,17 @@
         }
       } catch (e) { showToast((e && e.message) || '创建失败'); }
     }
-    window.submitCreateUser = submitCreateUser;
 
     function adminResetPassword(id) {
       const user = systemAdminUsers.find(function (u) { return u.id === id; });
       openConfirmModal('重置密码', '确认把「' + (user ? user.username : id) + '」的密码重置为 123456？该账号在线会话会立即失效。', async function () {
         try {
-          const d = await safeFetchJson('/api/admin/users/reset-password', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: id }),
-          });
+          const d = await postJson('/api/admin/users/reset-password', { user_id: id });
           closeModal();
           showToast(d && d.success ? (d.message || '已重置') : ((d && (d.error || d.message)) || '重置失败'));
         } catch (e) { closeModal(); showToast((e && e.message) || '重置失败'); }
       });
     }
-    window.adminResetPassword = adminResetPassword;
 
     // ---------- 备份（v1.73：仅手动「立即备份」，文件落在 data/backups/auto） ----------
     let backupRunning = false;
@@ -3446,15 +3254,12 @@
       if (backupRunning) return;
       backupRunning = true;
       try {
-        const d = await safeFetchJson('/api/admin/backups/run', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
-        });
+        const d = await postJson('/api/admin/backups/run', {});
         if (d && d.success) showToast('备份已完成：' + (d.file || ''));
         else showToast((d && (d.error || d.message)) || '备份失败');
       } catch (e) { showToast((e && e.message) || '备份失败'); }
       finally { backupRunning = false; }
     }
-    window.runBackupNow = runBackupNow;
 
 
 
@@ -3482,14 +3287,12 @@
       const modal = document.getElementById('clone-project-modal');
       if (modal) modal.style.display = 'flex';
     }
-    window.cloneProject = cloneProject;
 
     function closeCloneModal() {
       const modal = document.getElementById('clone-project-modal');
       if (modal) modal.style.display = 'none';
       cloneSourceId = '';
     }
-    window.closeCloneModal = closeCloneModal;
 
     async function submitClone() {
       if (!cloneSourceId) { showToast('请选择源项目'); return; }
@@ -3504,11 +3307,7 @@
       const submitBtn = document.getElementById('clone-submit-btn');
       if (submitBtn) { submitBtn.disabled = true; submitBtn.innerText = '克隆中…'; }
       try {
-        const d = await safeFetchJson('/api/projects/clone', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: cloneSourceId, target_company_id: targetCompanyId, name, copy_mode: copyMode }),
-        });
+        const d = await postJson('/api/projects/clone', { id: cloneSourceId, target_company_id: targetCompanyId, name, copy_mode: copyMode });
         if (d && d.success) {
           showToast(d.message || '克隆成功');
           closeCloneModal();
@@ -3525,7 +3324,6 @@
         if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = '开始克隆'; }
       }
     }
-    window.submitClone = submitClone;
 
     // 页面初始化（脚本在 body 末尾，DOM 已就绪）
     initEditorMirrors();

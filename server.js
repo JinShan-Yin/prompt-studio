@@ -1,18 +1,19 @@
 #!/usr/bin/env node
 /**
- * NewRock AI Workbench v1.75 · 纯 Node.js + Express 独立服务
+ * NewRock AI Workbench v1.79.0 · 纯 Node.js + Express 独立服务
  * ============================================================
  * 运行方式：node server.js        默认监听 http://127.0.0.1:3100
  *          LAN_ACCESS=true 时监听 0.0.0.0，供局域网内其他设备访问（端口可由 .env 的 PORT 覆盖）
  *
  * 说明：
  * - 本文件**不 import / require 任何 plugins/ 目录下的文件**，原 Cordis 插件里的
- *   全部 API 逻辑（DB 初始化、快照组装/导出、知识库、API Key 设置）已内联到本文件。
+ *   全部 API 逻辑（DB 初始化、提交记录/导出、知识库、账号与备份）已内联到本文件。
  * - 不再需要 token 校验；静态资源直接托管 public/。
  * - v1.60：提示词扁平化为单一 system_prompt；品牌全面切换为 NewRock AI Workbench。
  * - v1.75：移除三个零消费接口（AI 润色 / 改密 / 组装）与相关死代码。
+ * - v1.79：前端 Tab 文案/顺序调整 + 等价精简；无接口/表结构变化。
  *
- * 依赖：express@5 / better-sqlite3 / dotenv（纯 ESM）
+ * 依赖：express@5 / express-session / better-sqlite3 / bcryptjs / dotenv（纯 ESM）
  */
 
 import 'dotenv/config'; // 自动读取项目根 .env 到 process.env
@@ -30,7 +31,7 @@ import { execSync } from 'child_process';
 // 一、常量与运行环境
 // ============================================================
 
-const APP_VERSION = '1.78.0';
+const APP_VERSION = '1.79.0';
 const PORT = Number(process.env.PORT) || 3100;
 /** v1.72：知识库单条正文上限（字节），超出要求拆分后再上传 */
 const KB_IMPORT_MAX_BYTES = 64 * 1024;
