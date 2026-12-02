@@ -92,7 +92,8 @@
 - 停旧进程 PID **18700**（原 v1.77.0），通过 `autostart/start-newrock-silent.vbs` 启动 v1.78.0；新 PID **12888**，启动时间 06:39:07。
 - 线上 health：`1.78.0 / db_ok / lan`；启动日志显示 `已注册 API 路由: 31 条`，无 `[v1.73]`–`[v1.77]` 迁移，仅有 `[v5]` / `[v1.63]` / `[v1.72]` 常规幂等完成日志。
 - 只读接口核对 **8/8**：health、admin 登录、companies、projects、kb/list、snapshots/list、snapshots/detail（单层 SYSTEM）、已删模型接口 404。
-- 发布后生产库核对：表 **7**、`snapshots` 5 列、`kb_items` 4 列、`integrity_check = ok`；数据量 users 2 / companies 3 / projects 11 / kb_items 44 / snapshots 15。
+- 发布后生产库核对（06:41）：表 **7**、`snapshots` 5 列、`kb_items` 4 列、`integrity_check = ok`；数据量 users 2 / companies 3 / projects 11 / kb_items 44 / snapshots 15。
+- 发布后观察（06:46:40）：生产出现 **43 次** `POST /api/kb/delete`（0.6 秒内连续完成，UI 批量删除节奏），`kb_items` 44→1；发布前备份仍含 44 条，可随时恢复；该操作发生在发布验证之后，不是发布脚本行为。
 - `kb_items` 在发布前即为 44（较 01:25 的 45 少 1，发生在发布前），发布前后备份与线上值一致，发布过程未增删数据。
 - `.vault-key` SHA256 全程未变（`F477D5E1…60B3`）。
 - Git：v1.78 提交已 push 到 `origin/main`（`1913c18..7aaf415`）。
