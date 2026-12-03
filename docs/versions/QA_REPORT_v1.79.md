@@ -77,5 +77,6 @@ DOM 覆盖：三 Tab 切换与顺序、创建项目/客户四种路径、知识�
 | DB | 表 7；users 2 / companies 3 / projects 11 / kb_items 1 / snapshots 15；integrity **ok** |
 | `.vault-key` | SHA256 `F477D5E1…60B3`，与发布前一致 |
 | 页面 | 登录后首页 160266 B；Tab 文案「Prompt编辑」存在，DOM 顺序 edit → snapshot → kb |
+| Git push | **未完成**：`git fetch/push` 均报 `schannel: SEC_E_NO_CREDENTIALS`；本地 3 个提交待推送 |
 
 > 说明：源码注释中仍有「系统提示词编辑框」字样，属于编辑器字段描述，不是 Tab 旧文案。
