@@ -60,6 +60,22 @@ DOM 覆盖：三 Tab 切换与顺序、创建项目/客户四种路径、知识�
 
 ## 7. 未做 / 已知
 
-- 未部署 3100、未 push。
 - 未做真实浏览器像素比对；本批无布局类 CSS 改动，仅变量清理与文案/顺序调整。
 - DOM 回归首次失败是测试库残留（固定账号已存在），运行器未自动清库；本次已删除 `.qa-test/data` 后重跑。
+
+## 8. 生产发布核对（2026-12-03 08:00，3100）
+
+| 项 | 结果 |
+|---|---|
+| 发布前备份 | `data/backups/auto/auto-20261203_075941.db`（1019904 B） |
+| 停止旧进程 | 旧 PID 12888（v1.78.0），停服后 3100 无响应 |
+| 启动 | `autostart\start-newrock-silent.vbs`；首次在 workspace-write 下启动的进程被沙箱回收，改用 danger-full-access 后持久存活 |
+| health | `1.79.0 / ok / db_ok=true / lan / 3100` |
+| auth/config | `1.79.0` |
+| 启动日志 | 路由 **31**；仅有 `[v5]` / `[v1.63]` / `[v1.72]`，无 v1.73–v1.79 迁移 |
+| 只读接口 | **8/8**：health、config、admin 登录、companies 3、projects 11、kb/list 1、snapshots/list 可读、snapshot detail 单层 SYSTEM、已删 `/api/models` 404 |
+| DB | 表 7；users 2 / companies 3 / projects 11 / kb_items 1 / snapshots 15；integrity **ok** |
+| `.vault-key` | SHA256 `F477D5E1…60B3`，与发布前一致 |
+| 页面 | 登录后首页 160266 B；Tab 文案「Prompt编辑」存在，DOM 顺序 edit → snapshot → kb |
+
+> 说明：源码注释中仍有「系统提示词编辑框」字样，属于编辑器字段描述，不是 Tab 旧文案。

@@ -1,6 +1,6 @@
 # NewRock AI Workbench · 移交记录（v1.79.0 / 给新窗口）
 
-> 更新：2026-12-03 ｜ 代码 = 本地 **v1.79.0**（精简批次 12，**未部署、未 push**）；生产 3100 仍为 **v1.78.0**（06:39 重启）｜ 依据：`Readme.md`、`docs/versions/UPDATE_v1.79.md`、`docs/versions/QA_REPORT_v1.79.md` 与当前代码。
+> 更新：2026-12-03 ｜ 代码 = 生产 **v1.79.0**（精简批次 12，08:00 重启；发布文档随后提交）｜ 生产 3100 health `1.79.0 / db_ok / lan` ｜ 依据：`Readme.md`、`docs/versions/UPDATE_v1.79.md`、`docs/versions/QA_REPORT_v1.79.md` 与当前代码。
 
 ## 0. 一句话现状
 
@@ -19,16 +19,16 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | 本地 `1.79.0`（`/api/health`、启动 banner、`package.json`、package-lock 一致）；生产仍 `1.78.0` |
+| 版本 | `1.79.0`（`/api/health`、启动 banner、`package.json`、package-lock 一致；生产已生效） |
 | 端口 | 默认 `127.0.0.1:3100`；`LAN_ACCESS=true` → `0.0.0.0:3100` |
 | 数据库 | `data/newrock.db`（WAL） |
 | 主密钥 / 会话密钥 | `data/.vault-key`（历史保留，不再读写）/ `data/.session-secret` |
 | 表 | `companies` `projects` `kb_items` `snapshots` `users` `project_pins` `company_pins` = **7**（v1.79 无变化） |
 | 路由 | **31** 条（启动日志逐条打印） |
 | 依赖 | bcryptjs / better-sqlite3 / dotenv / express / express-session = **5** |
-| 生产实例 | 3100 运行 **v1.78.0**（2026-12-03 06:39 重启）；v1.79 代码尚未部署 |
-| Git | `origin/main` = v1.78 发布提交 `588f239`；v1.79 为工作区改动（未提交/未 push） |
-| 发布前备份 | `data/backups/manual/manual-pre-v1.78-20261203_062123.db`（1019904 B，integrity ok） |
+| 生产实例 | 3100 运行 **v1.79.0**（2026-12-03 08:00 通过 `start-newrock-silent.vbs` 启动；health `1.79.0 / db_ok / lan`） |
+| Git | 本地 `a75687a`（代码）+ 发布文档提交；`origin/main` 在 push 后更新 |
+| 发布前备份 | `data/backups/auto/auto-20261203_075941.db`（1019904 B，integrity ok）；上一版备份 `manual-pre-v1.78-20261203_062123.db` |
 
 ## 3. 版本演进（摘要）
 
@@ -121,7 +121,7 @@
 ## 9. 新窗口接管步骤
 
 1. `cd D:\prompt-studio`；`git status` 确认干净；`node --check server.js`。
-2. 本地验证先设 `$env:PORT='3101'` 再 `npm start`；`curl http://127.0.0.1:3101/api/health` 应为 `1.79.0 / db_ok`。**生产 3100 仍是 1.78.0**，不要直接覆盖启动；发布由用户确认。
+2. 生产 3100 为 `1.79.0 / db_ok / lan`；本地验证另设 `$env:PORT='3101'` 再 `npm start`，`curl http://127.0.0.1:3101/api/health` 应为 `1.79.0 / db_ok`。重启生产用 `autostart\start-newrock-silent.vbs`（受限沙箱下需 danger-full-access，否则子进程会被回收）。
 3. 看启动日志：`已注册 API 路由: 31 条`；只有 `[v5]` / `[v1.63]` / `[v1.72]` 三条常规完成日志，**不应出现 `[v1.73]`–`[v1.79]`**。
 4. 跑冒烟 + DOM 回归，基线见 §6；跑完 `npm prune` 并删 `.npm-cache-tmp`。
 5. 改代码前先读 `Readme.md` 的「开发红线」与本节。
