@@ -83,4 +83,4 @@
 - 删除提交记录 Diff / 回滚（仍为文档化功能，DOM 回归直接调用）。
 - `server.js` 结构性重构（本版只改头部与版本号）。
 - 知识库历史数据恢复（另行确认）。
-- Git push：本机 schannel 无可用凭据（`SEC_E_NO_CREDENTIALS`），3 个本地提交待推送；生产部署已完成。
+- 生产部署与 Git push 均已完成（`origin/main` 与本地一致）。

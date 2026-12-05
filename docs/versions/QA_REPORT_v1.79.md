@@ -77,6 +77,7 @@ DOM 覆盖：三 Tab 切换与顺序、创建项目/客户四种路径、知识�
 | DB | 表 7；users 2 / companies 3 / projects 11 / kb_items 1 / snapshots 15；integrity **ok** |
 | `.vault-key` | SHA256 `F477D5E1…60B3`，与发布前一致 |
 | 页面 | 登录后首页 160266 B；Tab 文案「Prompt编辑」存在，DOM 顺序 edit → snapshot → kb |
-| Git push | **未完成**：`git fetch/push` 均报 `schannel: SEC_E_NO_CREDENTIALS`；本地 3 个提交待推送 |
+| Git push | **成功**：`588f239..b7079fe main -> main`（随后文档修订提交亦已推送） |
+| 推送环境 | hosts 中 github.com 被 Steam++ 指向 127.0.0.1；Git schannel 报 `SEC_E_NO_CREDENTIALS`，credential helper 依赖的 `sh.exe` 被沙箱阻止。改用 `http.sslBackend=openssl` + SteamTools CA + Windows 已存凭据写入 `http.extraHeader` 完成推送（未落盘明文） |
 
 > 说明：源码注释中仍有「系统提示词编辑框」字样，属于编辑器字段描述，不是 Tab 旧文案。

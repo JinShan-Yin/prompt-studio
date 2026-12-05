@@ -1,6 +1,6 @@
 # NewRock AI Workbench · 移交记录（v1.79.0 / 给新窗口）
 
-> 更新：2026-12-03 ｜ 代码 = 生产 **v1.79.0**（精简批次 12，08:00 重启；发布文档已本地提交）｜ 生产 3100 health `1.79.0 / db_ok / lan` ｜ **Git push 未完成**：本机 schannel 无可用凭据 ｜ 依据：`Readme.md`、`docs/versions/UPDATE_v1.79.md`、`docs/versions/QA_REPORT_v1.79.md` 与当前代码。
+> 更新：2026-12-03 ｜ 代码 = 生产 **v1.79.0**（精简批次 12，08:00 重启）｜ 生产 3100 health `1.79.0 / db_ok / lan` ｜ **已 push**：本地与 `origin/main` 一致 ｜ 依据：`Readme.md`、`docs/versions/UPDATE_v1.79.md`、`docs/versions/QA_REPORT_v1.79.md` 与当前代码。
 
 ## 0. 一句话现状
 
@@ -27,7 +27,7 @@
 | 路由 | **31** 条（启动日志逐条打印） |
 | 依赖 | bcryptjs / better-sqlite3 / dotenv / express / express-session = **5** |
 | 生产实例 | 3100 运行 **v1.79.0**（2026-12-03 08:00 通过 `start-newrock-silent.vbs` 启动；health `1.79.0 / db_ok / lan`） |
-| Git | 本地 v1.79 提交（代码 + 文档）；`origin/main` 仍 `588f239`；**push 未完成**（SEC_E_NO_CREDENTIALS，需配置 Git 凭据后重试） |
+| Git | `origin/main` 与本地一致（v1.79 代码 + 文档，共 5 个提交） |
 | 发布前备份 | `data/backups/auto/auto-20261203_075941.db`（1019904 B，integrity ok）；上一版备份 `manual-pre-v1.78-20261203_062123.db` |
 
 ## 3. 版本演进（摘要）
