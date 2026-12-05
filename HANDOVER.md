@@ -114,7 +114,7 @@
 ## 8. 后续批次建议
 
 - v1.80 候选：跨选择器 CSS 覆盖层合并 + `!important` 收敛（先建立真实浏览器计算样式/截图基线，逐条替换验证）。
-- 可选：清理 `data/backups/manual` 历史 CSV、`data/tmp` 演练残留。
+- 已完成（2026-12-05）：清理 `data/tmp`（5.16 MB）、3 个旧 `auto` 备份、5 个孤儿/零长备份 sidecar、旧 QA 脚本与日志；保留 `manual` 备份与 CSV、`archive` zip、`.qa-test/data-v178`、`logs/service.log`。更老的 `manual` 备份未删除，待需要时确认。
 - 已完成：v1.79 删除 `openCreateModal` 的 `type='company'` 死分支。
 - 明确不做：恢复团队/角色/评测/审计/回收站、公共 Key 试用、AI 润色、模型配置中心、JSON 备份导入、自动备份、会话持久化、HTTPS、品牌改名。
 
